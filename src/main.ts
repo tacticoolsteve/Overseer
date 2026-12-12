@@ -1285,10 +1285,16 @@ function createWindow(show = true): BrowserWindow {
     win = null;
   });
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  const self = win;
   win.once("ready-to-show", () => {
-    if (show) win?.show();
-    if (start.maximized) win?.maximize();
-    if (show) closeSplash();
+    if (!show) return;
+    // The app window waits, so the splash has the screen to itself.
+    void (async () => {
+      await waitForSplash();
+      if (splash) splash.close();
+      self.show();
+      if (start.maximized) self.maximize();
+    })();
   });
   void win.loadFile(join(app.getAppPath(), "public", "index.html"));
   return win;
@@ -1299,7 +1305,7 @@ const smoke = process.argv.includes("--smoke");
 // A short splash with the running Vault-Tec boy, while the app window gets ready.
 let splash: BrowserWindow | null = null;
 let splashShownAt = 0;
-const SPLASH_MIN_MS = 1600;
+const SPLASH_MIN_MS = 900;
 
 function openSplash(): void {
   if (smoke || splash) return;
@@ -1336,12 +1342,11 @@ function openSplash(): void {
   }, 15000);
 }
 
-function closeSplash(): void {
-  if (!splash) return;
+/** True after the splash has been on the screen for long enough. */
+function waitForSplash(): Promise<void> {
+  if (!splash) return Promise.resolve();
   const wait = Math.max(0, SPLASH_MIN_MS - (Date.now() - splashShownAt));
-  setTimeout(() => {
-    if (splash) splash.close();
-  }, wait);
+  return new Promise((done) => setTimeout(done, wait));
 }
 
 app.whenReady().then(async () => {
