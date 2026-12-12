@@ -894,6 +894,17 @@ app.whenReady().then(async () => {
       "Boolean(document.getElementById('download-filter'))",
       `(() => { const input = document.getElementById('download-filter'); input.value = 'alpha'; input.dispatchEvent(new Event('input')); const hits = document.querySelectorAll('#download-list li').length; input.value = ''; input.dispatchEvent(new Event('input')); return { hits, all: document.querySelectorAll('#download-list li').length }; })()`,
       `(() => { const button = document.querySelector('#download-list button[data-install]'); return button ? button.textContent : 'no rows'; })()`,
+      `(async () => {
+        const rows = [...document.querySelectorAll('#mod-list .row-item[draggable="true"]')];
+        if (rows.length < 2) return 'not enough rows';
+        const before = rows.map((row) => row.dataset.name);
+        const data = new DataTransfer();
+        rows[0].dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: data }));
+        rows[1].dispatchEvent(new DragEvent('dragover', { bubbles: true, dataTransfer: data }));
+        rows[1].dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: data }));
+        await new Promise((done) => setTimeout(done, 900));
+        return { before, after: [...document.querySelectorAll('#mod-list .row-item')].map((row) => row.dataset.name) };
+      })()`,
     ];
     for (const expression of probes) {
       try {
