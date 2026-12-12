@@ -1,6 +1,15 @@
 import { app, net } from "electron";
 import { createHash } from "node:crypto";
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import {
+  copyFileSync,
+  createReadStream,
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -283,8 +292,14 @@ export function runUpdater(options: {
   const exe = toolPath("VaultUpdater.exe");
   if (!existsSync(exe)) throw new Error("The updater file is missing from the app folder.");
 
+  // Run a copy from the temp folder. A running file cannot be replaced, and the
+  // update writes over the updater inside the app folder.
+  const tempDir = app.getPath("temp");
+  const copy = join(tempDir, `VaultUpdater-${options.pid}.exe`);
+  copyFileSync(exe, copy);
+
   spawn(
-    exe,
+    copy,
     [
       "--pid",
       String(options.pid),
@@ -297,7 +312,7 @@ export function runUpdater(options: {
       "--log",
       options.log,
     ],
-    { detached: true, stdio: "ignore", windowsHide: true, cwd: app.getPath("temp") },
+    { detached: true, stdio: "ignore", windowsHide: true, cwd: tempDir },
   ).unref();
 }
 

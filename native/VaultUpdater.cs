@@ -25,6 +25,25 @@ static class Program
         }
     }
 
+    /** Write one file. A short lock, for example from a virus scanner, is fine: try again. */
+    static void WriteEntry(ZipArchiveEntry entry, string target)
+    {
+        for (int attempt = 0; attempt < 25; attempt++)
+        {
+            try
+            {
+                entry.ExtractToFile(target, true);
+                return;
+            }
+            catch (IOException)
+            {
+                Thread.Sleep(700);
+            }
+        }
+
+        throw new IOException("Locked file: " + target);
+    }
+
     static void Extract(string zip, string dir)
     {
         string root = Path.GetFullPath(dir);
@@ -46,7 +65,7 @@ static class Program
 
                 string folder = Path.GetDirectoryName(target);
                 if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
-                entry.ExtractToFile(target, true);
+                WriteEntry(entry, target);
             }
         }
     }
@@ -103,24 +122,13 @@ static class Program
 
             Note("Update starts: " + zip);
 
-            bool done = false;
-            for (int attempt = 0; attempt < 40 && !done; attempt++)
+            try
             {
-                try
-                {
-                    Extract(zip, dir);
-                    done = true;
-                }
-                catch (IOException error)
-                {
-                    Note("Try " + attempt + ": " + error.Message);
-                    Thread.Sleep(1500);
-                }
+                Extract(zip, dir);
             }
-
-            if (!done)
+            catch (Exception error)
             {
-                Note("The update failed. The files are locked.");
+                Note("The update failed: " + error.Message);
                 return 5;
             }
 
