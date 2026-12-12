@@ -308,7 +308,7 @@ async function deleteDownload(name) {
 }
 
 function refreshAll() {
-  return run(api("state"), "Files reloaded.");
+  return run(api("state"), "Files Reloaded.");
 }
 
 $("btn-refresh").addEventListener("click", () => refreshAll());
@@ -734,20 +734,6 @@ $("plugin-filter").addEventListener("input", (event) => {
 $("download-filter").addEventListener("input", (event) => {
   state.downloadFilter = event.target.value.trim();
   renderDownloads();
-});
-
-$("btn-mods-all-on").addEventListener("click", async () => {
-  for (const mod of state.data.profile.mods) {
-    if (!mod.enabled) await api("mods:toggle", { name: mod.name, enabled: true }).catch(() => {});
-  }
-  run(api("state"), "All mods are on.");
-});
-
-$("btn-mods-all-off").addEventListener("click", async () => {
-  for (const mod of state.data.profile.mods) {
-    if (mod.enabled) await api("mods:toggle", { name: mod.name, enabled: false }).catch(() => {});
-  }
-  run(api("state"), "All mods are off.");
 });
 
 // ---------- settings ----------

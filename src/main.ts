@@ -1419,6 +1419,17 @@ app.whenReady().then(async () => {
         `(() => { document.querySelectorAll('dialog[open]').forEach((one) => one.close()); const transfer = new DataTransfer(); transfer.items.add(new File(['x'], 'a.zip')); window.dispatchEvent(new DragEvent('dragenter', { bubbles: true, dataTransfer: transfer })); const zone = document.getElementById('drop-zone'); const state = { types: [...transfer.types], shown: !zone.hidden, path: typeof window.vault.pathForFile }; window.dispatchEvent(new DragEvent('dragleave', { bubbles: true, dataTransfer: transfer })); return { ...state, afterLeave: zone.hidden }; })()`,
       );
       console.log("drop probe =>", JSON.stringify(types));
+      await probeWindow.webContents.executeJavaScript(
+        `(() => { const transfer = new DataTransfer(); transfer.items.add(new File(['x'], 'a.zip')); window.dispatchEvent(new DragEvent('dragenter', { bubbles: true, dataTransfer: transfer })); return !document.getElementById('drop-zone').hidden; })()`,
+      );
+      await new Promise((done) => setTimeout(done, 250));
+      const dropShot = await probeWindow.webContents.capturePage();
+      const dropFile = join(app.getPath("temp"), "vault-drop.png");
+      writeFileSync(dropFile, dropShot.toPNG());
+      console.log("drop screenshot:", dropFile);
+      await probeWindow.webContents.executeJavaScript(
+        `(() => { const transfer = new DataTransfer(); transfer.items.add(new File(['x'], 'a.zip')); window.dispatchEvent(new DragEvent('dragleave', { bubbles: true, dataTransfer: transfer })); return document.getElementById('drop-zone').hidden; })()`,
+      );
     } catch (error) {
       console.log("drop probe failed:", (error as Error).message);
     }
