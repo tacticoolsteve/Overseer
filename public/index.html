@@ -98,6 +98,9 @@
               <div class="pane-head">
                 <h2>Installed Mods <span class="tally" id="mods-count">0</span></h2>
                 <div class="pane-tools">
+                  <button class="btn tiny ghost" id="btn-refresh" title="Refresh (F5)" aria-label="Refresh">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7" /><path d="M20 4v5h-5" /></svg>
+                  </button>
                   <input id="mod-filter" type="search" placeholder="Search mods" autocomplete="off" />
                 </div>
               </div>
@@ -244,6 +247,14 @@
         <button class="btn primary" id="update-install" hidden>Restart and Install</button>
       </div>
     </dialog>
+
+    <div class="drop-zone" id="drop-zone" hidden>
+      <div class="drop-card">
+        <span class="drop-mark">V</span>
+        <span class="drop-title">Release to install</span>
+        <span class="drop-note">Zip or 7z archives only.</span>
+      </div>
+    </div>
 
     <div class="context-menu" id="context-menu" hidden></div>
 

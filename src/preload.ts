@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from "electron";
+import { contextBridge, ipcRenderer, webUtils } from "electron";
 
 type Reply = { ok: boolean; data?: unknown; error?: string };
 
@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld("vault", {
     }
     return reply.data;
   },
+  /** The real path of a file the user drops on the window. */
+  pathForFile: (file: File): string => webUtils.getPathForFile(file),
   pickFolder: async (current: string, title?: string): Promise<string> => {
     const reply = (await ipcRenderer.invoke("dialog:pickFolder", { current, title })) as Reply;
     if (!reply?.ok) return "";

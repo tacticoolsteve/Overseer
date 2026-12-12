@@ -290,20 +290,28 @@ document.addEventListener("contextmenu", (event) => {
 async function deleteMod(name) {
   const yes = await askConfirm(
     "Delete This Mod?",
-    `"${name}" and all of its files are removed from the mods folder. This cannot be undone.`,
+    `"${name}" goes to the Recycle Bin. Its row leaves this profile.`,
   );
   if (!yes) return;
-  run(api("mods:delete", { name }), `Deleted ${name}.`);
+  state.selected.mods.delete(name);
+  await run(api("mods:delete", { name }), `${name} is in the Recycle Bin.`);
 }
 
 async function deleteDownload(name) {
   const yes = await askConfirm(
     "Delete This Archive?",
-    `"${name}" is removed from the downloads folder. A mod that is already installed stays.`,
+    `"${name}" goes to the Recycle Bin. A mod that is already installed stays.`,
   );
   if (!yes) return;
-  run(api("downloads:delete", { name }), `Deleted ${name}.`);
+  state.selected.downloads.delete(name);
+  await run(api("downloads:delete", { name }), `${name} is in the Recycle Bin.`);
 }
+
+function refreshAll() {
+  return run(api("state"), "Files reloaded.");
+}
+
+$("btn-refresh").addEventListener("click", () => refreshAll());
 
 function refreshTags() {
   return api("tags:refresh")
@@ -455,6 +463,71 @@ function setupDrag(listId, channel) {
 
 setupDrag("mod-list", "mods:orders");
 setupDrag("plugin-list", "plugins:orders");
+
+// ---------- drop archives ----------
+
+const ARCHIVE_NAME = /\.(zip|7z)$/i;
+let dropDepth = 0;
+
+function dropHasFiles(event) {
+  return Array.from(event.dataTransfer?.types ?? []).includes("Files");
+}
+
+function setDropHint(open) {
+  const zone = $("drop-zone");
+  if (zone) zone.hidden = !open;
+}
+
+window.addEventListener("dragenter", (event) => {
+  if (!dropHasFiles(event)) return;
+  event.preventDefault();
+  dropDepth += 1;
+  setDropHint(true);
+});
+
+window.addEventListener("dragover", (event) => {
+  if (!dropHasFiles(event)) return;
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+});
+
+window.addEventListener("dragleave", (event) => {
+  if (!dropHasFiles(event)) return;
+  dropDepth = Math.max(0, dropDepth - 1);
+  if (!dropDepth) setDropHint(false);
+});
+
+window.addEventListener("drop", async (event) => {
+  if (!dropHasFiles(event)) return;
+  event.preventDefault();
+  dropDepth = 0;
+  setDropHint(false);
+
+  const paths = Array.from(event.dataTransfer?.files ?? [])
+    .map((file) => window.vault.pathForFile(file))
+    .filter((path) => Boolean(path) && ARCHIVE_NAME.test(path));
+  if (!paths.length) {
+    toast("Drop a .zip or .7z archive.", true);
+    return;
+  }
+
+  let done = 0;
+  for (const path of paths) {
+    const name = path.split(/[\\/]/).pop();
+    toast(`Installing ${name}…`);
+    try {
+      state.data = await api("mods:install", { path });
+      done += 1;
+    } catch (error) {
+      toast(error.message, true);
+    }
+  }
+  render();
+  if (done) {
+    toast(`${done} ${done === 1 ? "archive" : "archives"} installed.`);
+    refreshTags();
+  }
+});
 
 // ---------- window buttons ----------
 
@@ -844,6 +917,90 @@ $("update-install").addEventListener("click", async () => {
     $("update-line").textContent = error.message;
     $("update-line").classList.add("bad");
   }
+});
+
+// ---------- shortcuts ----------
+
+function focusSearch() {
+  const id = state.view === "downloads" ? "download-filter" : state.view === "mods" ? "mod-filter" : "";
+  if (!id) return;
+  const field = $(id);
+  field.focus();
+  field.select();
+}
+
+async function deletePicked() {
+  if (document.querySelector("dialog[open]")) return;
+
+  if (state.view === "mods") {
+    const names = [...state.selected.mods];
+    if (!names.length) return;
+    if (names.length === 1) {
+      await deleteMod(names[0]);
+      return;
+    }
+    const yes = await askConfirm(
+      "Delete These Mods?",
+      `${names.length} mods go to the Recycle Bin. Their rows leave this profile.`,
+    );
+    if (!yes) return;
+    state.selected.mods.clear();
+    for (const name of names) {
+      try {
+        state.data = await api("mods:delete", { name });
+      } catch (error) {
+        toast(error.message, true);
+        break;
+      }
+    }
+    render();
+    toast(`${names.length} mods moved to the Recycle Bin.`);
+    return;
+  }
+
+  if (state.view === "downloads") {
+    const names = [...state.selected.downloads];
+    if (!names.length) return;
+    if (names.length === 1) {
+      await deleteDownload(names[0]);
+      return;
+    }
+    const yes = await askConfirm(
+      "Delete These Archives?",
+      `${names.length} archives go to the Recycle Bin. Installed mods stay.`,
+    );
+    if (!yes) return;
+    state.selected.downloads.clear();
+    for (const name of names) {
+      try {
+        state.data = await api("downloads:delete", { name });
+      } catch (error) {
+        toast(error.message, true);
+        break;
+      }
+    }
+    render();
+    toast(`${names.length} archives moved to the Recycle Bin.`);
+  }
+}
+
+document.addEventListener("keydown", (event) => {
+  const tag = document.activeElement?.tagName ?? "";
+  const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+
+  if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "f") {
+    event.preventDefault();
+    focusSearch();
+    return;
+  }
+
+  if (event.key === "F5") {
+    event.preventDefault();
+    refreshAll();
+    return;
+  }
+
+  if (event.key === "Delete" && !typing) void deletePicked();
 });
 
 // ---------- boot ----------

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, net, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, net, screen, shell } from "electron";
 import {
   cpSync,
   existsSync,
@@ -33,7 +33,6 @@ import {
 import {
   conflicts,
   contentRoot,
-  deleteMod,
   installArchive,
   modInfo,
   scanMods,
@@ -532,6 +531,90 @@ function installFromArchive(root: string, path: string, overrideName = "") {
 
 type Handler = (payload: Record<string, unknown>) => unknown | Promise<unknown>;
 
+type WindowState = {
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  maximized?: boolean;
+};
+
+function windowStateFile(root = appRoot()): string {
+  return join(folders(root).data, "window.json");
+}
+
+function readWindowState(): WindowState | null {
+  try {
+    const file = windowStateFile();
+    if (!existsSync(file)) return null;
+    const saved = JSON.parse(readFileSync(file, "utf8")) as WindowState;
+    return saved && typeof saved === "object" ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveWindowState(): void {
+  if (!win) return;
+  const box = win.isMaximized() ? win.getNormalBounds() : win.getBounds();
+  const state: WindowState = {
+    x: box.x,
+    y: box.y,
+    width: box.width,
+    height: box.height,
+    maximized: win.isMaximized(),
+  };
+  try {
+    mkdirSync(folders(appRoot()).data, { recursive: true });
+    writeFileSync(windowStateFile(), JSON.stringify(state));
+  } catch {
+    /* A window place is a nicety. Never stop the app for it. */
+  }
+}
+
+/** Use the saved place only when a screen still shows it, and keep it on the screen. */
+function startBounds(): { place: Partial<Electron.Rectangle>; maximized: boolean } {
+  const area = screen.getPrimaryDisplay().workArea;
+  const saved = readWindowState();
+  if (!saved) return { place: { width: 1280, height: 860 }, maximized: false };
+
+  const width = Math.min(Math.max(Number(saved.width) || 1280, 980), area.width);
+  const height = Math.min(Math.max(Number(saved.height) || 860, 620), area.height);
+  const x = Number(saved.x);
+  const y = Number(saved.y);
+  const visible =
+    Number.isFinite(x) &&
+    Number.isFinite(y) &&
+    screen.getAllDisplays().some((display) => {
+      const work = display.workArea;
+      return (
+        x + 120 <= work.x + work.width &&
+        x + width - 120 >= work.x &&
+        y + 40 <= work.y + work.height &&
+        y + 40 >= work.y
+      );
+    });
+
+  const place = visible
+    ? { x: Math.round(x), y: Math.round(y), width, height }
+    : {
+        x: Math.round(area.x + (area.width - width) / 2),
+        y: Math.round(area.y + (area.height - height) / 2),
+        width,
+        height,
+      };
+  return { place, maximized: Boolean(saved.maximized) };
+}
+
+/** The Recycle Bin keeps a wrong delete for Windows to put back. */
+async function moveToRecycleBin(target: string): Promise<void> {
+  try {
+    await shell.trashItem(target);
+  } catch {
+    throw new Error("Windows could not move it to the Recycle Bin. Nothing was deleted.");
+  }
+}
+
 function handle(channel: string, fn: Handler): void {
   ipcMain.handle(channel, async (_event, payload: Record<string, unknown> | undefined) => {
     try {
@@ -626,15 +709,16 @@ function registerHandlers(): void {
     return installFromArchive(root, path);
   });
 
-  handle("downloads:delete", (data) => {
+  handle("downloads:delete", async (data) => {
     const root = appRoot();
     const downloads = folders(root).downloads;
     const name = basename(STR(data.name).trim());
     if (!name || name.startsWith(".")) throw new Error("There is no file to delete.");
 
-    for (const file of [join(downloads, name), join(downloads, ".meta", `${name}.json`)]) {
-      if (existsSync(file)) rmSync(file, { recursive: true, force: true });
-    }
+    const archive = join(downloads, name);
+    if (existsSync(archive)) await moveToRecycleBin(archive);
+    const meta = join(downloads, ".meta", `${name}.json`);
+    if (existsSync(meta)) rmSync(meta, { force: true });
 
     const installs = loadInstalls(root);
     if (installs[name]) {
@@ -678,12 +762,12 @@ function registerHandlers(): void {
     });
   });
 
-  handle("mods:delete", (data) => {
+  handle("mods:delete", async (data) => {
     const root = appRoot();
     const name = STR(data.name);
     const path = join(folders(root).mods, name);
     // The folder can be gone already. The profile row still goes.
-    if (existsSync(path)) deleteMod(path);
+    if (name && existsSync(path)) await moveToRecycleBin(path);
 
     // The archive is no longer installed, so its downloads row loses the badge.
     const installs = loadInstalls(root);
@@ -959,9 +1043,9 @@ function registerHandlers(): void {
 }
 
 function createWindow(show = true): BrowserWindow {
+  const start = startBounds();
   win = new BrowserWindow({
-    width: 1280,
-    height: 860,
+    ...start.place,
     minWidth: 980,
     minHeight: 620,
     backgroundColor: "#08090a",
@@ -977,12 +1061,27 @@ function createWindow(show = true): BrowserWindow {
     },
   });
 
+  let saveTimer: ReturnType<typeof setTimeout> | null = null;
+  const saveSoon = () => {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveWindowState, 400);
+  };
+  win.on("resize", saveSoon);
+  win.on("move", saveSoon);
+  win.on("maximize", saveSoon);
+  win.on("unmaximize", saveSoon);
+  win.on("close", () => {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveWindowState();
+  });
+
   win.on("closed", () => {
     win = null;
   });
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.once("ready-to-show", () => {
     if (show) win?.show();
+    if (start.maximized) win?.maximize();
   });
   void win.loadFile(join(app.getAppPath(), "public", "index.html"));
   return win;
@@ -1079,6 +1178,10 @@ app.whenReady().then(async () => {
       "Boolean(document.getElementById('downloads-path'))",
       "Boolean(document.getElementById('btn-open-downloads'))",
       "document.querySelectorAll('#view-settings .card').length",
+      "Boolean(document.getElementById('btn-refresh'))",
+      `(() => { const zone = document.getElementById('drop-zone'); const button = document.getElementById('btn-refresh'); return { zone: Boolean(zone), hidden: zone ? zone.hidden : null, refresh: button ? button.title : 'none' }; })()`,
+      `(() => { document.querySelector('.nav-item[data-view=\"mods\"]').click(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true })); const id = document.activeElement?.id ?? 'none'; document.activeElement?.blur(); return id; })()`,
+      "(() => ({ w: window.outerWidth, h: window.outerHeight, x: window.screenX, y: window.screenY }))()",
       "document.getElementById('btn-loot').textContent",
       "document.querySelectorAll('#mod-list button[data-act=\"up\"], #plugin-list button[data-act=\"up\"]').length",
       "document.querySelectorAll('.row-item[draggable=\"true\"]').length",
@@ -1269,10 +1372,10 @@ app.whenReady().then(async () => {
       }
     }
 
-    for (const name of ["settings", "downloads"]) {
+    for (const name of ["mods", "settings", "downloads"]) {
       try {
         await probeWindow.webContents.executeJavaScript(
-          `document.querySelector('.nav-item[data-view="${name}"]').click()`,
+          `document.querySelectorAll('dialog[open]').forEach((one) => one.close()); document.querySelector('.nav-item[data-view="${name}"]').click()`,
         );
         await new Promise((done) => setTimeout(done, 250));
         const image = await probeWindow.webContents.capturePage();
@@ -1309,6 +1412,22 @@ app.whenReady().then(async () => {
       console.log("update screenshot:", shot);
     } catch (error) {
       console.log("update dialog failed:", (error as Error).message);
+    }
+
+    try {
+      const types = await probeWindow.webContents.executeJavaScript(
+        `(() => { document.querySelectorAll('dialog[open]').forEach((one) => one.close()); const transfer = new DataTransfer(); transfer.items.add(new File(['x'], 'a.zip')); window.dispatchEvent(new DragEvent('dragenter', { bubbles: true, dataTransfer: transfer })); const zone = document.getElementById('drop-zone'); const state = { types: [...transfer.types], shown: !zone.hidden, path: typeof window.vault.pathForFile }; window.dispatchEvent(new DragEvent('dragleave', { bubbles: true, dataTransfer: transfer })); return { ...state, afterLeave: zone.hidden }; })()`,
+      );
+      console.log("drop probe =>", JSON.stringify(types));
+    } catch (error) {
+      console.log("drop probe failed:", (error as Error).message);
+    }
+
+    try {
+      saveWindowState();
+      console.log("window state =>", readFileSync(windowStateFile(), "utf8"));
+    } catch (error) {
+      console.log("window state failed:", (error as Error).message);
     }
 
     app.exit(0);
