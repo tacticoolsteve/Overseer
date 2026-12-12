@@ -1,6 +1,6 @@
 {
   "name": "vault-manager",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
   "description": "Fallout 4 mod manager with a virtual file system",
   "author": "Vault Manager",
@@ -50,7 +50,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "artifactName": "Vault Manager Setup ${version}.${ext}"

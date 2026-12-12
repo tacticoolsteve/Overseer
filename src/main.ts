@@ -1,6 +1,6 @@
-import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { basename, dirname, isAbsolute, join } from "node:path";
+import { app, BrowserWindow, dialog, ipcMain, net, shell } from "electron";
+import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join } from "node:path";
 import {
   analyzeOrder,
   pluginType,
@@ -12,7 +12,6 @@ import {
 import {
   appRoot,
   checkSettings,
-  detectGame,
   ensureFolders,
   ensureSettings,
   folders,
@@ -44,7 +43,7 @@ import {
   type Profile,
 } from "./profiles";
 import { startVfs, writePluginsTxt } from "./vfs";
-import { sortBuiltin, sortWithLoot } from "./loot";
+import { sortWithLoot } from "./loot";
 import { hasTool, lootExe, toolPath, usvfsDll } from "./resources";
 import { isOfficial, orderPlugins } from "./gamefiles";
 import { spawn } from "node:child_process";
@@ -296,19 +295,49 @@ function registerHandlers(): void {
   handle("settings", (data) => {
     const root = appRoot();
     const current = loadSettings(root);
+    const gameDir = STR(data.gameDir).trim() || current.gameDir;
+    const sameGame = gameDir === current.gameDir;
     saveSettings(root, {
-      gameDir: STR(data.gameDir || current.gameDir),
-      dataDir: STR(data.dataDir || current.dataDir),
-      pluginsTxtDir: STR(data.pluginsTxtDir || current.pluginsTxtDir),
-      myGamesDir: STR(data.myGamesDir || current.myGamesDir),
-      updateFeed: STR(data.updateFeed ?? current.updateFeed),
+      gameDir,
+      dataDir: sameGame ? current.dataDir : "",
+      pluginsTxtDir: current.pluginsTxtDir,
+      myGamesDir: current.myGamesDir,
+      updateFeed: current.updateFeed,
+      nexusApiKey: current.nexusApiKey,
     });
     return buildState();
   });
 
-  handle("detect", () => {
-    const found = detectGame();
-    return { ...found, state: buildState() };
+  handle("nexus:check", async (data) => {
+    const root = appRoot();
+    const key = STR(data.key).trim() || loadSettings(root).nexusApiKey;
+    if (!key) throw new Error("Paste your Nexus Mods API key first.");
+
+    let response: Response;
+    try {
+      response = await net.fetch("https://api.nexusmods.com/v1/users/validate.json", {
+        headers: { apikey: key, Accept: "application/json" },
+      });
+    } catch {
+      throw new Error("Cannot reach Nexus Mods. Check your connection.");
+    }
+    if (response.status === 401) throw new Error("Nexus Mods does not accept this key.");
+    if (!response.ok) throw new Error(`Nexus Mods answered ${response.status}.`);
+
+    const body = (await response.json()) as { name?: string; is_premium?: boolean };
+    saveSettings(root, { nexusApiKey: key });
+    return {
+      name: body.name ?? "your account",
+      premium: Boolean(body.is_premium),
+      state: buildState(),
+    };
+  });
+
+  handle("app:openUrl", (data) => {
+    const url = STR(data.url);
+    if (!/^https:\/\/(www\.)?nexusmods\.com\//i.test(url)) throw new Error("That link is not allowed.");
+    void shell.openExternal(url);
+    return { ok: true };
   });
 
   handle("mods:install", (data) => {
@@ -352,23 +381,6 @@ function registerHandlers(): void {
       if (index < 0 || next < 0 || next >= profile.mods.length) return;
       const [entry] = profile.mods.splice(index, 1);
       profile.mods.splice(next, 0, entry);
-    });
-  });
-
-  handle("mods:addFolder", (data) => {
-    const root = appRoot();
-    const list = Array.isArray(data.folders) ? data.folders.map(STR) : [];
-    if (!list.length) throw new Error("Pick a folder first.");
-    return saveAndBuild((profile) => {
-      for (const source of list) {
-        if (!existsSync(source)) continue;
-        const name = basename(source).replace(/[\\/:*?"<>|]/g, "-").trim() || "Mod";
-        let target = join(folders(root).mods, name);
-        let index = 2;
-        while (existsSync(target)) target = join(folders(root).mods, `${name} (${index++})`);
-        cpSync(source, target, { recursive: true });
-        profile.mods.unshift({ name: basename(target), enabled: true });
-      }
     });
   });
 
@@ -438,16 +450,6 @@ function registerHandlers(): void {
     });
   });
 
-  handle("plugins:sort", () => {
-    const root = appRoot();
-    const { profile, mods, settings } = loadRootProfile();
-    const { files } = pluginFiles(settings, mods);
-    const sorted = sortBuiltin(profile.plugins, (name) => files.get(name.toLowerCase())?.masters ?? []);
-    profile.plugins = sorted;
-    saveProfile(root, profile);
-    return buildState();
-  });
-
   handle("plugins:loot", async () => {
     const root = appRoot();
     const { profile, mods, settings } = loadRootProfile();
@@ -479,31 +481,6 @@ function registerHandlers(): void {
     profile.plugins = merged;
     saveProfile(root, profile);
     return { ...buildState(), lootLog: result.log };
-  });
-
-  handle("plugins:import", () => {
-    const root = appRoot();
-    const settings = loadSettings(root);
-    const file = join(settings.pluginsTxtDir, "plugins.txt");
-    if (!existsSync(file)) throw new Error("The game has no plugins.txt yet. Start Fallout 4 once.");
-    const imported: OrderEntry[] = [];
-    for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
-      const text = line.trim();
-      if (!text || text.startsWith("#")) continue;
-      const active = text.startsWith("*");
-      const name = (active ? text.slice(1) : text).trim();
-      if (/\.(esm|esp|esl)$/i.test(name)) imported.push({ name, active });
-    }
-    if (!imported.length) throw new Error("The game plugins.txt has no plugins in it.");
-    return saveAndBuild((profile) => {
-      for (const entry of imported) {
-        const index = profile.plugins.findIndex(
-          (one) => one.name.toLowerCase() === entry.name.toLowerCase(),
-        );
-        if (index >= 0) profile.plugins[index] = entry;
-        else profile.plugins.push(entry);
-      }
-    });
   });
 
   handle("profile:activate", (data) => {
@@ -592,15 +569,6 @@ function registerHandlers(): void {
       properties: ["openFile", "multiSelections"],
       defaultPath: folders(appRoot()).downloads,
       filters: [{ name: "Mod archives", extensions: ["zip", "7z"] }],
-    });
-    return result.canceled ? [] : result.filePaths;
-  });
-
-  handle("dialog:pickFolderSources", async () => {
-    const result = await dialog.showOpenDialog(win ?? undefined!, {
-      title: "Pick mod folders to add",
-      properties: ["openDirectory", "multiSelections"],
-      defaultPath: folders(appRoot()).downloads,
     });
     return result.canceled ? [] : result.filePaths;
   });
@@ -749,10 +717,21 @@ app.whenReady().then(async () => {
       "document.getElementById('plugins-count').textContent",
       "document.querySelectorAll('#plugin-list .row-item.locked').length",
       "document.querySelectorAll('#plugin-list .row-item.locked input').length",
-      "document.getElementById('status-tools').textContent",
-      "document.getElementById('status-game').textContent",
+      "document.querySelectorAll('select').length",
+      "document.querySelectorAll('.title-sub').length",
+      "Boolean(document.getElementById('status-tools'))",
+      "document.getElementById('plugins-foot').textContent",
+      "document.querySelectorAll('#profile-list [data-profile]').length",
+      "document.querySelectorAll('.rail-logo svg').length",
       "document.getElementById('update-chip').hidden",
       "Boolean(document.getElementById('set-feed'))",
+      "Boolean(document.getElementById('set-data'))",
+      "Boolean(document.getElementById('set-plugins'))",
+      "Boolean(document.getElementById('btn-add-folder'))",
+      "Boolean(document.getElementById('btn-import'))",
+      "Boolean(document.getElementById('btn-sort'))",
+      "Boolean(document.getElementById('btn-detect'))",
+      "Boolean(document.getElementById('downloads-path'))",
       "document.querySelectorAll('#view-settings .card').length",
     ];
     for (const expression of probes) {
@@ -770,6 +749,51 @@ app.whenReady().then(async () => {
       console.log("screenshot:", shot);
     } catch (error) {
       console.log("screenshot failed:", (error as Error).message);
+    }
+
+    try {
+      const menu = await probeWindow.webContents.executeJavaScript(
+        `(() => { document.getElementById('profile-button').click(); const item = document.querySelector('.profile-item.on'); return { open: !document.getElementById('profile-menu').hidden, items: document.querySelectorAll('#profile-list [data-profile]').length, bg: item ? getComputedStyle(item).backgroundColor : '', color: item ? getComputedStyle(item).color : '' }; })()`,
+      );
+      console.log("profile menu =>", JSON.stringify(menu));
+      await new Promise((done) => setTimeout(done, 300));
+      const menuShot = await probeWindow.webContents.capturePage();
+      const menuPath = join(app.getPath("temp"), "vault-profile.png");
+      writeFileSync(menuPath, menuShot.toPNG());
+      console.log("profile screenshot:", menuPath);
+      await probeWindow.webContents.executeJavaScript(
+        `document.getElementById('profile-button').click();`,
+      );
+    } catch (error) {
+      console.log("profile menu failed:", (error as Error).message);
+    }
+
+    for (const name of ["settings", "downloads"]) {
+      try {
+        await probeWindow.webContents.executeJavaScript(
+          `document.querySelector('.nav-item[data-view="${name}"]').click()`,
+        );
+        await new Promise((done) => setTimeout(done, 250));
+        const image = await probeWindow.webContents.capturePage();
+        const file = join(app.getPath("temp"), `vault-${name}.png`);
+        writeFileSync(file, image.toPNG());
+        console.log(`${name} screenshot:`, file);
+      } catch (error) {
+        console.log(`${name} screenshot failed:`, (error as Error).message);
+      }
+    }
+
+    try {
+      const noKey = await probeWindow.webContents.executeJavaScript(
+        `window.vault.invoke('nexus:check', { key: '' }).then(() => 'ok', (error) => error.message)`,
+      );
+      console.log("nexus without key =>", JSON.stringify(noKey));
+      const badKey = await probeWindow.webContents.executeJavaScript(
+        `window.vault.invoke('nexus:check', { key: 'not-a-real-key' }).then(() => 'ok', (error) => error.message)`,
+      );
+      console.log("nexus with bad key =>", JSON.stringify(badKey));
+    } catch (error) {
+      console.log("nexus check failed:", (error as Error).message);
     }
 
     try {

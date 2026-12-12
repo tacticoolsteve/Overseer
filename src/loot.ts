@@ -92,33 +92,3 @@ function readText(path: string): string {
     return "";
   }
 }
-
-/** Sort without external tools: masters first, game files in base order. */
-export function sortBuiltin(
-  plugins: OrderEntry[],
-  mastersOf: (name: string) => string[],
-): OrderEntry[] {
-  const byName = new Map(plugins.map((entry) => [entry.name.toLowerCase(), entry]));
-  const order: string[] = [];
-  const state = new Map<string, "visiting" | "done">();
-
-  const visit = (entry: OrderEntry) => {
-    const key = entry.name.toLowerCase();
-    if (state.get(key) === "done" || state.get(key) === "visiting") return;
-    state.set(key, "visiting");
-    for (const master of mastersOf(entry.name)) {
-      const found = byName.get(master.toLowerCase());
-      if (found && found.active) visit(found);
-    }
-    state.set(key, "done");
-    order.push(entry.name);
-  };
-
-  for (const entry of plugins) {
-    if (entry.active) visit(entry);
-  }
-
-  const sorted = order.map((name) => byName.get(name.toLowerCase())!).filter(Boolean);
-  const inactive = plugins.filter((entry) => !entry.active);
-  return [...sorted, ...inactive];
-}

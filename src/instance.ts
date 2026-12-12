@@ -8,6 +8,7 @@ export type Settings = {
   pluginsTxtDir: string;
   myGamesDir: string;
   updateFeed: string;
+  nexusApiKey: string;
 };
 
 export type Folders = {
@@ -72,6 +73,7 @@ export function emptySettings(): Settings {
     pluginsTxtDir: home.localAppData,
     myGamesDir: home.myGames,
     updateFeed: "",
+    nexusApiKey: "",
   };
 }
 
@@ -87,6 +89,7 @@ export function loadSettings(root = appRoot()): Settings {
       pluginsTxtDir: String(raw.pluginsTxtDir ?? fallback.pluginsTxtDir),
       myGamesDir: String(raw.myGamesDir ?? fallback.myGamesDir),
       updateFeed: String(raw.updateFeed ?? ""),
+      nexusApiKey: String(raw.nexusApiKey ?? ""),
     };
   } catch {
     return fallback;
@@ -101,6 +104,7 @@ export function saveSettings(root: string, input: Partial<Settings>): Settings {
     pluginsTxtDir: String(input.pluginsTxtDir ?? current.pluginsTxtDir ?? "").trim(),
     myGamesDir: String(input.myGamesDir ?? current.myGamesDir ?? "").trim(),
     updateFeed: String(input.updateFeed ?? current.updateFeed ?? "").trim(),
+    nexusApiKey: String(input.nexusApiKey ?? current.nexusApiKey ?? "").trim(),
   };
   // A picked game folder is enough: Data follows from it.
   if (settings.gameDir && !settings.dataDir) settings.dataDir = join(settings.gameDir, "Data");

@@ -12,7 +12,14 @@
   <body>
     <div class="app">
       <aside class="rail">
-        <div class="rail-logo" title="Vault Manager">V</div>
+        <div class="rail-logo" title="Vault Manager">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="8.6" stroke-width="3" stroke-dasharray="2.2 2.4" />
+            <circle cx="12" cy="12" r="5.6" stroke-width="1.5" />
+            <circle cx="12" cy="12" r="1.7" stroke-width="1.5" />
+            <path d="M12 6.4v2.7M12 14.9v2.7M6.4 12h2.7M14.9 12h2.7" stroke-width="1.5" />
+          </svg>
+        </div>
 
         <nav class="rail-nav">
           <button class="nav-item is-on" data-view="mods" title="Mods">
@@ -46,7 +53,7 @@
         </nav>
 
         <div class="rail-bottom">
-          <span class="rail-version" id="version">v0.0.0</span>
+          <span class="rail-version" id="version" title="Update">v0.0.0</span>
         </div>
       </aside>
 
@@ -54,18 +61,24 @@
         <header class="titlebar">
           <div class="title-left">
             <h1 id="page-title">Mods</h1>
-            <span class="title-sub" id="page-sub">Fallout 4</span>
           </div>
 
           <div class="title-tools">
             <button class="pill update-pill" id="update-chip" hidden>Update ready</button>
 
-            <label class="profile-pick">
-              <span>Profile</span>
-              <select id="profile-select"></select>
-            </label>
-            <button class="icon-btn" id="btn-profile-new" title="New profile">+</button>
-            <button class="icon-btn" id="btn-profile-delete" title="Delete profile">–</button>
+            <div class="profile" id="profile">
+              <button class="profile-button" id="profile-button" aria-haspopup="listbox" aria-expanded="false">
+                <span class="profile-label">Profile</span>
+                <span class="profile-name" id="profile-name">Default</span>
+                <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 9.5 5.5 5 5.5-5" /></svg>
+              </button>
+              <div class="profile-menu" id="profile-menu" hidden>
+                <div class="profile-list" id="profile-list" role="listbox"></div>
+                <div class="profile-split"></div>
+                <button class="profile-item action" id="profile-new">New profile…</button>
+                <button class="profile-item action danger" id="profile-delete">Delete this profile</button>
+              </div>
+            </div>
 
             <button class="btn primary" id="btn-launch">Launch game</button>
 
@@ -94,8 +107,7 @@
               </div>
 
               <div class="pane-actions">
-                <button class="btn small" id="btn-install">Install archive</button>
-                <button class="btn small ghost" id="btn-add-folder">Add folder</button>
+                <button class="btn small ghost" id="btn-install">Install archive</button>
               </div>
 
               <div class="pane-body">
@@ -123,9 +135,7 @@
               </div>
 
               <div class="pane-actions">
-                <button class="btn small ghost" id="btn-sort">Sort masters</button>
-                <button class="btn small" id="btn-loot" title="Sort with LOOT">Sort with LOOT</button>
-                <button class="btn small ghost" id="btn-import">Import from game</button>
+                <button class="btn small ghost" id="btn-loot" title="Sort with LOOT">Sort with LOOT</button>
                 <span class="spacer"></span>
                 <button class="btn small ghost" id="btn-conflicts">Conflicts</button>
               </div>
@@ -144,7 +154,6 @@
             <div class="page">
               <div class="card">
                 <h2>Downloads</h2>
-                <p class="hint" id="downloads-path"></p>
                 <ul class="downloads" id="download-list"></ul>
                 <p class="empty" id="downloads-empty">Put archives in the downloads folder, then press Install.</p>
                 <div class="actions">
@@ -157,7 +166,7 @@
           <section id="view-settings" class="view">
             <div class="page">
               <div class="card">
-                <h2>Game folders</h2>
+                <h2>Game</h2>
                 <label class="field">
                   <span>Game folder</span>
                   <span class="row">
@@ -165,37 +174,29 @@
                     <button class="btn small ghost browse" data-field="set-game">Browse</button>
                   </span>
                 </label>
-                <label class="field">
-                  <span>Data folder</span>
-                  <span class="row">
-                    <input id="set-data" type="text" spellcheck="false" />
-                    <button class="btn small ghost browse" data-field="set-data">Browse</button>
-                  </span>
-                </label>
-                <label class="field">
-                  <span>Game plugins folder (plugins.txt)</span>
-                  <span class="row">
-                    <input id="set-plugins" type="text" spellcheck="false" />
-                    <button class="btn small ghost browse" data-field="set-plugins">Browse</button>
-                  </span>
-                </label>
-                <label class="field">
-                  <span>My Games folder (saves and ini)</span>
-                  <span class="row">
-                    <input id="set-mygames" type="text" spellcheck="false" />
-                    <button class="btn small ghost browse" data-field="set-mygames">Browse</button>
-                  </span>
-                </label>
                 <div class="actions">
-                  <button class="btn ghost" id="btn-detect">Find my game</button>
                   <button class="btn primary" id="btn-save-settings">Save</button>
                   <span class="hint" id="settings-note"></span>
                 </div>
               </div>
 
               <div class="card">
+                <h2>Nexus Mods</h2>
+                <label class="field">
+                  <span>API key</span>
+                  <span class="row">
+                    <input id="set-nexus" type="password" spellcheck="false" placeholder="Paste your personal API key" />
+                    <button class="btn small ghost" id="btn-nexus-key">Get key</button>
+                  </span>
+                </label>
+                <div class="actions">
+                  <button class="btn primary" id="btn-nexus-connect">Connect</button>
+                  <span class="hint" id="nexus-status">Not connected.</span>
+                </div>
+              </div>
+
+              <div class="card">
                 <h2>App folders</h2>
-                <p class="hint" id="app-root"></p>
                 <div class="actions">
                   <button class="btn ghost" data-open="mods">Mods</button>
                   <button class="btn ghost" data-open="downloads">Downloads</button>
@@ -206,16 +207,6 @@
             </div>
           </section>
         </main>
-
-        <footer class="status">
-          <span id="status-game">no game folder</span>
-          <span class="dot"></span>
-          <span id="status-profile">profile</span>
-          <span class="dot"></span>
-          <span id="status-tools"></span>
-          <span class="spacer"></span>
-          <span id="status-vfs"></span>
-        </footer>
       </div>
     </div>
 

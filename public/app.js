@@ -57,15 +57,16 @@ function render() {
   renderPlugins();
   renderDownloads();
   renderSettings();
-  renderStatus();
+  $("btn-launch").disabled = data.running;
 }
 
 function renderProfiles() {
-  const select = $("profile-select");
-  select.innerHTML = state.data.profiles
+  const active = state.data.profile.name;
+  $("profile-name").textContent = active;
+  $("profile-list").innerHTML = state.data.profiles
     .map(
       (name) =>
-        `<option value="${escapeHtml(name)}"${name === state.data.profile.name ? " selected" : ""}>${escapeHtml(name)}</option>`,
+        `<button class="profile-item${name === active ? " on" : ""}" data-profile="${escapeHtml(name)}" role="option" aria-selected="${name === active}">${escapeHtml(name)}</button>`,
     )
     .join("");
 }
@@ -140,13 +141,12 @@ function renderPlugins() {
 
   const counts = data.report?.counts;
   $("plugins-foot").textContent = counts
-    ? `${counts.activeFull} full / ${counts.fullLimit} · ${counts.activeLight} light / ${counts.lightLimit} · ${data.report.problems.length} notes`
+    ? `${counts.activeFull} full / ${counts.fullLimit} · ${counts.activeLight} light / ${counts.lightLimit}`
     : "";
 }
 
 function renderDownloads() {
   const data = state.data;
-  $("downloads-path").textContent = data.folders.downloads;
   $("downloads-empty").hidden = data.downloads.length > 0;
   $("download-list").innerHTML = data.downloads
     .map(
@@ -164,32 +164,15 @@ function renderSettings() {
   const data = state.data;
   const settings = data.settings;
   if (document.activeElement?.id !== "set-game") $("set-game").value = settings.gameDir;
-  if (document.activeElement?.id !== "set-data") $("set-data").value = settings.dataDir;
-  if (document.activeElement?.id !== "set-plugins") $("set-plugins").value = settings.pluginsTxtDir;
-  if (document.activeElement?.id !== "set-mygames") $("set-mygames").value = settings.myGamesDir;
-  $("app-root").textContent = data.root;
-  $("settings-note").textContent = data.checks.ok ? "" : data.checks.game.ok ? data.checks.data.message : data.checks.game.message;
+  if (document.activeElement?.id !== "set-nexus") $("set-nexus").value = settings.nexusApiKey;
+  $("settings-note").textContent = data.checks.ok
+    ? ""
+    : data.checks.game.ok
+      ? data.checks.data.message
+      : data.checks.game.message;
 }
 
-function renderStatus() {
-  const data = state.data;
-  $("status-game").textContent = data.settings.dataDir || "no game folder";
-  $("status-profile").textContent = `profile: ${data.profile.name}`;
-  const tools = [];
-  tools.push(data.tools.vfs ? "VFS ready" : "VFS missing");
-  tools.push(data.tools.sevenZip ? "7-Zip ready" : "7-Zip missing");
-  tools.push(data.tools.loot ? "LOOT ready" : "LOOT missing");
-  $("status-tools").textContent = tools.join(" · ");
-  $("status-vfs").textContent = data.running ? "game is running" : "mods are virtual only";
-  $("status-vfs").className = data.running ? "ok" : "";
-  $("btn-launch").disabled = data.running;
-}
-
-// ---------- mod actions ----------
-
-function modNamesInView() {
-  return [...document.querySelectorAll("#mod-list .row-item")].map((row) => row.dataset.name);
-}
+// ---------- actions ----------
 
 async function run(promise, message) {
   try {
@@ -281,11 +264,13 @@ function setupDrag(listId, channel) {
 setupDrag("mod-list", "mods:orders");
 setupDrag("plugin-list", "plugins:orders");
 
-// ---------- install ----------
+// ---------- window buttons ----------
 
 $("win-min").addEventListener("click", () => api("window:minimize"));
 $("win-max").addEventListener("click", () => api("window:toggleMaximized"));
 $("win-close").addEventListener("click", () => api("window:close"));
+
+// ---------- install ----------
 
 $("btn-install").addEventListener("click", () => $("install-dialog").showModal());
 $("install-cancel").addEventListener("click", () => $("install-dialog").close());
@@ -310,33 +295,19 @@ $("install-pick").addEventListener("click", async () => {
   }
 });
 
-$("btn-add-folder").addEventListener("click", async () => {
-  try {
-    const folders = await api("dialog:pickFolderSources");
-    if (!folders.length) return;
-    const result = await api("mods:addFolder", { folders });
-    state.data = result;
-    render();
-    toast(`${folders.length} folder${folders.length > 1 ? "s" : ""} added.`);
-  } catch (error) {
-    toast(error.message, true);
-  }
-});
-
 $("download-list").addEventListener("click", (event) => {
   const button = event.target.closest("button[data-install]");
   if (!button) return;
   run(api("mods:install", { path: button.dataset.install }), "Archive installed.");
 });
 
-// ---------- plugins tools ----------
-
-$("btn-sort").addEventListener("click", () => run(api("plugins:sort"), "Sorted by masters and game files."));
+// ---------- load order tools ----------
 
 $("btn-loot").addEventListener("click", async () => {
   const button = $("btn-loot");
   button.disabled = true;
-  button.textContent = "LOOT…";
+  const label = button.textContent;
+  button.textContent = "Sorting…";
   toast("LOOT is sorting. This can take a minute.");
   try {
     const result = await api("plugins:loot");
@@ -347,11 +318,9 @@ $("btn-loot").addEventListener("click", async () => {
     toast(error.message, true);
   } finally {
     button.disabled = false;
-    button.textContent = "LOOT";
+    button.textContent = label;
   }
 });
-
-$("btn-import").addEventListener("click", () => run(api("plugins:import"), "Load order imported from the game."));
 
 $("btn-conflicts").addEventListener("click", () => {
   const conflicts = state.data.conflicts ?? [];
@@ -399,21 +368,45 @@ window.vault.onLaunchEnded(() => {
 
 // ---------- profiles ----------
 
-$("profile-select").addEventListener("change", (event) =>
-  run(api("profile:activate", { name: event.target.value }), `Profile ${event.target.value} is on.`),
-);
+function setProfileMenu(open) {
+  $("profile-menu").hidden = !open;
+  $("profile-button").setAttribute("aria-expanded", String(open));
+  $("profile-button").classList.toggle("is-open", open);
+}
+
+$("profile-button").addEventListener("click", (event) => {
+  event.stopPropagation();
+  setProfileMenu($("profile-menu").hidden);
+});
+
+$("profile-list").addEventListener("click", (event) => {
+  const item = event.target.closest("[data-profile]");
+  if (!item) return;
+  setProfileMenu(false);
+  if (item.dataset.profile === state.data.profile.name) return;
+  run(api("profile:activate", { name: item.dataset.profile }), `Profile ${item.dataset.profile} is on.`);
+});
+
+document.addEventListener("click", (event) => {
+  if (!event.target.closest("#profile")) setProfileMenu(false);
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") setProfileMenu(false);
+});
 
 let nameAction = null;
 
 function askName(title, value, action) {
+  setProfileMenu(false);
   $("name-title").textContent = title;
   $("name-input").value = value;
   nameAction = action;
   $("name-dialog").showModal();
 }
 
-$("btn-profile-new").addEventListener("click", () => askName("New profile", "", "create"));
-$("btn-profile-delete").addEventListener("click", () => askName("Delete profile", state.data.profile.name, "delete"));
+$("profile-new").addEventListener("click", () => askName("New profile", "", "create"));
+$("profile-delete").addEventListener("click", () => askName("Delete profile", state.data.profile.name, "delete"));
 $("name-cancel").addEventListener("click", () => $("name-dialog").close());
 
 $("name-ok").addEventListener("click", async () => {
@@ -482,30 +475,12 @@ document.querySelectorAll(".browse").forEach((button) => {
   });
 });
 
-$("btn-detect").addEventListener("click", async () => {
-  try {
-    const found = await api("detect");
-    if (found.gameDir) $("set-game").value = found.gameDir;
-    if (found.dataDir) $("set-data").value = found.dataDir;
-    if (found.pluginsTxtDir) $("set-plugins").value = found.pluginsTxtDir;
-    if (found.myGamesDir) $("set-mygames").value = found.myGamesDir;
-    toast(found.dataDir ? `Game found (${found.source}).` : "Game not found. Pick the folders.", !found.dataDir);
-  } catch (error) {
-    toast(error.message, true);
-  }
-});
-
 $("btn-save-settings").addEventListener("click", async () => {
   try {
-    const result = await api("settings", {
-      gameDir: $("set-game").value,
-      dataDir: $("set-data").value,
-      pluginsTxtDir: $("set-plugins").value,
-      myGamesDir: $("set-mygames").value,
-    });
+    const result = await api("settings", { gameDir: $("set-game").value });
     state.data = result;
     render();
-    toast(result.checks.ok ? "Folders saved." : "Saved. Check the notes.", !result.checks.ok);
+    toast(result.checks.ok ? "Game folder saved." : "Saved. Check the note.", !result.checks.ok);
   } catch (error) {
     toast(error.message, true);
   }
@@ -513,6 +488,26 @@ $("btn-save-settings").addEventListener("click", async () => {
 
 document.querySelectorAll("[data-open]").forEach((button) => {
   button.addEventListener("click", () => api("modules:reveal", { which: button.dataset.open }));
+});
+
+$("btn-nexus-key").addEventListener("click", () =>
+  api("app:openUrl", { url: "https://www.nexusmods.com/users/myaccount?tab=api" }),
+);
+
+$("btn-nexus-connect").addEventListener("click", async () => {
+  const status = $("nexus-status");
+  status.className = "hint";
+  status.textContent = "Checking…";
+  try {
+    const result = await api("nexus:check", { key: $("set-nexus").value.trim() });
+    state.data = result.state;
+    render();
+    status.textContent = `Connected as ${result.name}${result.premium ? " · Premium" : ""}.`;
+    status.className = "hint ok";
+  } catch (error) {
+    status.textContent = error.message;
+    status.className = "hint bad";
+  }
 });
 
 // ---------- updates ----------
@@ -576,7 +571,6 @@ async function openUpdateDialog() {
 
 $("update-chip").addEventListener("click", openUpdateDialog);
 $("version").addEventListener("click", openUpdateDialog);
-
 $("update-close").addEventListener("click", () => $("update-dialog").close());
 
 $("update-download").addEventListener("click", async () => {
