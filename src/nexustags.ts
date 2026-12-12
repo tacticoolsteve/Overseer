@@ -196,14 +196,15 @@ export async function resolveTags(
 export async function resolveVersions(
   root: string,
   apiKey: string,
-  options: { force?: boolean; limit?: number } = {},
+  options: { force?: boolean; limit?: number; names?: string[] } = {},
 ): Promise<{ changed: boolean; error?: string }> {
   const key = String(apiKey ?? "").trim();
   if (!key) return { changed: false };
 
+  const only = options.names ? new Set(options.names.map((name) => String(name))) : null;
   const tags = loadTags(root);
   const pending = Object.entries(tags)
-    .filter(([, tag]) => tag.nexusId > 0 && !tag.noUpdate)
+    .filter(([name, tag]) => tag.nexusId > 0 && !tag.noUpdate && (!only || only.has(name)))
     .slice(0, options.limit ?? 80);
   if (!pending.length) return { changed: false };
 

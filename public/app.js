@@ -105,11 +105,12 @@ function renderMods() {
   $("mods-empty").hidden = data.profile.mods.length > 0;
 
   const overwrite = data.overwrite ?? { files: 0 };
-  const overwriteRow = `<li class="row-item overwrite" data-name="__overwrite" title="Files the game writes during play">
+  const overwriteBusy = overwrite.files > 0;
+  const overwriteRow = `<li class="row-item overwrite${overwriteBusy ? " has-files" : ""}" data-name="__overwrite" title="${overwriteBusy ? "The game wrote files here" : "Empty"}">
       <span class="ov-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h6.2l1.8 2.3H21v10.7H3z" /></svg></span>
       <span class="prio">–</span>
       <span class="name">Overwrite</span>
-      <span class="badges"><em class="badge${overwrite.files ? " warn" : ""}" title="Files in the overwrite folder">${overwrite.files}</em></span>
+      <span class="badges"></span>
       <span class="row-actions"></span>
     </li>`;
 

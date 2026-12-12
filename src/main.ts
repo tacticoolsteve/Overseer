@@ -807,13 +807,16 @@ function registerHandlers(): void {
     return finishInstall(root, result, archivePath);
   });
 
-  handle("mods:updatesOff", (data) => {
+  handle("mods:updatesOff", async (data) => {
     const root = appRoot();
     const name = STR(data.name).trim();
     if (!name) throw new Error("Pick a mod first.");
     const off = Boolean(data.off);
-    // Turning the check back on clears the old answer, so the next check runs.
-    setTag(root, name, off ? { noUpdate: true } : { noUpdate: false, latest: "" });
+    setTag(root, name, off ? { noUpdate: true } : { noUpdate: false });
+    if (!off) {
+      // Turning the check back on asks Nexus straight away, so the tag gets its colour.
+      await resolveVersions(root, loadSettings(root).nexusApiKey, { force: true, names: [name] });
+    }
     return buildState();
   });
 

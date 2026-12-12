@@ -1927,3 +1927,9 @@ input:focus, select:focus {
 #btn-refresh {
   color: #29465b;
 }
+
+/* A file in the overwrite folder turns the row name red. */
+.row-item.overwrite.has-files .name,
+.row-item.overwrite.has-files .ov-mark {
+  color: var(--red);
+}

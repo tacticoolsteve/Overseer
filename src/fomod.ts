@@ -488,7 +488,8 @@ function expand(entry: RawFile, files: string[]): { from: string; to: string }[]
       for (const file of files) {
         if (!file.toLowerCase().startsWith(prefix)) continue;
         const rest = file.slice(prefix.length);
-        out.push({ from: file, to: destination ? `${destination}/${rest}` : file });
+        // An empty destination puts the folder contents at the mod root, not the folder itself.
+        out.push({ from: file, to: destination ? `${destination}/${rest}` : rest });
       }
       return out;
     }
@@ -496,7 +497,7 @@ function expand(entry: RawFile, files: string[]): { from: string; to: string }[]
       const dir = directoryMatches(source, file);
       if (!dir) continue;
       const rest = file.slice(dir.length + 1);
-      out.push({ from: file, to: destination ? `${destination}/${rest}` : file });
+      out.push({ from: file, to: destination ? `${destination}/${rest}` : rest });
     }
     return out;
   }
