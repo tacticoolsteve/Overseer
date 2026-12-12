@@ -44,10 +44,19 @@ type RawPlugin = {
   description: string;
   kind: string;
   files: RawFile[];
+  /** Flags the option sets when it is picked. Conditional file blocks read them. */
+  flags: Record<string, string>;
 };
 
 type RawGroup = { title: string; type: string; plugins: RawPlugin[] };
 type RawStep = { title: string; groups: RawGroup[] };
+
+type RawDependency =
+  | { kind: "flag"; flag: string; value: string }
+  | { kind: "all" | "any"; children: RawDependency[] }
+  | { kind: "unknown" };
+
+type RawPattern = { dependencies: RawDependency; files: RawFile[] };
 
 // ---------- XML ----------
 
@@ -259,6 +268,51 @@ function filesOf(plugin: XmlNode): RawFile[] {
   return readFiles(list);
 }
 
+/** <conditionFlags><flag name="x">On</flag></conditionFlags> */
+function flagsOf(plugin: XmlNode): Record<string, string> {
+  const block = child(plugin, "conditionflags");
+  const flags: Record<string, string> = {};
+  if (!block) return flags;
+  for (const flag of childrenNamed(block, "flag")) {
+    const name = (flag.attrs.name ?? "").trim();
+    if (name) flags[name] = textOf(flag) || (flag.attrs.value ?? "");
+  }
+  return flags;
+}
+
+/** The dependency tree of one conditional file block. */
+function dependencyOf(node: XmlNode): RawDependency {
+  if (node.name === "flagdependency") {
+    return {
+      kind: "flag",
+      flag: (node.attrs.flag ?? "").trim(),
+      value: (node.attrs.value ?? "").trim(),
+    };
+  }
+  if (node.name === "dependencies") {
+    const operator = (node.attrs.operator ?? "And").trim().toLowerCase();
+    const children: RawDependency[] = [];
+    for (const inner of node.children) {
+      if (inner.name === "dependencies" || /dependency$/.test(inner.name)) {
+        children.push(dependencyOf(inner));
+      }
+    }
+    return { kind: operator === "or" ? "any" : "all", children };
+  }
+  // A file, game, version or FOMOD dependency needs the game folder, which we do not have here.
+  return { kind: "unknown" };
+}
+
+function testDependency(dependency: RawDependency, flags: Map<string, string>): boolean {
+  if (dependency.kind === "flag") {
+    const value = flags.get(dependency.flag.toLowerCase()) ?? "";
+    return value.toLowerCase() === dependency.value.toLowerCase();
+  }
+  if (dependency.kind === "all") return dependency.children.every((one) => testDependency(one, flags));
+  if (dependency.kind === "any") return dependency.children.some((one) => testDependency(one, flags));
+  return false;
+}
+
 function readFiles(list: XmlNode): RawFile[] {
   const out: RawFile[] = [];
   for (const entry of list.children) {
@@ -276,7 +330,9 @@ function readFiles(list: XmlNode): RawFile[] {
 }
 
 /** Read the steps, groups and plugins of the config file. */
-function readRaw(rootDir: string): { title: string; steps: RawStep[]; always: RawFile[] } | null {
+function readRaw(
+  rootDir: string,
+): { title: string; steps: RawStep[]; always: RawFile[]; patterns: RawPattern[] } | null {
   const file = findConfig(rootDir);
   if (!file) return null;
 
@@ -323,6 +379,7 @@ function readRaw(rootDir: string): { title: string; steps: RawStep[]; always: Ra
           description: textOf(child(pluginNode, "description")),
           kind: kindOf(pluginNode),
           files: filesOf(pluginNode),
+          flags: flagsOf(pluginNode),
         });
       }
       groups.push({
@@ -335,7 +392,22 @@ function readRaw(rootDir: string): { title: string; steps: RawStep[]; always: Ra
     steps.push({ title: stepTitle, groups });
   }
 
-  return { title, steps, always };
+  // Conditional blocks install extra files when the picked options set the right flags.
+  const conditional = child(config, "conditionalfileinstalls");
+  const patternsNode = conditional ? child(conditional, "patterns") : undefined;
+  const patterns: RawPattern[] = [];
+  for (const patternNode of childrenNamed(patternsNode ?? conditional ?? config, "pattern")) {
+    const dependencies = child(patternNode, "dependencies");
+    const files = child(patternNode, "files");
+    patterns.push({
+      dependencies: dependencies
+        ? dependencyOf(dependencies)
+        : { kind: "all", children: [] as RawDependency[] },
+      files: files ? readFiles(files) : [],
+    });
+  }
+
+  return { title, steps, always, patterns };
 }
 
 function defaultsFor(group: RawGroup): Set<string> {
@@ -539,11 +611,35 @@ export function filesFor(rootDir: string, picks: string[]): { from: string; to: 
   });
   const chosen = new Map<string, { from: string; to: string; priority: number }>();
 
-  for (const entry of raw.always) {
+  const add = (entry: RawFile): void => {
     for (const pair of expand(entry, files)) {
       const item = full(pair);
-      chosen.set(item.to.toLowerCase(), { ...item, priority: entry.priority });
+      const key = item.to.toLowerCase();
+      const seen = chosen.get(key);
+      if (seen && seen.priority > entry.priority) continue;
+      chosen.set(key, { ...item, priority: entry.priority });
     }
+  };
+
+  for (const entry of raw.always) add(entry);
+
+  // Flags of every picked option, for the conditional file blocks.
+  const flags = new Map<string, string>();
+  for (const step of raw.steps) {
+    for (const group of step.groups) {
+      for (const plugin of group.plugins) {
+        if (plugin.kind === "NotUsable") continue;
+        if (plugin.kind !== "Required" && !wanted.has(plugin.id)) continue;
+        for (const [name, value] of Object.entries(plugin.flags)) {
+          flags.set(name.toLowerCase(), value);
+        }
+      }
+    }
+  }
+
+  for (const pattern of raw.patterns) {
+    if (!testDependency(pattern.dependencies, flags)) continue;
+    for (const entry of pattern.files) add(entry);
   }
 
   for (const step of raw.steps) {
@@ -551,15 +647,7 @@ export function filesFor(rootDir: string, picks: string[]): { from: string; to: 
       for (const plugin of group.plugins) {
         if (plugin.kind === "NotUsable") continue;
         if (plugin.kind !== "Required" && !wanted.has(plugin.id)) continue;
-        for (const entry of plugin.files) {
-          for (const pair of expand(entry, files)) {
-            const item = full(pair);
-            const key = item.to.toLowerCase();
-            const seen = chosen.get(key);
-            if (seen && seen.priority > entry.priority) continue;
-            chosen.set(key, { ...item, priority: entry.priority });
-          }
-        }
+        for (const entry of plugin.files) add(entry);
       }
     }
   }

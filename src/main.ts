@@ -5,6 +5,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -894,6 +895,51 @@ function registerHandlers(): void {
     });
   });
 
+  handle("mods:rename", (data) => {
+    const root = appRoot();
+    const name = STR(data.name).trim();
+    const next = STR(data.newName).replace(/[\\/:*?"<>|]/g, "-").trim();
+    if (!name) throw new Error("Pick a mod first.");
+    if (!next) throw new Error("Type a name first.");
+    if (next === name) return buildState();
+
+    const modsDir = folders(root).mods;
+    const from = join(modsDir, name);
+    const to = join(modsDir, next);
+    if (!existsSync(from)) throw new Error("That mod folder is gone.");
+    if (existsSync(to)) throw new Error("A mod with that name is already there.");
+    renameSync(from, to);
+
+    // The row keeps its place in the load order priority.
+    const active = activeProfile(root);
+    if (active) {
+      const profile = loadProfile(root, active);
+      const entry = profile.mods.find((one) => one.name === name);
+      if (entry) {
+        entry.name = next;
+        saveProfile(root, profile);
+      }
+    }
+
+    const tags = loadTags(root);
+    if (tags[name]) {
+      tags[next] = tags[name];
+      delete tags[name];
+      saveTags(root, tags);
+    }
+
+    const installs = loadInstalls(root);
+    let changed = false;
+    for (const file of Object.keys(installs)) {
+      if (installs[file] !== name) continue;
+      installs[file] = next;
+      changed = true;
+    }
+    if (changed) saveInstalls(root, installs);
+
+    return buildState();
+  });
+
   handle("mods:delete", async (data) => {
     const root = appRoot();
     const name = STR(data.name);
@@ -1427,6 +1473,15 @@ app.whenReady().then(async () => {
       }
     }
 
+    const renameArg = process.argv.find((one) => one.startsWith("--rename="));
+    if (renameArg) {
+      const [from, to] = renameArg.slice("--rename=".length).split(">");
+      const value = await probeWindow.webContents.executeJavaScript(
+        `window.vault.invoke('mods:rename', { name: ${JSON.stringify(from)}, newName: ${JSON.stringify(to)} }).then((state) => state.profile.mods.map((one) => one.name), (error) => 'error: ' + error.message)`,
+      );
+      console.log("rename probe =>", JSON.stringify(value));
+    }
+
     const fomodShotArg = process.argv.find((one) => one.startsWith("--fomod-shot="));
     if (fomodShotArg) {
       const file = fomodShotArg.slice("--fomod-shot=".length);
@@ -1539,9 +1594,9 @@ app.whenReady().then(async () => {
     for (const name of ["mods", "settings", "downloads"]) {
       try {
         await probeWindow.webContents.executeJavaScript(
-          `document.querySelectorAll('dialog[open]').forEach((one) => one.close()); document.querySelector('.nav-item[data-view="${name}"]').click()`,
+          `document.querySelectorAll('dialog[open]').forEach((one) => one.close()); document.querySelector('.nav-item[data-view="${name}"]').click(); document.getAnimations().forEach((one) => { try { one.finish(); } catch {} })`,
         );
-        await new Promise((done) => setTimeout(done, 250));
+        await new Promise((done) => setTimeout(done, 600));
         const image = await probeWindow.webContents.capturePage();
         const file = join(app.getPath("temp"), `vault-${name}.png`);
         writeFileSync(file, image.toPNG());

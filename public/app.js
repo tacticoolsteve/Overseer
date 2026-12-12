@@ -377,6 +377,7 @@ $("mod-list").addEventListener("contextmenu", (event) => {
     mod.archive
       ? { label: "Reinstall", action: () => reinstallMod(mod.name) }
       : null,
+    { label: "Rename", action: () => askName("Rename This Mod", mod.name, "rename", mod.name) },
     {
       label: mod.updatesOff ? "Enable Updates" : "Disable Updates",
       action: () =>
@@ -681,23 +682,20 @@ async function installOne(path, name = "") {
   return showFomod(result.fomod);
 }
 
-$("btn-install").addEventListener("click", () => $("install-dialog").showModal());
-$("install-cancel").addEventListener("click", () => $("install-dialog").close());
-
-$("install-pick").addEventListener("click", async () => {
-  $("install-dialog").close();
+$("btn-install").addEventListener("click", async () => {
   try {
     const paths = await api("dialog:pickArchive");
     if (!paths.length) return;
-    const name = $("install-name").value.trim();
-    $("install-name").value = "";
-    for (const [index, path] of paths.entries()) {
+    let done = 0;
+    for (const path of paths) {
       state.busy = `Installing ${path.split(/[\\/]/).pop()}…`;
       toast(state.busy);
-      await installOne(path, index === 0 ? name : "");
+      if (await installOne(path)) done += 1;
     }
-    toast("Archive installed. Press Launch Game to play.");
-    refreshTags();
+    if (done) {
+      toast(`${done} ${done === 1 ? "archive" : "archives"} installed.`);
+      refreshTags();
+    }
   } catch (error) {
     toast(error.message, true);
   }
@@ -826,12 +824,14 @@ document.addEventListener("keydown", (event) => {
 });
 
 let nameAction = null;
+let renameTarget = "";
 
-function askName(title, value, action) {
+function askName(title, value, action, target = "") {
   setProfileMenu(false);
   $("name-title").textContent = title;
   $("name-input").value = value;
   nameAction = action;
+  renameTarget = target;
   $("name-dialog").showModal();
 }
 
@@ -844,6 +844,12 @@ $("name-ok").addEventListener("click", async () => {
   $("name-dialog").close();
   if (!value) return;
   if (nameAction === "create") run(api("profile:create", { name: value }), `Profile ${value} created.`);
+  if (nameAction === "rename") {
+    const target = renameTarget;
+    renameTarget = "";
+    const result = await run(api("mods:rename", { name: target, newName: value }));
+    if (result) toast(`Renamed to ${value}.`);
+  }
   if (nameAction === "delete") {
     const yes = await askConfirm(
       "Delete This Profile?",

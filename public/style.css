@@ -1933,3 +1933,93 @@ input:focus, select:focus {
 .row-item.overwrite.has-files .ov-mark {
   color: var(--red);
 }
+
+/* ---------- pane symmetry, refresh chip, download cards, page motion ---------- */
+
+/* Both panes share the width, so the Mods page is symmetrical. */
+.view.split .pane {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* The refresh button sits on the blue pane head, so it needs its own chip. */
+#btn-refresh {
+  color: #f8d15a;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+
+#btn-refresh:hover {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: #f4d36d;
+}
+
+#btn-refresh svg {
+  stroke-width: 2;
+}
+
+/* Downloads: every archive is its own paper card. */
+.downloads {
+  gap: 8px;
+  padding: 12px;
+}
+
+.downloads li {
+  background: #fffaf0;
+  border: 1px solid #d6c7a8;
+  border-radius: 7px;
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.75);
+  padding: 10px 12px;
+}
+
+.downloads li:hover {
+  background: #fffdf7;
+  border-color: #bba77f;
+}
+
+.downloads li.is-selected {
+  background: #d7e5ed;
+  border-color: #b4cbd9;
+  box-shadow: inset 3px 0 #d8a92e;
+}
+
+.dl-title {
+  color: #20394c;
+  font-weight: 600;
+  max-width: 46vw;
+}
+
+.dl-meta {
+  color: #687b87;
+}
+
+/* A short rise when a page comes in. */
+.view.is-on {
+  animation: view-in 0.2s ease-out;
+}
+
+@keyframes view-in {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view.is-on {
+    animation: none;
+  }
+}
+
+/* A newer version on Nexus must read as red, not gold. */
+.badge.ver.old {
+  background: #f7dfd5;
+  border-color: #d99b8d;
+  color: #a43e32;
+}
