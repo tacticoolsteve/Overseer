@@ -174,7 +174,13 @@ function saveInstalls(root: string, value: Installs): void {
 
 function updateFeed(root: string): string {
   const chosen = (loadSettings(root).updateFeed ?? "").trim();
-  return chosen || DEFAULT_FEED;
+  if (chosen) return chosen;
+
+  // No source is set. Use a feed folder next to the app, if one is there.
+  const beside = join(dirname(root), "VaultUpdates");
+  if (existsSync(join(beside, "latest.json"))) return beside;
+
+  return DEFAULT_FEED;
 }
 
 function readTools() {
@@ -836,7 +842,9 @@ app.whenReady().then(async () => {
 
     const feedArg = process.argv.find((one) => one.startsWith("--feed="));
     if (feedArg) {
-      const feed = feedArg.slice("--feed=".length);
+      const raw = feedArg.slice("--feed=".length);
+      const feed = raw === "auto" ? updateFeed(appRoot()) : raw;
+      console.log("update feed =>", feed);
       const info = await checkUpdate(feed, app.getVersion());
       console.log("update check =>", JSON.stringify(info));
       if (info.ok && info.available) {
