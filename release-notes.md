@@ -1,5 +1,7 @@
-# 0.15.7
+# 0.15.8
 
-- A new page now wakes like a Vault-Tec screen: a line opens out from the middle, the screen flickers once, and a scan line crosses the page.
-- The yellow glow on a page change is gone.
-- The release notes live in `release-notes.md`. The app deletes the old `updates` folder at each start.
+- Ctrl-click adds or drops a row, Shift-click picks a range, and Ctrl+A picks every row in the list.
+- Delete, turn on, turn off and drag now work on the whole selection, not one row.
+- A page comes in with a short lift and fade, and one gold line. The static and the glow are gone.
+- The scroll bar space is kept, so a page no longer shifts when the bar appears.
+- A Vault-Tec splash screen with a running Vault Boy shows while the app starts.

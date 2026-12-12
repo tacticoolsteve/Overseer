@@ -1288,12 +1288,61 @@ function createWindow(show = true): BrowserWindow {
   win.once("ready-to-show", () => {
     if (show) win?.show();
     if (start.maximized) win?.maximize();
+    if (show) closeSplash();
   });
   void win.loadFile(join(app.getAppPath(), "public", "index.html"));
   return win;
 }
 
 const smoke = process.argv.includes("--smoke");
+
+// A short splash with the running Vault-Tec boy, while the app window gets ready.
+let splash: BrowserWindow | null = null;
+let splashShownAt = 0;
+const SPLASH_MIN_MS = 1600;
+
+function openSplash(): void {
+  if (smoke || splash) return;
+  splash = new BrowserWindow({
+    width: 520,
+    height: 320,
+    frame: false,
+    resizable: false,
+    maximizable: false,
+    minimizable: false,
+    fullscreenable: false,
+    center: true,
+    alwaysOnTop: true,
+    backgroundColor: "#fdf6da",
+    show: false,
+    title: "Vault Manager",
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  });
+  splash.once("ready-to-show", () => {
+    splashShownAt = Date.now();
+    splash?.show();
+  });
+  splash.on("closed", () => {
+    splash = null;
+  });
+  void splash.loadFile(join(app.getAppPath(), "public", "splash.html"));
+  // A page that never loads must not keep the splash on the screen.
+  setTimeout(() => {
+    if (splash) splash.close();
+  }, 15000);
+}
+
+function closeSplash(): void {
+  if (!splash) return;
+  const wait = Math.max(0, SPLASH_MIN_MS - (Date.now() - splashShownAt));
+  setTimeout(() => {
+    if (splash) splash.close();
+  }, wait);
+}
 
 app.whenReady().then(async () => {
   if (!singleInstance) return;
@@ -1693,6 +1742,7 @@ app.whenReady().then(async () => {
   }
 
   registerHandlers();
+  openSplash();
   createWindow();
   if (!smoke) registerProtocol();
 

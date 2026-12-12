@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Vault Manager</title>
+    <style>
+      :root {
+        --cream: #fdf5e0;
+        --navy: #1b4d70;
+        --navy-light: #28658e;
+        --gold: #e8bd45;
+        --ink: #1b3448;
+        --line: #c9b68d;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: var(--cream);
+        font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+        color: var(--ink);
+        user-select: none;
+        cursor: default;
+      }
+
+      .splash {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        border: 2px solid var(--gold);
+      }
+
+      .head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        height: 46px;
+        padding: 0 16px;
+        background: linear-gradient(180deg, var(--navy-light), var(--navy));
+        border-bottom: 2px solid var(--gold);
+      }
+
+      .head strong {
+        color: #f8d15a;
+        font-size: 17px;
+        font-weight: 800;
+        letter-spacing: 2.6px;
+      }
+
+      .head span {
+        color: #e8f1f8;
+        font-size: 9px;
+        letter-spacing: 1.6px;
+        opacity: 0.8;
+      }
+
+      .stage {
+        position: relative;
+        flex: 1 1 auto;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        overflow: hidden;
+      }
+
+      /* Short streaks run behind the boy so he reads as moving. */
+      .streaks {
+        position: absolute;
+        left: 22px;
+        right: 58%;
+        top: 30%;
+        height: 50%;
+        background-image: repeating-linear-gradient(
+          180deg,
+          transparent 0 18px,
+          rgba(27, 77, 112, 0.3) 18px 20px,
+          transparent 20px 38px
+        );
+        -webkit-mask-image: linear-gradient(90deg, transparent, #000 75%);
+        animation: streak 0.4s linear infinite;
+      }
+
+      .floor {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 18px;
+        height: 2px;
+        background: linear-gradient(90deg, transparent, var(--line) 22%, var(--line) 78%, transparent);
+      }
+
+      .shadow {
+        position: absolute;
+        bottom: 14px;
+        left: 50%;
+        width: 120px;
+        height: 12px;
+        margin-left: -60px;
+        border-radius: 50%;
+        background: rgba(27, 52, 72, 0.16);
+        animation: shadow 0.36s ease-in-out infinite alternate;
+      }
+
+      .runner {
+        position: relative;
+        width: 215px;
+        height: 210px;
+        margin-bottom: 12px;
+        background-image: url("splash/runner.png");
+        background-repeat: no-repeat;
+        background-size: contain;
+        background-position: center bottom;
+        transform-origin: 50% 100%;
+        animation: bob 0.36s ease-in-out infinite alternate;
+      }
+
+      .foot {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 16px 12px;
+      }
+
+      .foot b {
+        color: var(--navy);
+        font-size: 10px;
+        letter-spacing: 2.2px;
+        white-space: nowrap;
+      }
+
+      .track {
+        flex: 1 1 auto;
+        height: 6px;
+        background: rgba(27, 77, 112, 0.16);
+        border-radius: 3px;
+        overflow: hidden;
+      }
+
+      .track i {
+        display: block;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(90deg, #f0cf63, #d9a92e);
+        transform-origin: left center;
+        animation: load 1.35s cubic-bezier(0.3, 0.8, 0.3, 1) both;
+      }
+
+      /* One drawing, moved like a sprint: a light bounce, and the floor shadow follows. */
+      @keyframes bob {
+        from {
+          transform: translateY(0) scaleY(1);
+        }
+        to {
+          transform: translateY(-7px) scaleY(1.015);
+        }
+      }
+
+      @keyframes shadow {
+        from {
+          transform: scaleX(1);
+          opacity: 1;
+        }
+        to {
+          transform: scaleX(0.82);
+          opacity: 0.6;
+        }
+      }
+
+      @keyframes streak {
+        from {
+          background-position-y: 0;
+        }
+        to {
+          background-position-y: 38px;
+        }
+      }
+
+      @keyframes load {
+        from {
+          transform: scaleX(0);
+        }
+        to {
+          transform: scaleX(1);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .runner,
+        .streaks,
+        .shadow,
+        .track i {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="splash">
+      <div class="head">
+        <strong>VAULT-TEC</strong>
+        <span>PREPARED FOR THE FUTURE</span>
+      </div>
+      <div class="stage">
+        <div class="streaks"></div>
+        <div class="floor"></div>
+        <div class="shadow"></div>
+        <div class="runner"></div>
+      </div>
+      <div class="foot">
+        <b>VAULT MANAGER</b>
+        <div class="track"><i></i></div>
+      </div>
+    </div>
+  </body>
+</html>

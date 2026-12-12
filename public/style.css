@@ -560,6 +560,8 @@ main {
 .view:not(.split) {
   flex-direction: column;
   overflow: auto;
+  /* Keep the scroll bar space from the start, so the page does not jump when it appears. */
+  scrollbar-gutter: stable;
 }
 
 .view:not(.split) .page {
@@ -2021,36 +2023,18 @@ input:focus, select:focus {
   height: 28px;
 }
 
-/* A page wakes like a Vault-Tec screen: a line in the middle opens out, one flicker, one scan roll. */
+/* A page comes in clean: a short lift and fade, then one gold line crosses it. */
 .view {
   position: relative;
-  --boot-line: #eabf46;
-  --boot-scan: rgba(16, 36, 54, 0.13);
+  --boot-line: #e0b23c;
 }
 
 .view.is-on {
-  animation: view-boot 0.42s cubic-bezier(0.18, 0.86, 0.24, 1) both;
+  animation: view-in 0.26s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+  transform-origin: 50% 0;
 }
 
-/* Thin dark lines roll down the page once and fade. No glow. */
-.view.is-on::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-  background-image: repeating-linear-gradient(
-    180deg,
-    transparent 0,
-    transparent 5px,
-    var(--boot-scan) 6px,
-    transparent 7px
-  );
-  background-size: 100% 7px;
-  animation: view-scan 0.52s ease-out 0.12s both;
-}
-
-/* One crisp read line crosses the page, like a scanner head. */
+/* One crisp gold line crosses the page, like a scanner head. */
 .view.is-on::after {
   content: "";
   position: absolute;
@@ -2063,54 +2047,30 @@ input:focus, select:focus {
   background: linear-gradient(
     90deg,
     transparent,
-    var(--boot-line) 14%,
-    var(--boot-line) 86%,
+    var(--boot-line) 12%,
+    var(--boot-line) 88%,
     transparent
   );
-  animation: view-read 0.46s ease-in-out 0.1s both;
+  animation: view-line 0.4s ease-in-out both;
 }
 
-@keyframes view-boot {
-  0% {
-    opacity: 0;
-    clip-path: inset(calc(50% - 1px) 0 calc(50% - 1px) 0);
-  }
-  30% {
-    opacity: 1;
-    clip-path: inset(calc(50% - 1px) 0 calc(50% - 1px) 0);
-  }
-  72% {
-    clip-path: inset(0 0 0 0);
-  }
-  80% {
-    opacity: 0.72;
-  }
-  100% {
-    opacity: 1;
-    clip-path: inset(0 0 0 0);
-  }
-}
-
-@keyframes view-scan {
+@keyframes view-in {
   from {
-    background-position: 0 -7px;
     opacity: 0;
-  }
-  18% {
-    opacity: 1;
+    transform: translateY(-8px) scale(0.995);
   }
   to {
-    background-position: 0 140%;
-    opacity: 0;
+    opacity: 1;
+    transform: none;
   }
 }
 
-@keyframes view-read {
+@keyframes view-line {
   from {
-    top: -2px;
+    top: 0;
     opacity: 0;
   }
-  12% {
+  14% {
     opacity: 1;
   }
   to {
@@ -2121,7 +2081,6 @@ input:focus, select:focus {
 
 @media (prefers-reduced-motion: reduce) {
   .view.is-on,
-  .view.is-on::before,
   .view.is-on::after {
     animation: none;
   }

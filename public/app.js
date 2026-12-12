@@ -8,6 +8,8 @@ const state = {
   downloadFilter: "",
   busy: "",
   drag: null,
+  list: "mods",
+  anchor: null,
   selected: { mods: new Set(), plugins: new Set(), downloads: new Set() },
 };
 
@@ -239,19 +241,46 @@ function paintSelection(kind) {
   for (const row of listRows(kind)) row.classList.toggle("is-selected", set.has(row.dataset.name));
 }
 
-/** Ctrl or Shift keeps the other rows. A plain click picks one row. */
-function pickRow(kind, name, additive) {
+/** A plain click picks one row, Ctrl adds or drops one row, Shift picks a range. */
+function pickMode(event) {
+  if (event.shiftKey) return "range";
+  if (event.ctrlKey || event.metaKey) return "add";
+  return "";
+}
+
+function pickRow(kind, name, mode = "") {
   const set = state.selected[kind];
-  if (!additive) {
+  state.list = kind;
+  if (mode === "range" && state.anchor?.kind === kind) {
+    const rows = listRows(kind)
+      .map((row) => row.dataset.name)
+      .filter((one) => one && one !== "__overwrite");
+    const from = rows.indexOf(state.anchor.name);
+    const to = rows.indexOf(name);
+    if (from >= 0 && to >= 0) {
+      set.clear();
+      for (const one of rows.slice(Math.min(from, to), Math.max(from, to) + 1)) set.add(one);
+      paintSelection(kind);
+      return;
+    }
+  }
+  if (mode === "add") {
+    if (set.has(name)) set.delete(name);
+    else set.add(name);
+  } else {
     const alone = set.size === 1 && set.has(name);
     set.clear();
     if (!alone) set.add(name);
-  } else if (set.has(name)) {
-    set.delete(name);
-  } else {
-    set.add(name);
   }
+  state.anchor = { kind, name };
   paintSelection(kind);
+}
+
+/** The rows an action must touch: the whole selection when this row is part of it. */
+function picked(kind, name) {
+  const set = state.selected[kind];
+  if (set.has(name) && set.size > 1) return [...set];
+  return [name];
 }
 
 function setupSelection(listId, kind) {
@@ -259,7 +288,7 @@ function setupSelection(listId, kind) {
     if (event.target.closest("button, input, label, a")) return;
     const row = event.target.closest("[data-name]");
     if (!row) return;
-    pickRow(kind, row.dataset.name, event.ctrlKey || event.metaKey || event.shiftKey);
+    pickRow(kind, row.dataset.name, pickMode(event));
   });
 }
 
@@ -322,24 +351,63 @@ document.addEventListener("contextmenu", (event) => {
   if (!event.target.closest("#mod-list .row-item, #download-list li")) closeContextMenu();
 });
 
-async function deleteMod(name) {
-  const yes = await askConfirm(
-    "Delete This Mod?",
-    `"${name}" goes to the Recycle Bin. Its row leaves this profile.`,
-  );
-  if (!yes) return;
-  state.selected.mods.delete(name);
-  await run(api("mods:delete", { name }), `${name} is in the Recycle Bin.`);
+/** One call for each name. The last state wins. */
+async function callEach(channel, names, extra = {}) {
+  let last = null;
+  for (const name of names) last = await api(channel, { name, ...extra });
+  return last;
 }
 
-async function deleteDownload(name) {
+async function deleteMods(names) {
+  if (!names.length) return;
+  const many = names.length > 1;
   const yes = await askConfirm(
-    "Delete This Archive?",
-    `"${name}" goes to the Recycle Bin. A mod that is already installed stays.`,
+    many ? `Delete ${names.length} Mods?` : "Delete This Mod?",
+    many
+      ? `${names.length} mods go to the Recycle Bin. Their rows leave this profile.`
+      : `"${names[0]}" goes to the Recycle Bin. Its row leaves this profile.`,
   );
   if (!yes) return;
-  state.selected.downloads.delete(name);
-  await run(api("downloads:delete", { name }), `${name} is in the Recycle Bin.`);
+  for (const name of names) state.selected.mods.delete(name);
+  await run(
+    callEach("mods:delete", names),
+    many ? `${names.length} mods are in the Recycle Bin.` : `${names[0]} is in the Recycle Bin.`,
+  );
+}
+
+async function deleteDownloads(names) {
+  if (!names.length) return;
+  const many = names.length > 1;
+  const yes = await askConfirm(
+    many ? `Delete ${names.length} Archives?` : "Delete This Archive?",
+    many
+      ? `${names.length} archives go to the Recycle Bin. Installed mods stay.`
+      : `"${names[0]}" goes to the Recycle Bin. A mod that is already installed stays.`,
+  );
+  if (!yes) return;
+  for (const name of names) state.selected.downloads.delete(name);
+  await run(
+    callEach("downloads:delete", names),
+    many ? `${names.length} archives are in the Recycle Bin.` : `${names[0]} is in the Recycle Bin.`,
+  );
+}
+
+async function setModsOn(names, enabled) {
+  if (!names.length) return;
+  const many = names.length > 1;
+  await run(
+    callEach("mods:toggle", names, { enabled }),
+    many ? `${names.length} mods are ${enabled ? "on" : "off"}.` : "",
+  );
+}
+
+async function setPluginsOn(names, active) {
+  if (!names.length) return;
+  const many = names.length > 1;
+  await run(
+    callEach("plugins:toggle", names, { active }),
+    many ? `${names.length} plugins are ${active ? "on" : "off"}.` : "",
+  );
 }
 
 function refreshAll() {
@@ -370,23 +438,37 @@ $("mod-list").addEventListener("contextmenu", (event) => {
   const mod = row ? state.data.profile.mods.find((one) => one.name === row.dataset.name) : null;
   if (!mod) return;
   event.preventDefault();
-  pickRow("mods", mod.name, event.ctrlKey || event.metaKey || event.shiftKey);
+  // A right click inside the selection keeps the whole selection.
+  if (!state.selected.mods.has(mod.name) || event.ctrlKey || event.metaKey) {
+    pickRow("mods", mod.name, pickMode(event));
+  } else {
+    state.list = "mods";
+    paintSelection("mods");
+  }
+  const names = picked("mods", mod.name);
+  const many = names.length > 1;
+  const count = many ? ` ${names.length} Mods` : "";
   showContextMenu(event, [
-    { label: "Visit On Nexus", action: () => visitNexus(mod.nexusId, mod.name) },
-    { label: "Show In Folder", action: () => showInFolder("mods", mod.name) },
-    mod.archive
+    { label: "Visit On Nexus", disabled: many, action: () => visitNexus(mod.nexusId, mod.name) },
+    { label: "Show In Folder", disabled: many, action: () => showInFolder("mods", mod.name) },
+    mod.archive && !many
       ? { label: "Reinstall", action: () => reinstallMod(mod.name) }
       : null,
-    { label: "Rename", action: () => askName("Rename This Mod", mod.name, "rename", mod.name) },
+    { label: "Rename", disabled: many, action: () => askName("Rename This Mod", mod.name, "rename", mod.name) },
+    {
+      label: (mod.enabled ? "Turn Off" : "Turn On") + count,
+      action: () => void setModsOn(names, !mod.enabled),
+    },
     {
       label: mod.updatesOff ? "Enable Updates" : "Disable Updates",
+      disabled: many,
       action: () =>
         run(
           api("mods:updatesOff", { name: mod.name, off: !mod.updatesOff }),
           mod.updatesOff ? "Update checks are on." : "Update checks are off.",
         ),
     },
-    { label: "Delete", danger: true, action: () => deleteMod(mod.name) },
+    { label: "Delete" + count, danger: true, action: () => void deleteMods(names) },
   ]);
 });
 
@@ -395,18 +477,30 @@ $("download-list").addEventListener("contextmenu", (event) => {
   const file = row ? state.data.downloads.find((one) => one.name === row.dataset.name) : null;
   if (!file) return;
   event.preventDefault();
-  pickRow("downloads", file.name, event.ctrlKey || event.metaKey || event.shiftKey);
+  if (!state.selected.downloads.has(file.name) || event.ctrlKey || event.metaKey) {
+    pickRow("downloads", file.name, pickMode(event));
+  } else {
+    state.list = "downloads";
+    paintSelection("downloads");
+  }
+  const names = picked("downloads", file.name);
+  const many = names.length > 1;
   showContextMenu(event, [
-    { label: "Visit On Nexus", action: () => visitNexus(file.nexusId, file.title) },
-    { label: "Show In Folder", action: () => showInFolder("downloads", file.name) },
+    { label: "Visit On Nexus", disabled: many, action: () => visitNexus(file.nexusId, file.title) },
+    { label: "Show In Folder", disabled: many, action: () => showInFolder("downloads", file.name) },
     {
       label: file.installed ? "Reinstall" : "Install",
+      disabled: many,
       action: () =>
         installOne(file.name, file.title)
           .then(() => refreshTags())
           .catch((error) => toast(error.message, true)),
     },
-    { label: "Delete", danger: true, action: () => deleteDownload(file.name) },
+    {
+      label: many ? `Delete ${names.length} Archives` : "Delete",
+      danger: true,
+      action: () => void deleteDownloads(names),
+    },
   ]);
 });
 
@@ -455,25 +549,25 @@ async function run(promise, message) {
 $("mod-list").addEventListener("change", (event) => {
   const row = event.target.closest(".row-item");
   if (!row || event.target.dataset.act !== "toggle") return;
-  run(api("mods:toggle", { name: row.dataset.name, enabled: event.target.checked }));
+  void setModsOn(picked("mods", row.dataset.name), event.target.checked);
 });
 
 $("mod-list").addEventListener("click", (event) => {
   const button = event.target.closest("button[data-act]");
   if (!button) return;
   const row = button.closest(".row-item");
-  if (button.dataset.act === "delete") void deleteMod(row.dataset.name);
+  if (button.dataset.act === "delete") void deleteMods(picked("mods", row.dataset.name));
 });
 
 $("plugin-list").addEventListener("change", (event) => {
   const row = event.target.closest(".row-item");
   if (!row || event.target.dataset.act !== "toggle") return;
-  run(api("plugins:toggle", { name: row.dataset.name, active: event.target.checked }));
+  void setPluginsOn(picked("plugins", row.dataset.name), event.target.checked);
 });
 
 // ---------- drag and drop ----------
 
-function setupDrag(listId, channel) {
+function setupDrag(listId, channel, kind) {
   const list = $(listId);
   list.addEventListener("dragstart", (event) => {
     const row = event.target.closest(".row-item");
@@ -498,21 +592,27 @@ function setupDrag(listId, channel) {
     event.preventDefault();
     const target = event.target.closest(".row-item");
     if (!target || !state.drag) return;
-    const names = [...list.querySelectorAll(".row-item")]
+    const rows = [...list.querySelectorAll(".row-item")]
       .map((row) => row.dataset.name)
       .filter((name) => name !== "__overwrite");
-    const from = names.indexOf(state.drag);
-    const to = names.indexOf(target.dataset.name);
-    if (from < 0 || to < 0 || from === to) return;
-    names.splice(to, 0, names.splice(from, 1)[0]);
-    const all = state.data.profile.mods.map((mod) => mod.name);
-    const rest = all.filter((name) => !names.includes(name));
-    run(api(channel, { [channel === "mods:orders" ? "mods" : "plugins"]: [...names, ...rest] }));
+    // A dragged row that sits in the selection takes the whole group with it.
+    const set = state.selected[kind];
+    const moving = set.has(state.drag) ? rows.filter((name) => set.has(name)) : [state.drag];
+    const rest = rows.filter((name) => !moving.includes(name));
+    const to = rest.indexOf(target.dataset.name);
+    if (to < 0) return;
+    rest.splice(to, 0, ...moving);
+    const all = (kind === "mods" ? state.data.profile.mods : state.data.profile.plugins).map(
+      (one) => one.name,
+    );
+    const tail = all.filter((name) => !rest.includes(name));
+    const order = [...rest, ...tail];
+    run(api(channel, channel === "mods:orders" ? { mods: order } : { plugins: order }));
   });
 }
 
-setupDrag("mod-list", "mods:orders");
-setupDrag("plugin-list", "plugins:orders");
+setupDrag("mod-list", "mods:orders", "mods");
+setupDrag("plugin-list", "plugins:orders", "plugins");
 
 // ---------- drop archives ----------
 
@@ -1086,57 +1186,8 @@ function focusSearch() {
 
 async function deletePicked() {
   if (document.querySelector("dialog[open]")) return;
-
-  if (state.view === "mods") {
-    const names = [...state.selected.mods];
-    if (!names.length) return;
-    if (names.length === 1) {
-      await deleteMod(names[0]);
-      return;
-    }
-    const yes = await askConfirm(
-      "Delete These Mods?",
-      `${names.length} mods go to the Recycle Bin. Their rows leave this profile.`,
-    );
-    if (!yes) return;
-    state.selected.mods.clear();
-    for (const name of names) {
-      try {
-        state.data = await api("mods:delete", { name });
-      } catch (error) {
-        toast(error.message, true);
-        break;
-      }
-    }
-    render();
-    toast(`${names.length} mods moved to the Recycle Bin.`);
-    return;
-  }
-
-  if (state.view === "downloads") {
-    const names = [...state.selected.downloads];
-    if (!names.length) return;
-    if (names.length === 1) {
-      await deleteDownload(names[0]);
-      return;
-    }
-    const yes = await askConfirm(
-      "Delete These Archives?",
-      `${names.length} archives go to the Recycle Bin. Installed mods stay.`,
-    );
-    if (!yes) return;
-    state.selected.downloads.clear();
-    for (const name of names) {
-      try {
-        state.data = await api("downloads:delete", { name });
-      } catch (error) {
-        toast(error.message, true);
-        break;
-      }
-    }
-    render();
-    toast(`${names.length} archives moved to the Recycle Bin.`);
-  }
+  if (state.view === "mods") await deleteMods([...state.selected.mods]);
+  if (state.view === "downloads") await deleteDownloads([...state.selected.downloads]);
 }
 
 document.addEventListener("keydown", (event) => {
@@ -1156,6 +1207,18 @@ document.addEventListener("keydown", (event) => {
   }
 
   if (event.key === "Delete" && !typing) void deletePicked();
+
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a" && !typing) {
+    if (state.view === "settings") return;
+    event.preventDefault();
+    const kind = state.list ?? "mods";
+    const set = state.selected[kind];
+    set.clear();
+    for (const row of listRows(kind)) {
+      if (row.dataset.name && row.dataset.name !== "__overwrite") set.add(row.dataset.name);
+    }
+    paintSelection(kind);
+  }
 });
 
 // ---------- boot ----------
