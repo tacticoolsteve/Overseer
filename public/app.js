@@ -5,6 +5,7 @@ const state = {
   view: "mods",
   modFilter: "",
   pluginFilter: "",
+  downloadFilter: "",
   busy: "",
   drag: null,
 };
@@ -84,13 +85,12 @@ function renderMods() {
     if (mod.conflictCount) badges.push(`<em class="badge warn" title="Files another mod also has">⚡ ${mod.conflictCount}</em>`);
     if (!mod.onDisk) badges.push('<em class="badge warn">missing</em>');
     return `<li class="row-item ${mod.enabled ? "on" : "off"}" draggable="${filter ? "false" : "true"}" data-name="${escapeHtml(mod.name)}">
+      <span class="grip" aria-hidden="true"></span>
       <label class="tick"><input type="checkbox" data-act="toggle"${mod.enabled ? " checked" : ""} /></label>
       <span class="prio">${mod.priority || "–"}</span>
       <span class="name" title="${escapeHtml(mod.name)}">${escapeHtml(mod.name)}</span>
       <span class="badges">${badges.join("")}</span>
       <span class="row-actions">
-        <button data-act="up" title="Higher priority">↑</button>
-        <button data-act="down" title="Lower priority">↓</button>
         <button data-act="delete" class="danger" title="Delete the files">✕</button>
       </span>
     </li>`;
@@ -121,18 +121,12 @@ function renderPlugins() {
     const mark = locked
       ? `<span class="lock" title="Game file. It always stays on."><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2" /><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" /></svg></span>`
       : `<label class="tick"><input type="checkbox" data-act="toggle"${plugin.active ? " checked" : ""} /></label>`;
-    const actions = locked
-      ? ""
-      : `<span class="row-actions">
-        <button data-act="up" title="Move up">↑</button>
-        <button data-act="down" title="Move down">↓</button>
-      </span>`;
     return `<li class="row-item ${plugin.active ? "on" : "off"}${locked ? " locked" : ""}" draggable="${filter || locked ? "false" : "true"}" data-name="${escapeHtml(plugin.name)}"${locked ? ' title="Game file. It always stays on."' : ""}>
+      ${locked ? "" : '<span class="grip" aria-hidden="true"></span>'}
       ${mark}
       <span class="prio">${index + 1}</span>
       <span class="name">${escapeHtml(plugin.name)}</span>
       <span class="badges">${badges.join("")}</span>
-      ${actions}
     </li>`;
   });
 
@@ -146,8 +140,20 @@ function renderPlugins() {
 
 function renderDownloads() {
   const data = state.data;
-  $("downloads-empty").hidden = data.downloads.length > 0;
-  $("download-list").innerHTML = data.downloads
+  const filter = state.downloadFilter.toLowerCase();
+  const files = data.downloads.filter(
+    (file) =>
+      !filter ||
+      file.title.toLowerCase().includes(filter) ||
+      file.name.toLowerCase().includes(filter) ||
+      String(file.version ?? "").toLowerCase().includes(filter),
+  );
+
+  $("downloads-empty").hidden = files.length > 0;
+  $("downloads-empty").textContent = data.downloads.length
+    ? "No download matches your search."
+    : "Put archives in the downloads folder, then press Install.";
+  $("download-list").innerHTML = files
     .map((file) => {
       const installed = Boolean(file.installed);
       const meta = [];
@@ -160,7 +166,7 @@ function renderDownloads() {
         </span>
         <span class="spacer"></span>
         ${installed ? '<span class="badge done">installed</span>' : ""}
-        <button class="btn tiny${installed ? " ghost" : ""}" data-install="${escapeHtml(file.name)}" data-title="${escapeHtml(file.title)}"${file.kind === "rar" ? " disabled" : ""}>${installed ? "Install again" : "Install"}</button>
+        <button class="btn tiny${installed ? " ghost" : ""}" data-install="${escapeHtml(file.name)}" data-title="${escapeHtml(file.title)}"${file.kind === "rar" ? " disabled" : ""}>${installed ? "Reinstall" : "Install"}</button>
       </li>`;
     })
     .join("");
@@ -205,11 +211,7 @@ $("mod-list").addEventListener("click", (event) => {
   if (!button) return;
   const row = button.closest(".row-item");
   const name = row.dataset.name;
-  const act = button.dataset.act;
-  if (act === "up" || act === "down") {
-    run(api("mods:move", { name, delta: act === "up" ? -1 : 1 }));
-  }
-  if (act === "delete") {
+  if (button.dataset.act === "delete") {
     if (!confirm(`Delete "${name}" and its files?`)) return;
     run(api("mods:delete", { name }), `Deleted ${name}.`);
   }
@@ -219,14 +221,6 @@ $("plugin-list").addEventListener("change", (event) => {
   const row = event.target.closest(".row-item");
   if (!row || event.target.dataset.act !== "toggle") return;
   run(api("plugins:toggle", { name: row.dataset.name, active: event.target.checked }));
-});
-
-$("plugin-list").addEventListener("click", (event) => {
-  const button = event.target.closest("button[data-act]");
-  if (!button) return;
-  const row = button.closest(".row-item");
-  const delta = button.dataset.act === "up" ? -1 : 1;
-  run(api("plugins:move", { name: row.dataset.name, delta }));
 });
 
 // ---------- drag and drop ----------
@@ -458,6 +452,11 @@ $("mod-filter").addEventListener("input", (event) => {
 $("plugin-filter").addEventListener("input", (event) => {
   state.pluginFilter = event.target.value.trim();
   renderPlugins();
+});
+
+$("download-filter").addEventListener("input", (event) => {
+  state.downloadFilter = event.target.value.trim();
+  renderDownloads();
 });
 
 $("btn-mods-all-on").addEventListener("click", async () => {

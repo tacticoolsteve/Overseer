@@ -886,6 +886,14 @@ app.whenReady().then(async () => {
       "Boolean(document.getElementById('downloads-path'))",
       "Boolean(document.getElementById('btn-open-downloads'))",
       "document.querySelectorAll('#view-settings .card').length",
+      "document.getElementById('btn-loot').textContent",
+      "document.querySelectorAll('#mod-list button[data-act=\"up\"], #plugin-list button[data-act=\"up\"]').length",
+      "document.querySelectorAll('.row-item[draggable=\"true\"]').length",
+      "Boolean(document.getElementById('mods-foot'))",
+      "Boolean(document.querySelector('#mods-empty code'))",
+      "Boolean(document.getElementById('download-filter'))",
+      `(() => { const input = document.getElementById('download-filter'); input.value = 'alpha'; input.dispatchEvent(new Event('input')); const hits = document.querySelectorAll('#download-list li').length; input.value = ''; input.dispatchEvent(new Event('input')); return { hits, all: document.querySelectorAll('#download-list li').length }; })()`,
+      `(() => { const button = document.querySelector('#download-list button[data-install]'); return button ? button.textContent : 'no rows'; })()`,
     ];
     for (const expression of probes) {
       try {
