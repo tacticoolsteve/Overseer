@@ -902,6 +902,12 @@ app.whenReady().then(async () => {
       "Boolean(document.getElementById('download-filter'))",
       `(() => { const input = document.getElementById('download-filter'); input.value = 'alpha'; input.dispatchEvent(new Event('input')); const hits = document.querySelectorAll('#download-list li').length; input.value = ''; input.dispatchEvent(new Event('input')); return { hits, all: document.querySelectorAll('#download-list li').length }; })()`,
       `(() => { const button = document.querySelector('#download-list button[data-install]'); return button ? button.textContent : 'no rows'; })()`,
+      "document.querySelectorAll('.grip').length",
+      "Boolean(document.getElementById('ask-dialog'))",
+      "document.querySelectorAll('#ask-dialog button').length",
+      `(() => { const rows = [...document.querySelectorAll('#mod-list .row-item')]; if (rows.length < 2) return 'not enough rows'; document.dispatchEvent(new MouseEvent('click', { bubbles: true })); rows[0].dispatchEvent(new MouseEvent('click', { bubbles: true })); rows[1].dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true })); return document.querySelectorAll('#mod-list .is-selected').length; })()`,
+      `(() => { const rows = [...document.querySelectorAll('#download-list li')]; if (rows.length < 2) return 'not enough rows'; rows[0].dispatchEvent(new MouseEvent('click', { bubbles: true })); rows[1].dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true })); return document.querySelectorAll('#download-list li.is-selected').length; })()`,
+      `(async () => { for (let index = 0; index < 60; index += 1) { const el = document.getElementById('version'); if (el.className.indexOf('is-') >= 0) return el.className; await new Promise((done) => setTimeout(done, 100)); } return 'no class'; })()`,
       `(async () => {
         const rows = [...document.querySelectorAll('#mod-list .row-item[draggable="true"]')];
         if (rows.length < 2) return 'not enough rows';
@@ -929,6 +935,23 @@ app.whenReady().then(async () => {
       console.log("screenshot:", shot);
     } catch (error) {
       console.log("screenshot failed:", (error as Error).message);
+    }
+
+    try {
+      const opened = await probeWindow.webContents.executeJavaScript(
+        `(() => { const button = document.querySelector('#mod-list button[data-act="delete"]'); if (!button) return 'no row'; button.click(); return document.getElementById('ask-dialog').open; })()`,
+      );
+      console.log("ask dialog open =>", JSON.stringify(opened));
+      await new Promise((done) => setTimeout(done, 400));
+      const askShot = await probeWindow.webContents.capturePage();
+      const askPath = join(app.getPath("temp"), "vault-delete.png");
+      writeFileSync(askPath, askShot.toPNG());
+      console.log("delete screenshot:", askPath);
+      await probeWindow.webContents.executeJavaScript(
+        `document.getElementById('ask-cancel').click();`,
+      );
+    } catch (error) {
+      console.log("ask dialog failed:", (error as Error).message);
     }
 
     try {

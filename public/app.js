@@ -8,6 +8,7 @@ const state = {
   downloadFilter: "",
   busy: "",
   drag: null,
+  selected: { mods: new Set(), plugins: new Set(), downloads: new Set() },
 };
 
 async function api(channel, payload) {
@@ -84,8 +85,8 @@ function renderMods() {
     const badges = [];
     if (mod.conflictCount) badges.push(`<em class="badge warn" title="Files another mod also has">⚡ ${mod.conflictCount}</em>`);
     if (!mod.onDisk) badges.push('<em class="badge warn">missing</em>');
-    return `<li class="row-item ${mod.enabled ? "on" : "off"}" draggable="${filter ? "false" : "true"}" data-name="${escapeHtml(mod.name)}">
-      <span class="grip" aria-hidden="true"></span>
+    const picked = state.selected.mods.has(mod.name) ? " is-selected" : "";
+    return `<li class="row-item ${mod.enabled ? "on" : "off"}${picked}" draggable="${filter ? "false" : "true"}" data-name="${escapeHtml(mod.name)}">
       <label class="tick"><input type="checkbox" data-act="toggle"${mod.enabled ? " checked" : ""} /></label>
       <span class="prio">${mod.priority || "–"}</span>
       <span class="name" title="${escapeHtml(mod.name)}">${escapeHtml(mod.name)}</span>
@@ -121,8 +122,8 @@ function renderPlugins() {
     const mark = locked
       ? `<span class="lock" title="Game file. It always stays on."><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2" /><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" /></svg></span>`
       : `<label class="tick"><input type="checkbox" data-act="toggle"${plugin.active ? " checked" : ""} /></label>`;
-    return `<li class="row-item ${plugin.active ? "on" : "off"}${locked ? " locked" : ""}" draggable="${filter || locked ? "false" : "true"}" data-name="${escapeHtml(plugin.name)}"${locked ? ' title="Game file. It always stays on."' : ""}>
-      ${locked ? "" : '<span class="grip" aria-hidden="true"></span>'}
+    const picked = state.selected.plugins.has(plugin.name) ? " is-selected" : "";
+    return `<li class="row-item ${plugin.active ? "on" : "off"}${locked ? " locked" : ""}${picked}" draggable="${filter || locked ? "false" : "true"}" data-name="${escapeHtml(plugin.name)}"${locked ? ' title="Game file. It always stays on."' : ""}>
       ${mark}
       <span class="prio">${index + 1}</span>
       <span class="name">${escapeHtml(plugin.name)}</span>
@@ -159,7 +160,8 @@ function renderDownloads() {
       const meta = [];
       if (file.version) meta.push(`v${escapeHtml(file.version)}`);
       meta.push(bytes(file.sizeBytes));
-      return `<li>
+      const picked = state.selected.downloads.has(file.name) ? " class=\"is-selected\"" : "";
+      return `<li${picked} data-name="${escapeHtml(file.name)}">
         <span class="dl-text">
           <span class="dl-title" title="${escapeHtml(file.name)}">${escapeHtml(file.title)}</span>
           <span class="dl-meta">${meta.join(" · ")}</span>
@@ -184,6 +186,77 @@ function renderSettings() {
       : data.checks.game.message;
 }
 
+// ---------- selection ----------
+
+function listRows(kind) {
+  const selector =
+    kind === "mods"
+      ? "#mod-list .row-item"
+      : kind === "plugins"
+        ? "#plugin-list .row-item"
+        : "#download-list li";
+  return [...document.querySelectorAll(selector)];
+}
+
+function paintSelection(kind) {
+  const set = state.selected[kind];
+  for (const row of listRows(kind)) row.classList.toggle("is-selected", set.has(row.dataset.name));
+}
+
+/** Ctrl or Shift keeps the other rows. A plain click picks one row. */
+function pickRow(kind, name, additive) {
+  const set = state.selected[kind];
+  if (!additive) {
+    const alone = set.size === 1 && set.has(name);
+    set.clear();
+    if (!alone) set.add(name);
+  } else if (set.has(name)) {
+    set.delete(name);
+  } else {
+    set.add(name);
+  }
+  paintSelection(kind);
+}
+
+function setupSelection(listId, kind) {
+  $(listId).addEventListener("click", (event) => {
+    if (event.target.closest("button, input, label, a")) return;
+    const row = event.target.closest("[data-name]");
+    if (!row) return;
+    pickRow(kind, row.dataset.name, event.ctrlKey || event.metaKey || event.shiftKey);
+  });
+}
+
+setupSelection("mod-list", "mods");
+setupSelection("plugin-list", "plugins");
+setupSelection("download-list", "downloads");
+
+// ---------- ask ----------
+
+let askDone = null;
+
+function askConfirm(title, message, okLabel = "Delete") {
+  const dialog = $("ask-dialog");
+  $("ask-title").textContent = title;
+  $("ask-message").textContent = message;
+  $("ask-ok").textContent = okLabel;
+  return new Promise((resolve) => {
+    askDone = (value) => {
+      askDone = null;
+      dialog.close();
+      resolve(value);
+    };
+    dialog.showModal();
+  });
+}
+
+$("ask-ok").addEventListener("click", () => askDone?.(true));
+$("ask-cancel").addEventListener("click", () => askDone?.(false));
+$("ask-dialog").addEventListener("cancel", (event) => {
+  event.preventDefault();
+  askDone?.(false);
+});
+
 // ---------- actions ----------
 
 async function run(promise, message) {
@@ -206,13 +279,17 @@ $("mod-list").addEventListener("change", (event) => {
   run(api("mods:toggle", { name: row.dataset.name, enabled: event.target.checked }));
 });
 
-$("mod-list").addEventListener("click", (event) => {
+$("mod-list").addEventListener("click", async (event) => {
   const button = event.target.closest("button[data-act]");
   if (!button) return;
   const row = button.closest(".row-item");
   const name = row.dataset.name;
   if (button.dataset.act === "delete") {
-    if (!confirm(`Delete "${name}" and its files?`)) return;
+    const yes = await askConfirm(
+      "Delete this mod?",
+      `"${name}" and all of its files are removed from the mods folder. This cannot be undone.`,
+    );
+    if (!yes) return;
     run(api("mods:delete", { name }), `Deleted ${name}.`);
   }
 });
@@ -418,7 +495,11 @@ $("name-ok").addEventListener("click", async () => {
   if (!value) return;
   if (nameAction === "create") run(api("profile:create", { name: value }), `Profile ${value} created.`);
   if (nameAction === "delete") {
-    if (!confirm(`Delete the profile "${value}"? The mods stay on disk.`)) return;
+    const yes = await askConfirm(
+      "Delete this profile?",
+      `The profile "${value}" is removed. The mods stay on disk.`,
+    );
+    if (!yes) return;
     run(api("profile:delete", { name: value }), `Profile ${value} deleted.`);
   }
 });
@@ -564,6 +645,10 @@ function renderUpdate(info, busy = "") {
   $("update-install").hidden = !updateReady;
   $("update-install").disabled = !updateReady;
   showUpdateChip(info);
+
+  const version = $("version");
+  version.classList.toggle("is-stale", Boolean(info?.ok && info.available));
+  version.classList.toggle("is-current", Boolean(info?.ok && !info.available));
 }
 
 async function checkUpdates(busy = false) {

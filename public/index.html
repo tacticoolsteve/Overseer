@@ -216,10 +216,18 @@
 
     <dialog id="conflict-dialog" class="dialog wide">
       <h2>File conflicts</h2>
-      <p class="hint">A file in more than one mod. The mod higher in the mod list wins.</p>
       <ul class="conflicts" id="conflict-list"></ul>
       <div class="actions">
         <button class="btn ghost" id="conflict-close">Close</button>
+      </div>
+    </dialog>
+
+    <dialog id="ask-dialog" class="dialog">
+      <h2 id="ask-title">Are you sure?</h2>
+      <p class="hint ask-message" id="ask-message"></p>
+      <div class="actions">
+        <button class="btn ghost" id="ask-cancel">Cancel</button>
+        <button class="btn danger" id="ask-ok">Delete</button>
       </div>
     </dialog>
 

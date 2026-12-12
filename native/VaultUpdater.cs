@@ -124,15 +124,39 @@ static class Program
                 return 5;
             }
 
-            Thread.Sleep(300);
+            try
+            {
+                File.Delete(zip);
+            }
+            catch
+            {
+                // The app can remove the old update file later.
+            }
+
             Note("Update done. Start the app again.");
+            Thread.Sleep(1200);
 
             string startExe = Path.Combine(dir, exe);
-            ProcessStartInfo start = new ProcessStartInfo(startExe);
-            start.WorkingDirectory = dir;
-            start.UseShellExecute = true;
-            Process.Start(start);
-            return 0;
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                try
+                {
+                    ProcessStartInfo start = new ProcessStartInfo(startExe);
+                    start.WorkingDirectory = dir;
+                    start.UseShellExecute = true;
+                    Process.Start(start);
+                    Note("App started.");
+                    return 0;
+                }
+                catch (Exception error)
+                {
+                    Note("Start try " + attempt + ": " + error.Message);
+                    Thread.Sleep(2000);
+                }
+            }
+
+            Note("The app did not start. Open it by hand.");
+            return 6;
         }
         catch (Exception error)
         {
