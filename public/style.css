@@ -1342,3 +1342,588 @@ main {
     display: none;
   }
 }
+
+/* =========================================================
+   VAULT-TEC OVERSEER CONSOLE THEME
+   Visual-only refresh: existing IDs and application logic
+   remain unchanged.
+   ========================================================= */
+
+:root {
+  --bg: #d8c9aa;
+  --rail: #173f60;
+  --bar: #173f60;
+  --panel: #f3e8d1;
+  --panel-2: #e9dbc0;
+  --panel-3: #d9c7a4;
+  --line: #b8a47e;
+  --line-soft: #d6c7a8;
+  --text: #1b3040;
+  --text-2: #344d60;
+  --muted: #687b87;
+  --amber: #f4c644;
+  --amber-dim: rgba(244, 198, 68, 0.2);
+  --green: #39845b;
+  --red: #bd493d;
+  --blue: #2d6e9d;
+  --blue-deep: #245b83;
+  --blue-soft: #b7d3e6;
+  --blue-dim: rgba(45, 110, 157, 0.13);
+  --cream: #fff3d8;
+  --radius: 9px;
+  --row: 39px;
+}
+
+html, body {
+  background: var(--bg);
+}
+
+body {
+  color: var(--text);
+  background:
+    radial-gradient(ellipse at 55% -25%, rgba(255,255,255,.38), transparent 58%),
+    linear-gradient(145deg, #d8c9aa, #cbb995);
+}
+
+/* Header: blue enamel Vault-Tec fascia */
+.titlebar {
+  height: 66px;
+  padding-left: 22px;
+  gap: 18px;
+  background: linear-gradient(180deg, #20577f 0%, #173f60 100%);
+  border-bottom: 3px solid var(--amber);
+  box-shadow: 0 3px 12px rgba(23, 43, 57, .22);
+}
+
+.wordmark {
+  color: var(--amber);
+  font-size: 15px;
+  letter-spacing: 3px;
+  text-shadow: 0 1px 0 rgba(0,0,0,.35);
+}
+
+.tagline {
+  color: #c4d5df;
+  letter-spacing: 1.65px;
+}
+
+.title-left h1 {
+  color: #fff1d2;
+  font-size: 12px;
+}
+
+.title-split {
+  background: rgba(235, 222, 194, .32);
+}
+
+.title-tools {
+  gap: 9px;
+}
+
+.profile-button {
+  background: rgba(8, 34, 54, .34);
+  border-color: rgba(224, 231, 224, .25);
+  color: #fff2d8;
+}
+
+.profile-label, .profile-button .chev {
+  color: #c5d4dd;
+}
+
+.profile-button:hover,
+.profile-button.is-open {
+  background: #245b83;
+  border-color: var(--amber);
+}
+
+.win-btn {
+  color: #e8e0cf;
+}
+.win-btn:hover {
+  background: #2b668f;
+}
+
+/* Wide navigation rail, with labels always visible */
+.rail {
+  flex: 0 0 184px;
+  align-items: stretch;
+  padding: 17px 10px 12px;
+  gap: 12px;
+  background: linear-gradient(180deg, #1b4c70 0%, #153a59 100%);
+  border-right: 1px solid #0f304a;
+  box-shadow: inset -1px 0 rgba(255,255,255,.08);
+}
+
+.rail-nav {
+  align-items: stretch;
+  gap: 5px;
+}
+
+.nav-item {
+  width: 100%;
+  min-height: 43px;
+  padding: 9px 12px;
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 12px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  color: #d5e0e5;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .25px;
+  text-align: left;
+}
+
+.nav-item svg {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 19px;
+}
+
+.nav-item:hover {
+  color: #fff4d9;
+  background: rgba(255,255,255,.08);
+  border-color: rgba(255,255,255,.1);
+}
+
+.nav-item.is-on {
+  color: #1b3448;
+  background: linear-gradient(90deg, #f6d66d, #efc34b);
+  border-color: #d9a92d;
+  box-shadow: 0 2px 5px rgba(0,0,0,.16), inset 0 1px rgba(255,255,255,.55);
+}
+
+.rail-bottom {
+  align-items: flex-start;
+  padding: 10px 11px 2px;
+  border-top: 1px solid rgba(231, 222, 197, .2);
+}
+
+.rail-version {
+  color: #c0d0d9;
+}
+
+/* Warm parchment work area */
+main {
+  background: transparent;
+  min-width: 0;
+}
+
+.view {
+  padding: 15px;
+  gap: 14px;
+}
+
+.pane,
+.card {
+  background: linear-gradient(180deg, #f7eedc 0%, #efe2c7 100%);
+  border: 1px solid #b5a17b;
+  border-radius: 9px;
+  box-shadow:
+    0 2px 7px rgba(56, 43, 23, .12),
+    inset 0 1px rgba(255,255,255,.75);
+}
+
+.pane-head {
+  min-height: 47px;
+  padding: 12px 15px 10px;
+  background: linear-gradient(180deg, #28658e 0%, #1b4d70 100%);
+  border-bottom: 2px solid #d9ad3e;
+}
+
+.pane-head h2,
+.card h2 {
+  color: #f8d15a;
+  font-size: 11px;
+  letter-spacing: 1.15px;
+}
+
+.pane-head h2::before {
+  display: none;
+}
+
+.tally {
+  color: #183b56;
+  background: #f4d36d;
+  border-color: #d5ad45;
+}
+
+.pane-tools input {
+  width: 190px;
+}
+
+.pane-actions {
+  padding: 10px 14px;
+  background: rgba(221, 205, 171, .42);
+  border-bottom: 1px solid #d0bd98;
+}
+
+.pane-body {
+  background: rgba(255, 250, 238, .38);
+}
+
+.pane-foot {
+  background: rgba(221, 205, 171, .35);
+  border-top: 1px solid #d0bd98;
+  color: #627582;
+}
+
+/* Mod and plugin rows */
+.list {
+  padding: 8px;
+}
+
+.row-item {
+  min-height: var(--row);
+  padding: 4px 9px 4px 7px;
+  border-radius: 5px;
+  color: #243d50;
+}
+
+.row-item + .row-item {
+  margin-top: 2px;
+}
+
+.row-item:hover {
+  background: #e5d8bc;
+}
+
+.row-item.off .name {
+  color: #82909a;
+}
+
+.row-item.is-selected {
+  background: #d7e5ed;
+  box-shadow: inset 3px 0 #d8a92e;
+  border-color: #b4cbd9;
+}
+
+.row-item.drop-target {
+  border-top-color: #d4a52c;
+  box-shadow: inset 0 2px 0 #d4a52c;
+}
+
+.prio {
+  color: #8a6a20;
+}
+
+.name {
+  color: #20394c;
+}
+
+.plugins .row-item:not(.off) .name {
+  color: #20394c;
+}
+
+.badge {
+  background: #e9dfca;
+  border-color: #cbb991;
+  color: #586c78;
+}
+
+.badge.cat {
+  background: #dce8ed;
+  border-color: #b7cbd5;
+  color: #315c75;
+}
+
+.badge.warn {
+  background: #f7dfd5;
+  border-color: #d99b8d;
+  color: #a43e32;
+}
+
+.badge.done,
+.badge.ver.ok {
+  background: #dcebdd;
+  border-color: #a9c7a8;
+  color: #39704a;
+}
+
+.badge.ver.old {
+  background: #f7e6c6;
+  border-color: #dfbd75;
+  color: #87631c;
+}
+
+.tick input {
+  background: #fffaf0;
+  border-color: #a99a79;
+}
+.tick input:checked {
+  background: #d9ad35;
+  border-color: #c39727;
+}
+.tick input:checked::after {
+  border-color: #20394c;
+}
+
+/* Inputs and controls */
+select,
+input[type="text"],
+input[type="search"],
+input[type="password"] {
+  background: #fffaf0;
+  border-color: #c5b48f;
+  color: #20394c;
+}
+
+input::placeholder {
+  color: #89959a;
+}
+
+input:focus, select:focus {
+  border-color: #b58b27;
+  background: #fffdf7;
+  box-shadow: 0 0 0 3px rgba(212, 169, 57, .18);
+}
+
+.btn {
+  background: linear-gradient(180deg, #f8f0df, #e5d6b7);
+  border-color: #bba77f;
+  color: #29465b;
+  box-shadow: inset 0 1px rgba(255,255,255,.65);
+}
+
+.btn:hover {
+  background: #e9d9b8;
+  border-color: #a88b4c;
+}
+
+.btn.primary {
+  background: linear-gradient(180deg, #ffdf72, #efbf3f);
+  border-color: #c99a2d;
+  color: #263d4d;
+  box-shadow: inset 0 1px rgba(255,255,255,.55), 0 1px 3px rgba(76,55,17,.16);
+}
+
+.btn.primary:hover {
+  background: linear-gradient(180deg, #ffe58c, #f2c94e);
+}
+
+.btn.ghost {
+  background: transparent;
+  box-shadow: none;
+}
+
+.btn.ghost:hover {
+  background: #e8dcc4;
+}
+
+.btn.danger {
+  background: #c75b4d;
+  border-color: #a94439;
+  color: #fff7e8;
+}
+
+/* Profile menu, cards, downloads, and dialogs */
+.profile-menu,
+.context-menu {
+  background: #f5ead4;
+  border-color: #bba77f;
+  box-shadow: 0 16px 38px rgba(31, 42, 48, .28);
+}
+
+.profile-item {
+  color: #30495b;
+}
+.profile-item:hover,
+.context-item:hover {
+  background: #e7d9bd;
+  color: #183c58;
+}
+.profile-item.on {
+  background: #f5e3a8;
+  color: #6e5218;
+}
+.profile-item.action {
+  color: #657985;
+}
+.profile-split {
+  background: #d5c5a4;
+}
+
+.card {
+  padding: 17px;
+}
+.card h2 {
+  color: #1c5277;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #d4c3a0;
+  margin-bottom: 12px;
+}
+.card-head {
+  background: linear-gradient(180deg, #28658e 0%, #1b4d70 100%);
+  margin: -17px -17px 13px;
+  padding: 13px 17px;
+  border-radius: 8px 8px 0 0;
+}
+.card-head h2 {
+  color: #f8d15a;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.downloads li {
+  border-bottom-color: #d7c8a9;
+  color: #263f52;
+}
+.dl-title {
+  color: #263f52;
+}
+.dl-meta, .hint {
+  color: #687b87;
+}
+.field > span:first-child {
+  color: #365267;
+}
+.context-menu {
+  border-top: 2px solid #d5a934;
+}
+.context-item {
+  color: #30495b;
+}
+.context-item.danger:hover {
+  background: #f4ddd4;
+  color: #a63d32;
+}
+
+.dialog {
+  background: #f4e9d4;
+  color: #263f52;
+  border: 1px solid #b7a37c;
+  box-shadow: 0 20px 60px rgba(18, 34, 45, .38);
+}
+.dialog::backdrop {
+  background: rgba(11, 29, 43, .62);
+}
+.dialog h2 {
+  color: #1d557c;
+}
+.dialog .hint {
+  color: #687b87;
+}
+.conflicts li {
+  border-bottom-color: #d6c7a8;
+}
+.conflicts .path {
+  color: #687b87;
+}
+
+.toast {
+  background: #f4e9d4;
+  border-color: #b7a37c;
+  border-left-color: #d4a62e;
+  color: #263f52;
+  box-shadow: 0 12px 34px rgba(18, 34, 45, .25);
+}
+.toast.bad {
+  border-left-color: #bd493d;
+}
+
+.drop-zone {
+  background: rgba(16, 39, 57, .78);
+}
+.drop-card {
+  background: #f4e9d4;
+  border-color: #d4a62e;
+}
+.drop-title {
+  color: #1d557c;
+}
+.drop-note {
+  color: #687b87;
+}
+
+.progress {
+  background: #e2d5bb;
+  border-color: #c6b58f;
+}
+.progress span {
+  background: #d7a92e;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #b8a47e;
+  border-color: #f1e6d0;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9d895f;
+}
+
+/* Keep the denser two-pane workflow usable at smaller window sizes */
+@media (max-width: 900px) {
+  .rail {
+    flex-basis: 66px;
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .nav-item {
+    justify-content: center;
+    padding: 10px 4px;
+  }
+  .nav-item span {
+    display: none;
+  }
+  .pane-tools input {
+    width: 135px;
+  }
+}
+
+@media (max-width: 680px) {
+  .view.split {
+    flex-direction: column;
+    overflow: auto;
+  }
+  .view.split .pane {
+    min-height: 280px;
+    flex: 0 0 auto;
+  }
+  .titlebar {
+    padding-left: 12px;
+  }
+  .tagline, .title-split, .title-left h1 {
+    display: none;
+  }
+}
+
+/* ---------- contrast fixes for the light skin ---------- */
+
+/* FOMOD options sit on a cream dialog, so they need the dark colours. */
+.fomod-step h3 {
+  color: #1c5277;
+}
+
+.fomod-group-title {
+  color: #586c78;
+}
+
+.fomod-name {
+  color: #20394c;
+}
+
+.fomod-desc {
+  color: #687b87;
+}
+
+.fomod-option {
+  background: #fffaf0;
+  border-color: #d6c7a8;
+}
+
+.fomod-option:hover {
+  border-color: #b8a47e;
+}
+
+/* The plugin type badge was too pale on cream. */
+.badge.light {
+  background: #dce8ed;
+  border-color: #b7cbd5;
+  color: #315c75;
+}
+
+/* The refresh icon takes its colour from the button. */
+#btn-refresh {
+  color: #29465b;
+}
