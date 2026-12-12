@@ -1,0 +1,207 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Initialisation &mdash; LOOT latest documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=c6e86fd7"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="The Main Interface" href="main.html" />
+    <link rel="prev" title="Installation &amp; Uninstallation" href="../installation.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            LOOT
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Application Documentation</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../introduction.html">Introduction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation &amp; Uninstallation</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Initialisation</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#microsoft-store-compatibility">Microsoft Store Compatibility</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#epic-games-store-compatibility">Epic Games Store Compatibility</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#install-location-detection">Install Location Detection</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#game-detection-on-linux">Game Detection on Linux</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="main.html">The Main Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="plugin_editor.html">Editing Plugin Metadata</a></li>
+<li class="toctree-l1"><a class="reference internal" href="groups_editor.html">Editing Plugin Groups</a></li>
+<li class="toctree-l1"><a class="reference internal" href="settings.html">Editing Settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../sorting.html">How LOOT Sorts Plugins</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../theme.html">Themes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../contributing.html">Contributing &amp; Support</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../credits.html">Credits</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../changelog.html">Version History</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Copyright Licenses</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../licenses/notice.html">Copyright Notice</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../licenses/texts.html">Copyright License Texts</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">LOOT</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Initialisation</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../../_sources/app/usage/initialisation.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="initialisation">
+<h1>Initialisation<a class="headerlink" href="#initialisation" title="Link to this heading"></a></h1>
+<p>When LOOT is run, it will attempt to detect which of the supported games are installed. If a <a class="reference internal" href="settings.html#default-game"><span class="std std-ref">default game</span></a> has been set, LOOT will run for it, otherwise it will run for the same game as it last ran for. If the relevant game cannot be detected, or if there is no record of the last game LOOT ran for, it will run for the first detected game.</p>
+<p>LOOT’s initialisation can be customised using command line parameters:</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">--game=&quot;&lt;Game</span> <span class="pre">Identifier&gt;&quot;</span></code>:</dt><dd><p>Set the game to run for. Case sensitive. If the supplied game identifier is recognised, the default and last game values are ignored. The game identifiers recognised by default are <code class="docutils literal notranslate"><span class="pre">Starfield</span></code>, <code class="docutils literal notranslate"><span class="pre">Morrowind</span></code>, <code class="docutils literal notranslate"><span class="pre">Oblivion</span></code>, <code class="docutils literal notranslate"><span class="pre">Oblivion</span> <span class="pre">Remastered</span></code>, <code class="docutils literal notranslate"><span class="pre">Skyrim</span></code>, <code class="docutils literal notranslate"><span class="pre">Skyrim</span> <span class="pre">Special</span> <span class="pre">Edition</span></code>, <code class="docutils literal notranslate"><span class="pre">Skyrim</span> <span class="pre">VR</span></code>, <code class="docutils literal notranslate"><span class="pre">Fallout3</span></code>, <code class="docutils literal notranslate"><span class="pre">FalloutNV</span></code>, <code class="docutils literal notranslate"><span class="pre">Fallout4</span></code>, <code class="docutils literal notranslate"><span class="pre">Fallout4VR</span></code>, <code class="docutils literal notranslate"><span class="pre">Nehrim</span></code>, <code class="docutils literal notranslate"><span class="pre">Enderal</span></code>, <code class="docutils literal notranslate"><span class="pre">Enderal</span> <span class="pre">Special</span> <span class="pre">Edition</span></code> and <code class="docutils literal notranslate"><span class="pre">OpenMW</span></code>. If you have multiple installs of a supported game then their identifiers will be different. The identifier values are the same as the game installs’ LOOT folder names, which are visible in LOOT’s Settings dialog.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">--game-path=&quot;&lt;path&gt;&quot;</span></code>:</dt><dd><p>Set the install path of the game identified by <code class="docutils literal notranslate"><span class="pre">--game</span></code>. This replaces any existing value stored in LOOT’s settings.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">--loot-data-path=&quot;&lt;path&gt;&quot;</span></code>:</dt><dd><p>Set the path to use for LOOT’s application data storage. If this is an empty string or not specified, LOOT defaults to <code class="docutils literal notranslate"><span class="pre">%LOCALAPPDATA%\LOOT</span></code> on Windows and (in order of decreasing preference) <code class="docutils literal notranslate"><span class="pre">$XDG_DATA_HOME/LOOT</span></code> or <code class="docutils literal notranslate"><span class="pre">$HOME/.local/share/LOOT</span></code> on Linux. Note that Flatpak internally overrides <code class="docutils literal notranslate"><span class="pre">$XDG_DATA_HOME</span></code> to be <code class="docutils literal notranslate"><span class="pre">$HOME/.var/app/io.github.loot.loot/data</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">--auto-sort</span></code>:</dt><dd><p>Once LOOT has initialised, automatically sort the load order, apply the sorted
+load order, then quit. If an error occurs at any point, the remaining steps
+are cancelled. If this is passed, <code class="docutils literal notranslate"><span class="pre">--game</span></code> must also be passed.</p>
+</dd>
+</dl>
+<p>If LOOT cannot detect any supported game installs, you can edit LOOT’s settings in the <a class="reference internal" href="settings.html"><span class="doc">Settings dialog</span></a> to provide a path to a supported game, after which you can relaunch LOOT to detect that game.</p>
+<p>Once a game has been set, LOOT will scan its plugins and load the game’s masterlist, if one is present. The plugins and any metadata they have are then listed in their current load order.</p>
+<p>If LOOT detects that it is the first time you have run that version of LOOT, it will display a “First-Time Tips” dialog, which provides some information about the user interface that may not be immediately obvious.</p>
+<section id="microsoft-store-compatibility">
+<span id="id1"></span><h2>Microsoft Store Compatibility<a class="headerlink" href="#microsoft-store-compatibility" title="Link to this heading"></a></h2>
+<p>LOOT supports games bought from the Microsoft Store or obtained through a Game Pass subscription, but the following games have each of their localisations installed in separate subdirectories:</p>
+<ul class="simple">
+<li><p>Morrowind</p></li>
+<li><p>Oblivion</p></li>
+<li><p>Fallout 3</p></li>
+<li><p>Fallout: New Vegas</p></li>
+</ul>
+<p>LOOT will check the localisations in the order of your system’s preferred UI languages, stopping at the first subdirectory it finds a copy of the game in.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>LOOT does not support detecting game installs from before February 2022 (installed using Xbox app versions earlier than 2202.1001.7.0). Such installs have limitations that cause issues for LOOT and other modding utilities.</p>
+</div>
+</section>
+<section id="epic-games-store-compatibility">
+<h2>Epic Games Store Compatibility<a class="headerlink" href="#epic-games-store-compatibility" title="Link to this heading"></a></h2>
+<p>LOOT supports games bought from the Epic Games Store, but Fallout 3 and Fallout: New Vegas are installed in the same way as they are installed by the Xbox app, so LOOT will pick one localisation as described for the Microsoft Store above.</p>
+</section>
+<section id="install-location-detection">
+<h2>Install Location Detection<a class="headerlink" href="#install-location-detection" title="Link to this heading"></a></h2>
+<p>When LOOT starts, it first loads its configured game settings. If the <code class="docutils literal notranslate"><span class="pre">--game</span></code> and <code class="docutils literal notranslate"><span class="pre">--game-path</span></code> command line parameters are given it overrides the configured path for the given game using the given path. It then searches for supported games using all of the following sources:</p>
+<ul class="simple">
+<li><p>the install location given in Steam’s configuration files</p></li>
+<li><p>the install location(s) given in the <a class="reference external" href="https://heroicgameslauncher.com/">Heroic Games Launcher</a>’s configuration files</p></li>
+<li><p>the game’s Steam Registry key(s)</p></li>
+<li><p>the game’s GOG Registry key(s)</p></li>
+<li><p>the parent directory of the current working directory (e.g. if LOOT is at <code class="docutils literal notranslate"><span class="pre">Skyrim</span> <span class="pre">Special</span> <span class="pre">Edition\LOOT\LOOT.exe</span></code> next to <code class="docutils literal notranslate"><span class="pre">Skyrim</span> <span class="pre">Special</span> <span class="pre">Edition\SkyrimSE.exe</span></code>)</p></li>
+<li><p>the game’s non-store-specific Registry key</p></li>
+<li><p>the install location given in the Epic Games Launcher’s manifest files</p></li>
+<li><p>the install locations used by the Xbox app, checking each drive in the order they’re listed by Windows</p></li>
+</ul>
+<p>The detected games are merged with the configured game settings, primarily by comparing the detected and configured game install paths. Any detected games that did not have matching configuration get new settings entries added for them. If multiple copies of a single game are detected, each instance is named differently in LOOT’s settings to help differentiate between them.</p>
+<p>For example, if you’ve got Skyrim installed through Steam and the Microsoft Store, LOOT will find both installs, and may name one “TES V: Skyrim (Steam)” and the other “TES V: Skyrim (MS Store)”.</p>
+<p>If LOOT’s automatic game detection doesn’t work correctly for you, you’ll need to manually provide the correct install path in LOOT’s settings and then relaunch LOOT.</p>
+<section id="game-detection-on-linux">
+<h3>Game Detection on Linux<a class="headerlink" href="#game-detection-on-linux" title="Link to this heading"></a></h3>
+<p>On Linux, LOOT can only automatically detect games that were installed through Steam or through the Heroic Games Launcher.</p>
+<p>If running LOOT as a Flatpak application, it only has permission to access the following paths by default:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">$XDG_DATA_HOME/Steam</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">~/.var/app/com.valvesoftware.Steam/.local/share/Steam</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">/run/media</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">$XDG_CONFIG_HOME/heroic</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">~/.var/app/com.heroicgameslauncher.hgl/config/heroic</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">~/Games/Heroic</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">/etc</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">/usr</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">/var/lib/flatpak/app/org.openmw.OpenMW</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">~/.local/share/flatpak/app/org.openmw.OpenMW</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">~/.var/app/org.openmw.OpenMW</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">$XDG_CONFIG_HOME/openmw</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">$XDG_DATA_HOME/openmw</span></code></p></li>
+</ul>
+<p>Those paths grant access to the default Steam, Heroic Games Launcher and OpenMW directories. If you have installed games elsewhere, you will need to grant LOOT access to the relevant paths. This can be done using an application such as <a class="reference external" href="https://flathub.org/apps/com.github.tchx84.Flatseal">Flatseal</a> or on the command line using <code class="docutils literal notranslate"><span class="pre">flatpak</span> <span class="pre">--user</span> <span class="pre">override</span> <span class="pre">--filesystem=&lt;path&gt;</span> <span class="pre">io.github.loot.loot</span></code>.</p>
+</section>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="../installation.html" class="btn btn-neutral float-left" title="Installation &amp; Uninstallation" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="main.html" class="btn btn-neutral float-right" title="The Main Interface" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2013–2026 The LOOT Contributors.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

@@ -1,0 +1,26 @@
+import { contextBridge, ipcRenderer } from "electron";
+
+type Reply = { ok: boolean; data?: unknown; error?: string };
+
+contextBridge.exposeInMainWorld("vault", {
+  invoke: async (channel: string, payload?: Record<string, unknown>) => {
+    const reply = (await ipcRenderer.invoke(channel, payload ?? {})) as Reply;
+    if (!reply || reply.ok !== true) {
+      throw new Error(reply?.error ?? "The app could not do that.");
+    }
+    return reply.data;
+  },
+  pickFolder: async (current: string, title?: string): Promise<string> => {
+    const reply = (await ipcRenderer.invoke("dialog:pickFolder", { current, title })) as Reply;
+    if (!reply?.ok) return "";
+    return String(reply.data ?? "");
+  },
+  onLaunchEnded: (handler: (info: { code: number }) => void) => {
+    ipcRenderer.on("launch:ended", (_event, info: { code: number }) => handler(info));
+  },
+  onUpdateProgress: (handler: (info: { received: number; total: number; percent: number }) => void) => {
+    ipcRenderer.on("update:progress", (_event, info: { received: number; total: number; percent: number }) =>
+      handler(info),
+    );
+  },
+});

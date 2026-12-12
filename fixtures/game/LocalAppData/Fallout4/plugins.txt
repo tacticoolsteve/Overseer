@@ -1,0 +1,8 @@
+# Fixture load order. Written by the game.
+*Fallout4.esm
+*DLCworkshop03.esm
+*ccBGSFO4001-PipBoy.esl
+*Unofficial Fallout 4 Patch.esp
+*HUDFramework.esm
+*PipBoyCustom.esp
+*SimplePatch.esp

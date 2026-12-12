@@ -1,0 +1,204 @@
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { basename, dirname, extname, join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import { unzipTo } from "./zip";
+import { resourcePath } from "./resources";
+
+export type ModInfo = {
+  name: string;
+  path: string;
+  files: string[];
+  plugins: string[];
+  sizeBytes: number;
+  usesDataFolder: boolean;
+};
+
+/** A mod keeps its files at the top, or inside a Data folder (how MO2 packs them). */
+export function contentRoot(modPath: string): { root: string; usesDataFolder: boolean } {
+  const data = join(modPath, "Data");
+  if (existsSync(data) && statSync(data).isDirectory()) return { root: data, usesDataFolder: true };
+  return { root: modPath, usesDataFolder: false };
+}
+
+function walk(dir: string, base = ""): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const rel = base ? `${base}/${entry.name}` : entry.name;
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...walk(full, rel));
+    else if (entry.isFile()) out.push(rel);
+  }
+  return out;
+}
+
+function sizeOf(dir: string, files: string[]): number {
+  let total = 0;
+  for (const file of files) {
+    try {
+      total += statSync(join(dir, file.replace(/\//g, "\\"))).size;
+    } catch {
+      /* file vanished */
+    }
+  }
+  return total;
+}
+
+export function modInfo(modPath: string): ModInfo {
+  const content = contentRoot(modPath);
+  const files = walk(content.root);
+  return {
+    name: basename(modPath),
+    path: modPath,
+    files,
+    plugins: files.filter((file) => !file.includes("/") && /\.(esm|esp|esl)$/i.test(file)),
+    sizeBytes: sizeOf(content.root, files),
+    usesDataFolder: content.usesDataFolder,
+  };
+}
+
+export function scanMods(modsDir: string): ModInfo[] {
+  if (!modsDir || !existsSync(modsDir)) return [];
+  const mods: ModInfo[] = [];
+  for (const entry of readdirSync(modsDir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+    mods.push(modInfo(join(modsDir, entry.name)));
+  }
+  return mods.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Pick the folder inside the unpacked archive that holds the mod files. */
+function findArchiveRoot(dir: string, files: string[]): string {
+  const tops = new Set(files.map((file) => file.split("/")[0]));
+  const entries = readdirSync(dir, { withFileTypes: true });
+  const single = tops.size === 1 && entries.length === 1 && entries[0].isDirectory();
+  let root = single ? join(dir, entries[0].name) : dir;
+
+  const data = join(root, "Data");
+  if (existsSync(data) && statSync(data).isDirectory()) root = data;
+  return root;
+}
+
+function freeName(modsDir: string, wanted: string): string {
+  const base = wanted || "Mod";
+  let name = base;
+  let index = 2;
+  while (existsSync(join(modsDir, name))) name = `${base} (${index++})`;
+  return name;
+}
+
+function unpack(archive: string, dest: string): string[] {
+  const ext = extname(archive).toLowerCase();
+  if (ext === ".zip") {
+    const result = unzipTo(archive, dest);
+    if (!result.files.length) throw new Error("The archive has no files in it.");
+    return result.files;
+  }
+  if (ext === ".7z") {
+    const sevenZip = resourcePath("bin", "7zr.exe");
+    if (!existsSync(sevenZip)) throw new Error("The 7-Zip tool is missing from the app folder.");
+    const run = spawnSync(sevenZip, ["x", archive, `-o${dest}`, "-y"], {
+      windowsHide: true,
+      encoding: "utf8",
+    });
+    if (run.status !== 0) {
+      throw new Error(`7-Zip could not open the archive: ${(run.stderr || "").trim().split("\n")[0]}`);
+    }
+    const files = walk(dest);
+    if (!files.length) throw new Error("The archive has no files in it.");
+    return files;
+  }
+  if (ext === ".rar") {
+    throw new Error("RAR files are not supported yet. Unpack it with 7-Zip and install the folder.");
+  }
+  throw new Error("Only .zip and .7z archives work.");
+}
+
+/** Unpack an archive into its own folder in the mods folder. */
+export function installArchive(
+  archivePath: string,
+  modsDir: string,
+  wantedName?: string,
+): { mod: string; files: number; plugins: string[] } {
+  if (!existsSync(archivePath)) throw new Error(`Archive not found: ${archivePath}`);
+  const archive = resolve(archivePath);
+
+  mkdirSync(modsDir, { recursive: true });
+  const temp = join(modsDir, `.install-${Date.now()}`);
+  const unpacked = unpack(archive, temp);
+
+  const root = findArchiveRoot(temp, unpacked);
+  const name = freeName(modsDir, wantedName?.trim() || basename(archive, extname(archive)));
+  const target = join(modsDir, name);
+  mkdirSync(target, { recursive: true });
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    renameSync(join(root, entry.name), join(target, entry.name));
+  }
+  rmSync(temp, { recursive: true, force: true });
+
+  const info = modInfo(target);
+  return { mod: info.name, files: info.files.length, plugins: info.plugins };
+}
+
+export function deleteMod(modPath: string): void {
+  rmSync(modPath, { recursive: true, force: true });
+}
+
+/** Every file path with the mods that provide it. Used for conflicts and for the VFS. */
+export function fileOwners(mods: ModInfo[]): Map<string, string[]> {
+  const owners = new Map<string, string[]>();
+  for (const mod of mods) {
+    for (const file of mod.files) {
+      const key = file.toLowerCase();
+      const list = owners.get(key) ?? [];
+      list.push(mod.name);
+      owners.set(key, list);
+    }
+  }
+  return owners;
+}
+
+export type ConflictInfo = {
+  path: string;
+  mods: string[];
+  winner: string;
+};
+
+/**
+ * enabledMods: lowest priority first. The last mod in the list wins a file.
+ */
+export function conflicts(enabledMods: ModInfo[]): {
+  list: ConflictInfo[];
+  perMod: Record<string, number>;
+} {
+  const owners = new Map<string, string[]>();
+  for (const mod of enabledMods) {
+    for (const file of mod.files) {
+      const key = file.toLowerCase();
+      const list = owners.get(key) ?? [];
+      list.push(mod.name);
+      owners.set(key, list);
+    }
+  }
+
+  const list: ConflictInfo[] = [];
+  const perMod: Record<string, number> = {};
+  for (const [key, mods] of owners) {
+    if (mods.length < 2) continue;
+    const winner = mods[mods.length - 1];
+    list.push({ path: key, mods, winner });
+    for (const mod of mods) {
+      if (mod === winner) continue;
+      perMod[mod] = (perMod[mod] ?? 0) + 1;
+    }
+  }
+  list.sort((a, b) => a.path.localeCompare(b.path));
+  return { list, perMod };
+}
+
+export function modFolder(modsDir: string, name: string): string {
+  return join(modsDir, name);
+}
+
+export function archiveFolderFor(file: string): string {
+  return dirname(file);
+}

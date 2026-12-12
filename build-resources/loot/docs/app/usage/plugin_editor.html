@@ -1,0 +1,192 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Editing Plugin Metadata &mdash; LOOT latest documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=c6e86fd7"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="Editing Plugin Groups" href="groups_editor.html" />
+    <link rel="prev" title="The Main Interface" href="main.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            LOOT
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Application Documentation</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../introduction.html">Introduction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation &amp; Uninstallation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="initialisation.html">Initialisation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="main.html">The Main Interface</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Editing Plugin Metadata</a></li>
+<li class="toctree-l1"><a class="reference internal" href="groups_editor.html">Editing Plugin Groups</a></li>
+<li class="toctree-l1"><a class="reference internal" href="settings.html">Editing Settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../sorting.html">How LOOT Sorts Plugins</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../theme.html">Themes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../contributing.html">Contributing &amp; Support</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../credits.html">Credits</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../changelog.html">Version History</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Copyright Licenses</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../licenses/notice.html">Copyright Notice</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../licenses/texts.html">Copyright License Texts</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">LOOT</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Editing Plugin Metadata</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../../_sources/app/usage/plugin_editor.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="editing-plugin-metadata">
+<h1>Editing Plugin Metadata<a class="headerlink" href="#editing-plugin-metadata" title="Link to this heading"></a></h1>
+<img alt="../../_images/metadata_editor.windows.png" src="../../_images/metadata_editor.windows.png" />
+<p>LOOT uses metadata to supply plugins with messages and Bash Tag suggestions, and to help it sort plugins that it can’t otherwise sort correctly. You can add to your installed plugins’ metadata through the metadata editor panel, and plugins with user metadata are indicated with a “Has User Metadata” <a class="reference internal" href="../../_images/account_circle_black_48dp.svg"><img alt="has_user_metadata_icon" src="../../_images/account_circle_black_48dp.svg" style="width: 21.6px; height: 21.6px;" /></a> icon.</p>
+<p>The editor panel is accessed by selecting a plugin in the sidebar and then clicking the “Edit Metadata” item in the Plugin menu. Only one plugin’s metadata can be edited at a time. While the editor panel is open, the plugin sidebar also displays any non-default plugin groups, to aid setting new group memberships. The editor can be resized by grabbing the top of the editor’s header and dragging it up or down.</p>
+<p>The editor’s header displays the name of the plugin being edited, “Save” and “Cancel” buttons, and a row of tabs.</p>
+<p>The Group tab’s page contains the “Group” dropdown, which sets the group that the plugin belongs to, and is set to the “default” group by default. Plugin groups are used to concisely load groups of plugins after others. The dropdown lists all defined groups: to define new groups or edit existing groups, use the Groups Editor.</p>
+<p>The other tab pages contain metadata tables, which are detailed below. New rows can be added, and existing user-added rows can be removed, though rows containing metadata from the masterlist or from plugins cannot. Such non-user metadata rows are greyed out to indicate that they are not editable. The Load After, Requirements and Incompatibilities tables can have rows added by dragging and dropping plugins from the sidebar into the table area.</p>
+<dl>
+<dt>Load After</dt><dd><p>This is a list of plugins which, if present, the current plugin must load after, but which are not required. This metadata can be used for resolving specific compatibility issues. Each entry has two fields:</p>
+<ul class="simple">
+<li><p>The filename is the path, relative to the game’s plugins folder (usually <code class="docutils literal notranslate"><span class="pre">Data</span></code>), of the file to be checked for. This field is required. It gives the filenames of installed plugins as autocomplete suggestions.</p></li>
+<li><p>The condition is an optional condition string that is used to determine if the file should be checked for. If left blank, the file will always be checked for. Condition strings are a relatively advanced part of LOOT’s functionality, and their syntax is covered in the <a class="reference external" href="https://loot-api.readthedocs.io/en/latest/metadata/introduction.html">Metadata Syntax documentation</a>.</p></li>
+<li><p>The constraint is an optional condition string that must evaluate to true for the file’s existence to be recognised.</p></li>
+</ul>
+</dd>
+<dt>Requirements</dt><dd><p>This is a list of files that are required by the current plugin for it to function correctly. The current plugin will be loaded after any plugins listed. LOOT will also display an error message if any of the listed files are missing. Any file, not just plugins, can be listed here. Each entry has the same fields as for the load after table and two additional fields:</p>
+<ul class="simple">
+<li><p>The display name is optional, and if specified will be used instead of the filename in any error messages that are displayed if a problem is encountered relating to the file.</p></li>
+<li><p>The detail field takes a list of localisable message texts that will be appended to the error message if one is displayed.</p></li>
+</ul>
+<p>Note that listing a plugin’s masters as requirements is unnecessary, as LOOT already checks them.</p>
+</dd>
+<dt>Incompatibilities</dt><dd><p>This is a list of files that are incompatible with the plugin. LOOT will display an error message if any of the listed files are found. Any file, not just plugins, can be listed here, and each entry has the same fields as for the requirements table.</p>
+</dd>
+<dt>Messages</dt><dd><p>A list of messages that are to be displayed for the plugin in LOOT’s report. These have no bearing on a plugin’s position in the load order. Each message has three fields:</p>
+<ul class="simple">
+<li><p>The type is fairly self-explanatory, and is used to provide messages of varying severity with appropriate emphasis in LOOT’s report.</p></li>
+<li><p>The content is the localisable message text.</p></li>
+<li><p>The condition is, like for the corresponding file field, used to determine if the message should be displayed. If left blank, the message is displayed.</p></li>
+</ul>
+</dd>
+<dt>Bash Tags</dt><dd><p>A list of Bash Tags. These are used by Wrye Bash when generating a Bashed Patch, and are detailed in <a class="reference external" href="https://wrye-bash.github.io/docs/Wrye%20Bash%20Advanced%20Readme.html#patch-tags">Wrye Bash’s readme</a>. LOOT’s metadata includes Bash Tag addition and removal suggestions, and any Bash Tags that came with the plugin are also displayed.</p>
+<p>As LOOT can suggest Bash Tags be added or removed, it is possible for the same Tag to appear twice, being suggested for addition and removal. In such cases, removal overrides addition.</p>
+<p>Each Bash Tag has three fields:</p>
+<ul class="simple">
+<li><p>The add/remove field determines whether the Tag is to be suggested for addition or removal.</p></li>
+<li><p>The Bash Tag field is the actual Bash Tag name. The field gives autocomplete suggestions for Bash Tags that LOOT knows are supported for the current game.</p></li>
+<li><p>The condition decides if the Tag is to be suggested or not. It functions as for files and messages.</p></li>
+</ul>
+<p>If a plugin’s masters are missing, an error message will be displayed for it. Filter patches are special mods designed for use with a Bashed Patch that do not require all their masters to be present, and so any plugin with the Filter tag applied and missing masters will not cause any errors to be displayed.</p>
+</dd>
+<dt>Dirty Plugin Info</dt><dd><p>A list of dirty plugin CRCs and related information. Each row has six fields:</p>
+<ul class="simple">
+<li><p>The CRC of the dirty plugin.</p></li>
+<li><p>The ITM Count for the dirty plugin.</p></li>
+<li><p>The number of Deleted References that the dirty plugin contains.</p></li>
+<li><p>The number of Deleted Navmeshes that the dirty plugin contains.</p></li>
+<li><p>The name of the Cleaning Utility to use to clean the dirty plugin.</p></li>
+<li><p>A localisable detail message text.</p></li>
+<li><p>A condition that is used to determine if the dirty info is relevant, other than the plugin CRC matching.</p></li>
+</ul>
+<p>LOOT uses the information supplied to construct a warning message for the plugin if it matches any of the given CRCs.</p>
+</dd>
+<dt>Clean Plugin Info</dt><dd><p>A list of clean plugin CRCs and the utility they were verified clean by. Each row has two fields:</p>
+<ul class="simple">
+<li><p>The CRC of the clean plugin.</p></li>
+<li><p>The name of the Cleaning Utility to use to verify that the plugin is clean.</p></li>
+<li><p>A condition that is used to determine if the clean info is relevant, other than the plugin CRC matching.</p></li>
+</ul>
+<p>LOOT uses the information supplied to display an icon on the plugin’s card if it matches any of the given CRCs.</p>
+</dd>
+<dt>Locations</dt><dd><p>A list of URLs that the mod to which the plugin belongs can be found at. LOOT displays these as source hyperlinks on the plugin’s card. Each location has two fields:</p>
+<ul class="simple">
+<li><p>The URL at which the plugin’s parent mod can be found.</p></li>
+<li><p>The Name you wish to give the URL. If given, LOOT uses this as the text displayed for the hyperlink on the plugin’s card.</p></li>
+</ul>
+</dd>
+</dl>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="main.html" class="btn btn-neutral float-left" title="The Main Interface" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="groups_editor.html" class="btn btn-neutral float-right" title="Editing Plugin Groups" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2013–2026 The LOOT Contributors.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

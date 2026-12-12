@@ -1,0 +1,634 @@
+const $ = (id) => document.getElementById(id);
+
+const state = {
+  data: null,
+  view: "mods",
+  modFilter: "",
+  pluginFilter: "",
+  busy: "",
+  drag: null,
+};
+
+async function api(channel, payload) {
+  return window.vault.invoke(channel, payload ?? {});
+}
+
+function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function toast(message, bad = false) {
+  const box = $("toast");
+  box.textContent = message;
+  box.classList.toggle("bad", bad);
+  box.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => (box.hidden = true), 4200);
+}
+
+function bytes(value) {
+  if (value > 1048576) return `${(value / 1048576).toFixed(1)} MB`;
+  if (value > 1024) return `${(value / 1024).toFixed(0)} KB`;
+  return `${value} B`;
+}
+
+function problemMap() {
+  const map = new Map();
+  for (const problem of state.data?.report?.problems ?? []) {
+    if (!problem.plugin) continue;
+    const key = problem.plugin.toLowerCase();
+    map.set(key, [...(map.get(key) ?? []), problem]);
+  }
+  return map;
+}
+
+// ---------- render ----------
+
+function render() {
+  const data = state.data;
+  if (!data) return;
+  $("version").textContent = `v${data.version}`;
+  renderProfiles();
+  renderMods();
+  renderPlugins();
+  renderDownloads();
+  renderSettings();
+  renderStatus();
+}
+
+function renderProfiles() {
+  const select = $("profile-select");
+  select.innerHTML = state.data.profiles
+    .map(
+      (name) =>
+        `<option value="${escapeHtml(name)}"${name === state.data.profile.name ? " selected" : ""}>${escapeHtml(name)}</option>`,
+    )
+    .join("");
+}
+
+function renderMods() {
+  const data = state.data;
+  const filter = state.modFilter.toLowerCase();
+  const mods = data.profile.mods.filter((mod) => !filter || mod.name.toLowerCase().includes(filter));
+
+  $("mods-count").textContent = String(data.profile.mods.length);
+  $("mods-empty").hidden = data.profile.mods.length > 0;
+
+  const rows = mods.map((mod) => {
+    const badges = [];
+    if (mod.plugins) badges.push(`<em class="badge">${mod.plugins} plug.</em>`);
+    if (mod.conflictCount) badges.push(`<em class="badge warn" title="Files another mod also has">⚡ ${mod.conflictCount}</em>`);
+    if (!mod.onDisk) badges.push('<em class="badge warn">missing</em>');
+    return `<li class="row-item ${mod.enabled ? "on" : "off"}" draggable="${filter ? "false" : "true"}" data-name="${escapeHtml(mod.name)}">
+      <label class="tick"><input type="checkbox" data-act="toggle"${mod.enabled ? " checked" : ""} /></label>
+      <span class="prio">${mod.priority || "–"}</span>
+      <span class="name" title="${escapeHtml(mod.name)}">${escapeHtml(mod.name)}</span>
+      <span class="badges">${badges.join("")}</span>
+      <span class="row-actions">
+        <button data-act="up" title="Higher priority">↑</button>
+        <button data-act="down" title="Lower priority">↓</button>
+        <button data-act="delete" class="danger" title="Delete the files">✕</button>
+      </span>
+    </li>`;
+  });
+
+  $("mod-list").innerHTML = rows.join("");
+}
+
+function renderPlugins() {
+  const data = state.data;
+  const filter = state.pluginFilter.toLowerCase();
+  const problems = problemMap();
+  const plugins = data.profile.plugins.filter(
+    (plugin) => !filter || plugin.name.toLowerCase().includes(filter),
+  );
+
+  $("plugins-count").textContent = String(data.profile.plugins.length);
+
+  const rows = plugins.map((plugin, index) => {
+    const locked = Boolean(plugin.locked);
+    const badges = [];
+    if (plugin.official) badges.push('<em class="badge game">game</em>');
+    if (plugin.light) badges.push('<em class="badge light">light</em>');
+    const found = problems.get(plugin.name.toLowerCase()) ?? [];
+    const bad = found.filter((problem) => problem.level === "error").length;
+    if (bad) badges.push(`<em class="badge warn" title="${escapeHtml(found[0].message)}">!</em>`);
+    if (plugin.missing) badges.push('<em class="badge warn">no file</em>');
+    const mark = locked
+      ? `<span class="lock" title="Game file. It always stays on."><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2" /><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" /></svg></span>`
+      : `<label class="tick"><input type="checkbox" data-act="toggle"${plugin.active ? " checked" : ""} /></label>`;
+    const actions = locked
+      ? ""
+      : `<span class="row-actions">
+        <button data-act="up" title="Move up">↑</button>
+        <button data-act="down" title="Move down">↓</button>
+      </span>`;
+    return `<li class="row-item ${plugin.active ? "on" : "off"}${locked ? " locked" : ""}" draggable="${filter || locked ? "false" : "true"}" data-name="${escapeHtml(plugin.name)}"${locked ? ' title="Game file. It always stays on."' : ""}>
+      ${mark}
+      <span class="prio">${index + 1}</span>
+      <span class="name">${escapeHtml(plugin.name)}</span>
+      <span class="badges">${badges.join("")}</span>
+      ${actions}
+    </li>`;
+  });
+
+  $("plugin-list").innerHTML = rows.join("");
+
+  const counts = data.report?.counts;
+  $("plugins-foot").textContent = counts
+    ? `${counts.activeFull} full / ${counts.fullLimit} · ${counts.activeLight} light / ${counts.lightLimit} · ${data.report.problems.length} notes`
+    : "";
+}
+
+function renderDownloads() {
+  const data = state.data;
+  $("downloads-path").textContent = data.folders.downloads;
+  $("downloads-empty").hidden = data.downloads.length > 0;
+  $("download-list").innerHTML = data.downloads
+    .map(
+      (file) => `<li>
+        <span class="name">${escapeHtml(file.name)}</span>
+        <span class="size">${bytes(file.sizeBytes)}</span>
+        <span class="spacer"></span>
+        <button class="btn tiny" data-install="${escapeHtml(file.name)}"${file.kind === "rar" ? " disabled" : ""}>Install</button>
+      </li>`,
+    )
+    .join("");
+}
+
+function renderSettings() {
+  const data = state.data;
+  const settings = data.settings;
+  if (document.activeElement?.id !== "set-game") $("set-game").value = settings.gameDir;
+  if (document.activeElement?.id !== "set-data") $("set-data").value = settings.dataDir;
+  if (document.activeElement?.id !== "set-plugins") $("set-plugins").value = settings.pluginsTxtDir;
+  if (document.activeElement?.id !== "set-mygames") $("set-mygames").value = settings.myGamesDir;
+  $("app-root").textContent = data.root;
+  $("settings-note").textContent = data.checks.ok ? "" : data.checks.game.ok ? data.checks.data.message : data.checks.game.message;
+}
+
+function renderStatus() {
+  const data = state.data;
+  $("status-game").textContent = data.settings.dataDir || "no game folder";
+  $("status-profile").textContent = `profile: ${data.profile.name}`;
+  const tools = [];
+  tools.push(data.tools.vfs ? "VFS ready" : "VFS missing");
+  tools.push(data.tools.sevenZip ? "7-Zip ready" : "7-Zip missing");
+  tools.push(data.tools.loot ? "LOOT ready" : "LOOT missing");
+  $("status-tools").textContent = tools.join(" · ");
+  $("status-vfs").textContent = data.running ? "game is running" : "mods are virtual only";
+  $("status-vfs").className = data.running ? "ok" : "";
+  $("btn-launch").disabled = data.running;
+}
+
+// ---------- mod actions ----------
+
+function modNamesInView() {
+  return [...document.querySelectorAll("#mod-list .row-item")].map((row) => row.dataset.name);
+}
+
+async function run(promise, message) {
+  try {
+    const result = await promise;
+    if (result && result.profile) state.data = result;
+    if (message) toast(message);
+    render();
+    return result;
+  } catch (error) {
+    toast(error.message, true);
+    render();
+    return null;
+  }
+}
+
+$("mod-list").addEventListener("change", (event) => {
+  const row = event.target.closest(".row-item");
+  if (!row || event.target.dataset.act !== "toggle") return;
+  run(api("mods:toggle", { name: row.dataset.name, enabled: event.target.checked }));
+});
+
+$("mod-list").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-act]");
+  if (!button) return;
+  const row = button.closest(".row-item");
+  const name = row.dataset.name;
+  const act = button.dataset.act;
+  if (act === "up" || act === "down") {
+    run(api("mods:move", { name, delta: act === "up" ? -1 : 1 }));
+  }
+  if (act === "delete") {
+    if (!confirm(`Delete "${name}" and its files?`)) return;
+    run(api("mods:delete", { name }), `Deleted ${name}.`);
+  }
+});
+
+$("plugin-list").addEventListener("change", (event) => {
+  const row = event.target.closest(".row-item");
+  if (!row || event.target.dataset.act !== "toggle") return;
+  run(api("plugins:toggle", { name: row.dataset.name, active: event.target.checked }));
+});
+
+$("plugin-list").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-act]");
+  if (!button) return;
+  const row = button.closest(".row-item");
+  const delta = button.dataset.act === "up" ? -1 : 1;
+  run(api("plugins:move", { name: row.dataset.name, delta }));
+});
+
+// ---------- drag and drop ----------
+
+function setupDrag(listId, channel) {
+  const list = $(listId);
+  list.addEventListener("dragstart", (event) => {
+    const row = event.target.closest(".row-item");
+    if (!row) return;
+    state.drag = row.dataset.name;
+    row.classList.add("dragging");
+    event.dataTransfer.effectAllowed = "move";
+  });
+  list.addEventListener("dragend", () => {
+    state.drag = null;
+    list.querySelectorAll(".dragging, .drop-target").forEach((row) => {
+      row.classList.remove("dragging", "drop-target");
+    });
+  });
+  list.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    const row = event.target.closest(".row-item");
+    list.querySelectorAll(".drop-target").forEach((one) => one.classList.remove("drop-target"));
+    if (row) row.classList.add("drop-target");
+  });
+  list.addEventListener("drop", (event) => {
+    event.preventDefault();
+    const target = event.target.closest(".row-item");
+    if (!target || !state.drag) return;
+    const names = [...list.querySelectorAll(".row-item")].map((row) => row.dataset.name);
+    const from = names.indexOf(state.drag);
+    const to = names.indexOf(target.dataset.name);
+    if (from < 0 || to < 0 || from === to) return;
+    names.splice(to, 0, names.splice(from, 1)[0]);
+    const all = state.data.profile.mods.map((mod) => mod.name);
+    const rest = all.filter((name) => !names.includes(name));
+    run(api(channel, { [channel === "mods:orders" ? "mods" : "plugins"]: [...names, ...rest] }));
+  });
+}
+
+setupDrag("mod-list", "mods:orders");
+setupDrag("plugin-list", "plugins:orders");
+
+// ---------- install ----------
+
+$("win-min").addEventListener("click", () => api("window:minimize"));
+$("win-max").addEventListener("click", () => api("window:toggleMaximized"));
+$("win-close").addEventListener("click", () => api("window:close"));
+
+$("btn-install").addEventListener("click", () => $("install-dialog").showModal());
+$("install-cancel").addEventListener("click", () => $("install-dialog").close());
+
+$("install-pick").addEventListener("click", async () => {
+  $("install-dialog").close();
+  try {
+    const paths = await api("dialog:pickArchive");
+    if (!paths.length) return;
+    const name = $("install-name").value.trim();
+    $("install-name").value = "";
+    for (const [index, path] of paths.entries()) {
+      state.busy = `Installing ${path.split(/[\\/]/).pop()}…`;
+      toast(state.busy);
+      const result = await api("mods:install", { path, name: index === 0 ? name : "" });
+      state.data = result;
+      render();
+    }
+    toast("Archive installed. Press Launch game to play.");
+  } catch (error) {
+    toast(error.message, true);
+  }
+});
+
+$("btn-add-folder").addEventListener("click", async () => {
+  try {
+    const folders = await api("dialog:pickFolderSources");
+    if (!folders.length) return;
+    const result = await api("mods:addFolder", { folders });
+    state.data = result;
+    render();
+    toast(`${folders.length} folder${folders.length > 1 ? "s" : ""} added.`);
+  } catch (error) {
+    toast(error.message, true);
+  }
+});
+
+$("download-list").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-install]");
+  if (!button) return;
+  run(api("mods:install", { path: button.dataset.install }), "Archive installed.");
+});
+
+// ---------- plugins tools ----------
+
+$("btn-sort").addEventListener("click", () => run(api("plugins:sort"), "Sorted by masters and game files."));
+
+$("btn-loot").addEventListener("click", async () => {
+  const button = $("btn-loot");
+  button.disabled = true;
+  button.textContent = "LOOT…";
+  toast("LOOT is sorting. This can take a minute.");
+  try {
+    const result = await api("plugins:loot");
+    state.data = result;
+    render();
+    toast(`LOOT sorted ${result.profile.plugins.length} plugins.`);
+  } catch (error) {
+    toast(error.message, true);
+  } finally {
+    button.disabled = false;
+    button.textContent = "LOOT";
+  }
+});
+
+$("btn-import").addEventListener("click", () => run(api("plugins:import"), "Load order imported from the game."));
+
+$("btn-conflicts").addEventListener("click", () => {
+  const conflicts = state.data.conflicts ?? [];
+  $("conflict-list").innerHTML = conflicts.length
+    ? conflicts
+        .slice(0, 500)
+        .map(
+          (conflict) => `<li>
+            <span class="path" title="${escapeHtml(conflict.path)}">${escapeHtml(conflict.path)}</span>
+            <span class="win">${escapeHtml(conflict.winner)}</span>
+          </li>`,
+        )
+        .join("")
+    : '<li class="hint">No file conflicts between the enabled mods.</li>';
+  $("conflict-dialog").showModal();
+});
+
+$("conflict-close").addEventListener("click", () => $("conflict-dialog").close());
+
+// ---------- launch ----------
+
+$("btn-launch").addEventListener("click", async () => {
+  const button = $("btn-launch");
+  button.disabled = true;
+  try {
+    const result = await api("launch");
+    toast(result.message);
+    state.data = await api("state");
+    render();
+  } catch (error) {
+    toast(error.message, true);
+    button.disabled = false;
+  }
+});
+
+window.vault.onLaunchEnded(() => {
+  toast("The game has stopped.");
+  api("state")
+    .then((data) => {
+      state.data = data;
+      render();
+    })
+    .catch(() => {});
+});
+
+// ---------- profiles ----------
+
+$("profile-select").addEventListener("change", (event) =>
+  run(api("profile:activate", { name: event.target.value }), `Profile ${event.target.value} is on.`),
+);
+
+let nameAction = null;
+
+function askName(title, value, action) {
+  $("name-title").textContent = title;
+  $("name-input").value = value;
+  nameAction = action;
+  $("name-dialog").showModal();
+}
+
+$("btn-profile-new").addEventListener("click", () => askName("New profile", "", "create"));
+$("btn-profile-delete").addEventListener("click", () => askName("Delete profile", state.data.profile.name, "delete"));
+$("name-cancel").addEventListener("click", () => $("name-dialog").close());
+
+$("name-ok").addEventListener("click", async () => {
+  const value = $("name-input").value.trim();
+  $("name-dialog").close();
+  if (!value) return;
+  if (nameAction === "create") run(api("profile:create", { name: value }), `Profile ${value} created.`);
+  if (nameAction === "delete") {
+    if (!confirm(`Delete the profile "${value}"? The mods stay on disk.`)) return;
+    run(api("profile:delete", { name: value }), `Profile ${value} deleted.`);
+  }
+});
+
+// ---------- views ----------
+
+const VIEW_TITLES = { mods: "Mods", downloads: "Downloads", settings: "Settings" };
+
+document.querySelectorAll(".nav-item").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    state.view = tab.dataset.view;
+    document.querySelectorAll(".nav-item").forEach((one) => one.classList.toggle("is-on", one === tab));
+    document.querySelectorAll(".view").forEach((view) =>
+      view.classList.toggle("is-on", view.id === `view-${state.view}`),
+    );
+    $("page-title").textContent = VIEW_TITLES[state.view] ?? "Mods";
+  });
+});
+
+// ---------- filters ----------
+
+$("mod-filter").addEventListener("input", (event) => {
+  state.modFilter = event.target.value.trim();
+  renderMods();
+});
+
+$("plugin-filter").addEventListener("input", (event) => {
+  state.pluginFilter = event.target.value.trim();
+  renderPlugins();
+});
+
+$("btn-mods-all-on").addEventListener("click", async () => {
+  for (const mod of state.data.profile.mods) {
+    if (!mod.enabled) await api("mods:toggle", { name: mod.name, enabled: true }).catch(() => {});
+  }
+  run(api("state"), "All mods are on.");
+});
+
+$("btn-mods-all-off").addEventListener("click", async () => {
+  for (const mod of state.data.profile.mods) {
+    if (mod.enabled) await api("mods:toggle", { name: mod.name, enabled: false }).catch(() => {});
+  }
+  run(api("state"), "All mods are off.");
+});
+
+// ---------- settings ----------
+
+document.querySelectorAll(".browse").forEach((button) => {
+  button.addEventListener("click", async () => {
+    const field = $(button.dataset.field);
+    try {
+      const picked = await window.vault.pickFolder(field.value, "Pick a folder");
+      if (picked) field.value = picked;
+    } catch (error) {
+      toast(error.message, true);
+    }
+  });
+});
+
+$("btn-detect").addEventListener("click", async () => {
+  try {
+    const found = await api("detect");
+    if (found.gameDir) $("set-game").value = found.gameDir;
+    if (found.dataDir) $("set-data").value = found.dataDir;
+    if (found.pluginsTxtDir) $("set-plugins").value = found.pluginsTxtDir;
+    if (found.myGamesDir) $("set-mygames").value = found.myGamesDir;
+    toast(found.dataDir ? `Game found (${found.source}).` : "Game not found. Pick the folders.", !found.dataDir);
+  } catch (error) {
+    toast(error.message, true);
+  }
+});
+
+$("btn-save-settings").addEventListener("click", async () => {
+  try {
+    const result = await api("settings", {
+      gameDir: $("set-game").value,
+      dataDir: $("set-data").value,
+      pluginsTxtDir: $("set-plugins").value,
+      myGamesDir: $("set-mygames").value,
+    });
+    state.data = result;
+    render();
+    toast(result.checks.ok ? "Folders saved." : "Saved. Check the notes.", !result.checks.ok);
+  } catch (error) {
+    toast(error.message, true);
+  }
+});
+
+document.querySelectorAll("[data-open]").forEach((button) => {
+  button.addEventListener("click", () => api("modules:reveal", { which: button.dataset.open }));
+});
+
+// ---------- updates ----------
+
+let updateInfo = null;
+let updateReady = false;
+
+function showUpdateChip(info) {
+  const chip = $("update-chip");
+  if (info?.ok && info.available) {
+    chip.textContent = `Update v${info.version}`;
+    chip.hidden = false;
+  } else {
+    chip.hidden = true;
+  }
+}
+
+function renderUpdate(info, busy = "") {
+  updateInfo = info;
+  const line = $("update-line");
+  line.classList.remove("ok", "bad");
+  if (busy) line.textContent = busy;
+  else if (!info?.ok) {
+    line.textContent = info?.error ?? "The update check failed.";
+    line.classList.add("bad");
+  } else if (info.available) {
+    line.textContent = `Version ${info.version} is ready. You have ${info.currentVersion}.`;
+  } else {
+    line.textContent = `You have the newest version (${info.currentVersion}).`;
+    line.classList.add("ok");
+  }
+
+  const notes = $("update-notes");
+  notes.textContent = info?.notes ? String(info.notes).slice(0, 1500) : "";
+  notes.hidden = !info?.notes;
+
+  $("update-download").hidden = !(info?.ok && info.available) || updateReady;
+  $("update-download").disabled = false;
+  $("update-install").hidden = !updateReady;
+  $("update-install").disabled = !updateReady;
+  showUpdateChip(info);
+}
+
+async function checkUpdates(busy = false) {
+  if (busy) renderUpdate(null, "Checking for updates…");
+  try {
+    const info = await api("update:check");
+    renderUpdate(info);
+    return info;
+  } catch (error) {
+    renderUpdate({ ok: false, error: error.message, currentVersion: state.data?.version ?? "" });
+    return updateInfo;
+  }
+}
+
+async function openUpdateDialog() {
+  $("update-dialog").showModal();
+  if (updateInfo?.ok) renderUpdate(updateInfo);
+  else await checkUpdates(true);
+}
+
+$("update-chip").addEventListener("click", openUpdateDialog);
+$("version").addEventListener("click", openUpdateDialog);
+
+$("update-close").addEventListener("click", () => $("update-dialog").close());
+
+$("update-download").addEventListener("click", async () => {
+  const progress = $("update-progress");
+  const bar = progress.querySelector("span");
+  progress.hidden = false;
+  bar.style.width = "0%";
+  $("update-download").disabled = true;
+  $("update-line").classList.remove("ok", "bad");
+  $("update-line").textContent = "Downloading the update…";
+  try {
+    const result = await api("update:download");
+    updateReady = true;
+    progress.hidden = true;
+    $("update-line").textContent = `Version ${result.version} is downloaded.`;
+    $("update-download").hidden = true;
+    $("update-install").hidden = false;
+    $("update-install").disabled = false;
+  } catch (error) {
+    progress.hidden = true;
+    $("update-line").textContent = error.message;
+    $("update-line").classList.add("bad");
+    $("update-download").disabled = false;
+  }
+});
+
+window.vault.onUpdateProgress(({ percent }) => {
+  const progress = $("update-progress");
+  progress.hidden = false;
+  progress.querySelector("span").style.width = `${Math.max(0, Math.min(100, percent || 0))}%`;
+});
+
+$("update-install").addEventListener("click", async () => {
+  $("update-install").disabled = true;
+  $("update-line").classList.remove("ok", "bad");
+  $("update-line").textContent = "Vault Manager closes and the update installs.";
+  try {
+    await api("update:install");
+    toast("The update installs now. The app starts again when it is done.");
+  } catch (error) {
+    $("update-install").disabled = false;
+    $("update-line").textContent = error.message;
+    $("update-line").classList.add("bad");
+  }
+});
+
+// ---------- boot ----------
+
+api("state")
+  .then((data) => {
+    state.data = data;
+    render();
+    checkUpdates(false);
+  })
+  .catch((error) => toast(error.message, true));

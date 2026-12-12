@@ -1,0 +1,310 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>How LOOT Sorts Plugins &mdash; LOOT latest documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=c6e86fd7"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Themes" href="theme.html" />
+    <link rel="prev" title="Editing Settings" href="usage/settings.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            LOOT
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Application Documentation</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="introduction.html">Introduction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation &amp; Uninstallation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usage/initialisation.html">Initialisation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usage/main.html">The Main Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usage/plugin_editor.html">Editing Plugin Metadata</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usage/groups_editor.html">Editing Plugin Groups</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usage/settings.html">Editing Settings</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">How LOOT Sorts Plugins</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#building-the-plugin-graph">Building The Plugin Graph</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#hard-rules">Hard Rules</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#group-rules">Group Rules</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#overlap-rules">Overlap Rules</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#tie-breaks">Tie Breaks</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#topological-sort">Topological Sort</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="theme.html">Themes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="contributing.html">Contributing &amp; Support</a></li>
+<li class="toctree-l1"><a class="reference internal" href="credits.html">Credits</a></li>
+<li class="toctree-l1"><a class="reference internal" href="changelog.html">Version History</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Copyright Licenses</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../licenses/notice.html">Copyright Notice</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../licenses/texts.html">Copyright License Texts</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">LOOT</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">How LOOT Sorts Plugins</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/app/sorting.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="how-loot-sorts-plugins">
+<h1>How LOOT Sorts Plugins<a class="headerlink" href="#how-loot-sorts-plugins" title="Link to this heading"></a></h1>
+<p>LOOT sorts plugins according to a set of rules that dictate how two plugins load
+relative to one another. An example rule could be “<code class="docutils literal notranslate"><span class="pre">Cutting</span> <span class="pre">Room</span> <span class="pre">Floor.esp</span></code>
+must load after <code class="docutils literal notranslate"><span class="pre">Skyrim.esm</span></code>”. LOOT derives rules from various data sources:
+one source for the example rule could be the plugins’ master flag fields:
+<code class="docutils literal notranslate"><span class="pre">Skyrim.esm</span></code> has its master flag set, and <code class="docutils literal notranslate"><span class="pre">Cutting</span> <span class="pre">Room</span> <span class="pre">Floor.esp</span></code> does not.
+Another source could be the plugins’ master fields: <code class="docutils literal notranslate"><span class="pre">Cutting</span> <span class="pre">Room</span> <span class="pre">Floor.esp</span></code>
+has <code class="docutils literal notranslate"><span class="pre">Skyrim.esm</span></code> as a master.</p>
+<p>LOOT represents these rules in a graph, where each point (or <em>vertex</em>)
+represents a plugin, and each line (or <em>edge</em>) joins two points, going from the
+plugin that loads earlier to the plugin that loads later. Visualised, a simple
+set of rules on a small load order looks like this:</p>
+<img alt="../_images/plugin_graph.png" src="../_images/plugin_graph.png" />
+<p>It may seem like there are a lot of edges in that image, but a real load order
+graph can contain thousands of vertices and over a hundred thousand edges.</p>
+<p>To improve performance, LOOT actually sorts using three graphs: one for
+master-flagged plugins, one for blueprint masters, and one for the other
+plugins, and then appends the latter’s sorted order to the former’s sorted order
+to give the complete sorted load order. The two graphs are sorted the same way,
+so the information below applies to both, and the result is the same as if a
+single graph was used.</p>
+<section id="building-the-plugin-graph">
+<h2>Building The Plugin Graph<a class="headerlink" href="#building-the-plugin-graph" title="Link to this heading"></a></h2>
+<p>The plugin graph is constructed in a specific way, partly to ensure that sorting
+doesn’t give you different results every time.</p>
+<section id="hard-rules">
+<h3>Hard Rules<a class="headerlink" href="#hard-rules" title="Link to this heading"></a></h3>
+<p>First the ‘hard’ rules, which <strong>must</strong> be followed, are applied. For each
+plugin, going in lexicographical (like alphabetical, but extended to cover
+digits and other symbols) order:</p>
+<ol class="arabic simple">
+<li><p>If the plugin has its master flag set, edges are added going from it to every
+other plugin that does not have its master flag set. Note that because
+plugins are partitioned into separate graphs by their master flag, this
+doesn’t add any edges, but it’s kept for completeness.</p></li>
+<li><p>If the plugin has any masters, edges are added going from each of them to
+the plugin.</p></li>
+<li><p>If the plugin has any requirements metadata, edges are added going from each
+required plugin to the plugin.</p></li>
+<li><p>If the plugin has any “load after” metadata, edges are added going from each
+“load after” plugin to the plugin.</p></li>
+</ol>
+<p>Some games, like the various versions of Skyrim and Fallout 4, hardcode the
+positions of some plugins. To take this into account when sorting, LOOT adds
+hard rules for them. For each plugin that has a hardcoded position, going from
+the first/earliest hardcoded position to the last/latest position, an edge is
+added between each consecutive plugin to enforce that order, and then edges are
+added from the last hardcoded plugin going to every non-hardcoded plugin.</p>
+<p>In the example graph image above, all the edges apart from the one between
+<code class="docutils literal notranslate"><span class="pre">Cutting</span> <span class="pre">Room</span> <span class="pre">Floor.esp</span></code> and <code class="docutils literal notranslate"><span class="pre">Bashed</span> <span class="pre">Patch,</span> <span class="pre">0.esp</span></code> could be due to hard
+rules:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">Skyrim.esm</span></code> is a master of all the other plugins.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Skyrim.esm</span></code>, <code class="docutils literal notranslate"><span class="pre">Update.esm</span></code>, <code class="docutils literal notranslate"><span class="pre">Dawnguard.esm</span></code>, <code class="docutils literal notranslate"><span class="pre">HearthFires.esm</span></code> and
+<code class="docutils literal notranslate"><span class="pre">Dragonborn.esm</span></code> are all hardcoded to load in that order.</p></li>
+<li><p>All of the  <code class="docutils literal notranslate"><span class="pre">*.esm</span></code> plugins have their master flag set, and both of the
+<code class="docutils literal notranslate"><span class="pre">*.esp</span></code> plugins do not have it set.</p></li>
+</ul>
+</section>
+<section id="group-rules">
+<h3>Group Rules<a class="headerlink" href="#group-rules" title="Link to this heading"></a></h3>
+<p>At this point, all hard rules have been applied. Group rules are applied next.
+This part has the most complex logic, though the ideas behind it are relatively
+simple. To summarise, each plugin belongs to a group, and groups can load after
+other groups. If group C loads after group B, and group B loads after group A,
+this means that all the plugins in group C load after all the plugins in groups
+A and B.</p>
+<p>However, group rules are ‘soft’ rules, so can be ignored to avoid cyclic
+interactions. A cyclic interaction occurs when following the rules results in a
+load order that loops back on itself, e.g. the two rules “B loads after A” and
+“A loads after B” are cyclic. If applying a group rule would cause a cycle, LOOT
+ignores it.</p>
+<p>LOOT applies group rules by traversing the groups graph, starting with the
+earliest-loading group and other groups that don’t load after any others, and
+for each group it tries to add edges going from all the plugins in all earlier
+groups to the plugins in the current group. It does this for all groups except
+the default group, and then does it for the default group.</p>
+<p>In the example graph image above, the edge from <code class="docutils literal notranslate"><span class="pre">Cutting</span> <span class="pre">Room</span> <span class="pre">Floor.esp</span></code> to
+<code class="docutils literal notranslate"><span class="pre">Bashed</span> <span class="pre">Patch,</span> <span class="pre">0.esp</span></code> is due to a group rule, because <code class="docutils literal notranslate"><span class="pre">Bashed</span> <span class="pre">Patch,</span> <span class="pre">0.esp</span></code>
+is in a group that loads after <code class="docutils literal notranslate"><span class="pre">Cutting</span> <span class="pre">Room</span> <span class="pre">Floor.esp</span></code>’s group.</p>
+</section>
+<section id="overlap-rules">
+<h3>Overlap Rules<a class="headerlink" href="#overlap-rules" title="Link to this heading"></a></h3>
+<p>Overlap rules are applied after group rules, and have lower priority. They are
+also soft rules, and are ignored as necessary to avoid cyclic interactions. Two
+plugins are said to overlap if they both contain a copy of a record, or if they
+both load one or more BSAs (or BA2s for Fallout 4) and the BSAs loaded by one
+plugin contain data for a file path that is also included in the BSAs loaded by
+the other plugin. They don’t necessarily have to make any edits to a record
+for there to be an overlap, it just needs to be in both plugins. Similarly, the
+assets loaded by the two plugins could be identical or completely different,
+it’s only the presence of the file path that matters.</p>
+<p>If two plugins’ records overlap, and one overrides more records than the other,
+then the rule is to load the plugin that overrides fewer records after the other
+plugin. Otherwise, if the two plugins’ loaded assets overlap, the plugin that
+loads more assets loads first. This is done to help maximise the effect that
+each plugin has. If the two plugins override the same number of records and
+load the same number of assets, the overlap is ignored and no rule exists.</p>
+<p>Each pair of plugins is checked in lexicographical order for overlap, and all
+overlap rules are applied, unless adding a rule would cause a cycle.</p>
+<p>Morrowind plugins that have one or more masters that are not installed have
+their total record count used in place of their override record count, as unlike
+for other games, a Morrowind plugin’s override records can only be counted by
+comparing the plugin against its masters. Morrowind plugins also can’t load
+BSAs, so they can’t have overlapping assets.</p>
+</section>
+<section id="tie-breaks">
+<h3>Tie Breaks<a class="headerlink" href="#tie-breaks" title="Link to this heading"></a></h3>
+<p>At this point LOOT might be ready to calculate a load order from the graph, but
+to ensure a consistent result, it needs to make sure there is only one possible
+path through the graph that visits every plugin. For example, going back to the
+image above, if there was no edge between <code class="docutils literal notranslate"><span class="pre">Cutting</span> <span class="pre">Room</span> <span class="pre">Floor.esp</span></code> and
+<code class="docutils literal notranslate"><span class="pre">Bashed</span> <span class="pre">Patch,</span> <span class="pre">0.esp</span></code>, the load order could be:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">Skyrim</span><span class="o">.</span><span class="n">esm</span>
+<span class="o">...</span>
+<span class="n">Cutting</span> <span class="n">Room</span> <span class="n">Floor</span><span class="o">.</span><span class="n">esp</span>
+<span class="n">Bashed</span> <span class="n">Patch</span><span class="p">,</span> <span class="mf">0.</span><span class="n">esp</span>
+</pre></div>
+</div>
+<p>or it could be:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">Skyrim</span><span class="o">.</span><span class="n">esm</span>
+<span class="o">...</span>
+<span class="n">Bashed</span> <span class="n">Patch</span><span class="p">,</span> <span class="mf">0.</span><span class="n">esp</span>
+<span class="n">Cutting</span> <span class="n">Room</span> <span class="n">Floor</span><span class="o">.</span><span class="n">esp</span>
+</pre></div>
+</div>
+<p>as there would be no way to decide which plugin to put last. This could mean
+that LOOT’s sorting would be inconsistent, maybe picking a different result each
+time, which wouldn’t be good.</p>
+<p>To avoid this, LOOT first sorts the plugins into their current load order:</p>
+<ul class="simple">
+<li><p>If both plugins have positions in the current load order, the function
+preserves their existing relative order.</p></li>
+<li><p>If one plugin has a position and the other does not, the plugin with a
+position goes before the plugin without a position.</p></li>
+<li><p>If neither plugin has a load order position, a case-insensitive
+lexicographical comparison of their filenames without file extensions is used
+to decide their order. If they are equal, a case-insensitive lexicographical
+comparison of their file extensions is used.</p></li>
+</ul>
+<p>Once sorted, LOOT tries to add an edge between each consecutive pair of plugins,
+in an attempt to enforce the current load order.</p>
+<ul class="simple">
+<li><p>If adding the edge would cause a cycle, then the LOOT loops through each
+plugin in the existing path between the pair of plugins and pins its position
+relative to the plugins that have already been processed, before continuing
+with the next pair of plugins.</p></li>
+<li><p>If adding the edge wouldn’t cause a cycle but the first plugin of the pair has
+already had its position pinned, then the second plugin of the pair has its
+position pinned too.</p></li>
+<li><p>Otherwise, the edge is simply added.</p></li>
+</ul>
+<p>Here’s a diagram showing plugins A, B, C, D and E, with that being their current
+load order. Sorting has already added edges between (C, E) and (D, E) that
+contradict the current load order:</p>
+<img alt="../_images/tie_break_pinning.svg" src="../_images/tie_break_pinning.svg" />
+</section>
+</section>
+<section id="topological-sort">
+<h2>Topological Sort<a class="headerlink" href="#topological-sort" title="Link to this heading"></a></h2>
+<p>At this point the plugin graph is now complete. Before calculating a load order
+from the graph, the graph is checked for cycles: if one is found, a sorting
+error occurs. If no cycles are found, then the graph is topologically sorted,
+which produces a path through the graph’s vertices that visits each vertex
+exactly once. This path is the calculated load order.</p>
+<p>The topological sort of the example graph is:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">Skyrim</span><span class="o">.</span><span class="n">esm</span>
+<span class="n">Update</span><span class="o">.</span><span class="n">esm</span>
+<span class="n">Dawnguard</span><span class="o">.</span><span class="n">esm</span>
+<span class="n">HearthFires</span><span class="o">.</span><span class="n">esm</span>
+<span class="n">Dragonborn</span><span class="o">.</span><span class="n">esm</span>
+<span class="n">Cutting</span> <span class="n">Room</span> <span class="n">Floor</span><span class="o">.</span><span class="n">esp</span>
+<span class="n">Bashed</span> <span class="n">Patch</span><span class="p">,</span> <span class="mf">0.</span><span class="n">esp</span>
+</pre></div>
+</div>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="usage/settings.html" class="btn btn-neutral float-left" title="Editing Settings" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="theme.html" class="btn btn-neutral float-right" title="Themes" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2013–2026 The LOOT Contributors.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

@@ -1,0 +1,78 @@
+{
+  "name": "vault-manager",
+  "version": "0.6.0",
+  "private": true,
+  "description": "Fallout 4 mod manager with a virtual file system",
+  "author": "Vault Manager",
+  "main": "build/main.js",
+  "scripts": {
+    "build": "bun run scripts/build-main.mjs",
+    "build:native": "bun run scripts/build-native.mjs",
+    "start": "bun run build && electron .",
+    "dist": "bun run build:native && bun run build && electron-builder --win nsis --publish never",
+    "manifest": "bun run scripts/make-update.mjs"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.vaultmanager.app",
+    "productName": "Vault Manager",
+    "copyright": "Vault Manager",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build-resources"
+    },
+    "files": [
+      "build/**/*",
+      "public/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build-resources/bin",
+        "to": "bin"
+      },
+      {
+        "from": "build-resources/runtime",
+        "to": "runtime"
+      },
+      {
+        "from": "build-resources/loot",
+        "to": "loot"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "artifactName": "Vault Manager Setup ${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Vault Manager",
+      "uninstallDisplayName": "Vault Manager",
+      "include": "build-resources/installer.nsh",
+      "artifactName": "Vault Manager Setup ${version}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "tacticoolsteve",
+        "repo": "vault-manager"
+      }
+    ]
+  }
+}

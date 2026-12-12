@@ -1,0 +1,802 @@
+import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, isAbsolute, join } from "node:path";
+import {
+  analyzeOrder,
+  pluginType,
+  readPluginHeader,
+  scanDataDir,
+  type OrderEntry,
+  type PluginFile,
+} from "./plugins";
+import {
+  appRoot,
+  checkSettings,
+  detectGame,
+  ensureFolders,
+  ensureSettings,
+  folders,
+  listDownloads,
+  loadSettings,
+  saveSettings,
+  setRoot,
+  type Check,
+} from "./instance";
+import {
+  conflicts,
+  contentRoot,
+  deleteMod,
+  installArchive,
+  modInfo,
+  scanMods,
+  type ModInfo,
+} from "./mods";
+import {
+  activeProfile,
+  createProfile,
+  deleteProfile,
+  ensureProfile,
+  listProfiles,
+  loadProfile,
+  saveProfile,
+  setActiveProfile,
+  type ModEntry,
+  type Profile,
+} from "./profiles";
+import { startVfs, writePluginsTxt } from "./vfs";
+import { sortBuiltin, sortWithLoot } from "./loot";
+import { hasTool, lootExe, toolPath, usvfsDll } from "./resources";
+import { isOfficial, orderPlugins } from "./gamefiles";
+import { spawn } from "node:child_process";
+import { DEFAULT_FEED, checkUpdate, downloadUpdate, installDir, runInstaller } from "./updater";
+
+let win: BrowserWindow | null = null;
+let running: { pid: number } | null = null;
+let pendingUpdate: { path: string; version: string } | null = null;
+
+function chooseRoot(): string {
+  if (!app.isPackaged) return app.getAppPath();
+  const exeDir = dirname(app.getPath("exe"));
+  try {
+    mkdirSync(exeDir, { recursive: true });
+    const probe = join(exeDir, ".write-test");
+    writeFileSync(probe, "x");
+    rmSync(probe, { force: true });
+    return exeDir;
+  } catch {
+    return app.getPath("userData");
+  }
+}
+
+function updateFeed(root: string): string {
+  const chosen = (loadSettings(root).updateFeed ?? "").trim();
+  return chosen || DEFAULT_FEED;
+}
+
+function readTools() {
+  return {
+    vfs: hasTool(usvfsDll()) && hasTool(toolPath("VaultVfsHost.exe")),
+    sevenZip: hasTool(toolPath("7zr.exe")),
+    loot: hasTool(lootExe()),
+  };
+}
+
+/** Every plugin file the game can see: the real Data folder plus the mod folders. */
+function pluginFiles(settings: ReturnType<typeof loadSettings>, mods: ModInfo[]) {
+  const scan = scanDataDir(settings.dataDir);
+  const files = new Map<string, PluginFile>();
+  for (const file of scan.plugins) files.set(file.name.toLowerCase(), file);
+
+  for (const mod of mods) {
+    const content = contentRoot(mod.path);
+    for (const plugin of mod.plugins) {
+      const key = plugin.toLowerCase();
+      const existing = files.get(key);
+      const path = join(content.root, plugin.replace(/\//g, "\\"));
+      if (existing && !isOfficial(plugin)) continue;
+      try {
+        const header = readPluginHeader(path);
+        const type = pluginType(plugin);
+        files.set(key, {
+          name: plugin,
+          type,
+          light: header.light || type === "esl",
+          isMaster: header.isMaster || type === "esm" || type === "esl",
+          masters: header.masters,
+          sizeBytes: statSync(path).size,
+        });
+      } catch {
+        /* unreadable plugin: keep whatever we had */
+      }
+    }
+  }
+  return { scan, files };
+}
+
+function modOfPlugin(name: string, mods: ModInfo[]): string {
+  const lower = name.toLowerCase();
+  const found = mods.find((mod) => mod.plugins.some((plugin) => plugin.toLowerCase() === lower));
+  return found?.name ?? "";
+}
+
+/** Keep the profile in step with the mods folder and the game files. */
+function reconcile(profile: Profile, mods: ModInfo[], gameFiles: Set<string>): boolean {
+  let changed = false;
+  const byName = new Map(mods.map((mod) => [mod.name, mod]));
+
+  // Mods that are gone from disk leave the profile.
+  const kept = profile.mods.filter((entry) => byName.has(entry.name));
+  if (kept.length !== profile.mods.length) {
+    profile.mods = kept;
+    changed = true;
+  }
+
+  // New folders in mods/ join the profile, off by default.
+  for (const mod of mods) {
+    if (!profile.mods.some((entry) => entry.name === mod.name)) {
+      profile.mods.push({ name: mod.name, enabled: false });
+      changed = true;
+    }
+  }
+
+  // An enabled mod always brings its plugins into the list.
+  for (const entry of profile.mods) {
+    if (!entry.enabled) continue;
+    const mod = byName.get(entry.name);
+    if (!mod) continue;
+    for (const plugin of mod.plugins) {
+      if (!profile.plugins.some((one) => one.name.toLowerCase() === plugin.toLowerCase())) {
+        profile.plugins.push({ name: plugin, active: true });
+        changed = true;
+      }
+    }
+  }
+
+  // Plugins that no mod and no game file provides leave the list.
+  const before = profile.plugins.length;
+  profile.plugins = profile.plugins.filter((plugin) => {
+    const key = plugin.name.toLowerCase();
+    if (gameFiles.has(key)) return true;
+    return mods.some((mod) => mod.plugins.some((one) => one.toLowerCase() === key));
+  });
+  if (profile.plugins.length !== before) changed = true;
+
+  return changed;
+}
+
+function loadRootProfile(): { profile: Profile; mods: ModInfo[]; settings: ReturnType<typeof loadSettings> } {
+  const root = appRoot();
+  const settings = loadSettings(root);
+  const mods = scanMods(folders(root).mods);
+  const scan = scanDataDir(settings.dataDir);
+  const gameNames = scan.plugins
+    .filter((plugin) => isOfficial(plugin.name) || !mods.some((mod) => mod.plugins.includes(plugin.name)))
+    .map((plugin) => plugin.name);
+  const base = orderPlugins(gameNames);
+
+  const name = activeProfile(root);
+  const profile = name ? loadProfile(root, name) : ensureProfile(root, base);
+  const gameFiles = new Set(scan.plugins.map((plugin) => plugin.name.toLowerCase()));
+  if (reconcile(profile, mods, gameFiles)) saveProfile(root, profile);
+  return { profile, mods, settings };
+}
+
+function buildState() {
+  const root = appRoot();
+  const { profile, mods, settings } = loadRootProfile();
+  const checks = checkSettings(settings);
+  const { scan, files } = pluginFiles(settings, mods);
+
+  const enabled = profile.mods.filter((entry) => entry.enabled);
+  const enabledMods = [...enabled]
+    .reverse()
+    .map((entry) => mods.find((mod) => mod.name === entry.name))
+    .filter((mod): mod is ModInfo => Boolean(mod));
+  const conflictInfo = conflicts(enabledMods);
+  const report = analyzeOrder(profile.plugins, files, scan.archives, { virtual: true });
+
+  const pluginRows = profile.plugins.map((entry) => {
+    const file = files.get(entry.name.toLowerCase());
+    const owner = modOfPlugin(entry.name, mods);
+    return {
+      name: entry.name,
+      active: entry.active,
+      official: isOfficial(entry.name) || (!owner && Boolean(file)),
+      locked: !owner,
+      mod: owner,
+      type: file?.type ?? pluginType(entry.name),
+      light: file?.light ?? false,
+      masters: file?.masters ?? [],
+      missing: !file,
+    };
+  });
+
+  const modRows = [
+    ...profile.mods.map((entry, index) => {
+      const info = mods.find((mod) => mod.name === entry.name);
+      return {
+        name: entry.name,
+        enabled: entry.enabled,
+        priority: index + 1,
+        onDisk: Boolean(info),
+        files: info?.files.length ?? 0,
+        sizeBytes: info?.sizeBytes ?? 0,
+        plugins: info?.plugins.length ?? 0,
+        conflictCount: conflictInfo.perMod[entry.name] ?? 0,
+      };
+    }),
+    ...mods
+      .filter((mod) => !profile.mods.some((entry) => entry.name === mod.name))
+      .map((mod) => ({
+        name: mod.name,
+        enabled: false,
+        priority: 0,
+        onDisk: true,
+        files: mod.files.length,
+        sizeBytes: mod.sizeBytes,
+        plugins: mod.plugins.length,
+        conflictCount: 0,
+      })),
+  ];
+
+  return {
+    version: app.getVersion(),
+    root,
+    settings,
+    checks,
+    tools: readTools(),
+    profiles: listProfiles(root),
+    profile: {
+      name: profile.name,
+      mods: modRows,
+      plugins: pluginRows,
+    },
+    report,
+    conflicts: conflictInfo.list.slice(0, 2000),
+    downloads: listDownloads(folders(root).downloads),
+    folders: {
+      mods: folders(root).mods,
+      downloads: folders(root).downloads,
+      overwrite: folders(root).overwrite,
+      logs: folders(root).logs,
+    },
+    running: Boolean(running),
+  };
+}
+
+function saveAndBuild(mutate: (profile: Profile, mods: ModInfo[], root: string) => void) {
+  const root = appRoot();
+  const { profile, mods } = loadRootProfile();
+  mutate(profile, mods, root);
+  saveProfile(root, profile);
+  return buildState();
+}
+
+type Handler = (payload: Record<string, unknown>) => unknown | Promise<unknown>;
+
+function handle(channel: string, fn: Handler): void {
+  ipcMain.handle(channel, async (_event, payload: Record<string, unknown> | undefined) => {
+    try {
+      return { ok: true, data: await fn(payload ?? {}) };
+    } catch (error) {
+      return { ok: false, error: (error as Error).message };
+    }
+  });
+}
+
+function findProfileMod(profile: Profile, name: string): number {
+  return profile.mods.findIndex((entry) => entry.name === name);
+}
+
+const STR = (value: unknown): string => String(value ?? "");
+
+function registerHandlers(): void {
+  handle("state", () => buildState());
+
+  handle("settings", (data) => {
+    const root = appRoot();
+    const current = loadSettings(root);
+    saveSettings(root, {
+      gameDir: STR(data.gameDir || current.gameDir),
+      dataDir: STR(data.dataDir || current.dataDir),
+      pluginsTxtDir: STR(data.pluginsTxtDir || current.pluginsTxtDir),
+      myGamesDir: STR(data.myGamesDir || current.myGamesDir),
+      updateFeed: STR(data.updateFeed ?? current.updateFeed),
+    });
+    return buildState();
+  });
+
+  handle("detect", () => {
+    const found = detectGame();
+    return { ...found, state: buildState() };
+  });
+
+  handle("mods:install", (data) => {
+    const root = appRoot();
+    const typed = STR(data.path).trim();
+    if (!typed) throw new Error("Pick an archive first.");
+    const path = isAbsolute(typed) ? typed : join(folders(root).downloads, typed);
+    const result = installArchive(path, folders(root).mods, STR(data.name) || undefined);
+    return saveAndBuild((profile) => {
+      profile.mods.unshift({ name: result.mod, enabled: true });
+      const info = modInfo(join(folders(root).mods, result.mod));
+      for (const plugin of info.plugins) {
+        if (!profile.plugins.some((entry) => entry.name.toLowerCase() === plugin.toLowerCase())) {
+          profile.plugins.push({ name: plugin, active: true });
+        }
+      }
+    });
+  });
+
+  handle("mods:toggle", (data) => {
+    const name = STR(data.name);
+    const enabled = Boolean(data.enabled);
+    return saveAndBuild((profile, mods) => {
+      const index = findProfileMod(profile, name);
+      if (index < 0) profile.mods.unshift({ name, enabled } as ModEntry);
+      else profile.mods[index] = { name, enabled };
+      const mod = mods.find((entry) => entry.name === name);
+      const own = new Set((mod?.plugins ?? []).map((plugin) => plugin.toLowerCase()));
+      profile.plugins = profile.plugins.map((plugin) =>
+        own.has(plugin.name.toLowerCase()) ? { ...plugin, active: enabled } : plugin,
+      );
+    });
+  });
+
+  handle("mods:move", (data) => {
+    const name = STR(data.name);
+    const delta = Number(data.delta ?? 0);
+    return saveAndBuild((profile) => {
+      const index = findProfileMod(profile, name);
+      const next = index + delta;
+      if (index < 0 || next < 0 || next >= profile.mods.length) return;
+      const [entry] = profile.mods.splice(index, 1);
+      profile.mods.splice(next, 0, entry);
+    });
+  });
+
+  handle("mods:addFolder", (data) => {
+    const root = appRoot();
+    const list = Array.isArray(data.folders) ? data.folders.map(STR) : [];
+    if (!list.length) throw new Error("Pick a folder first.");
+    return saveAndBuild((profile) => {
+      for (const source of list) {
+        if (!existsSync(source)) continue;
+        const name = basename(source).replace(/[\\/:*?"<>|]/g, "-").trim() || "Mod";
+        let target = join(folders(root).mods, name);
+        let index = 2;
+        while (existsSync(target)) target = join(folders(root).mods, `${name} (${index++})`);
+        cpSync(source, target, { recursive: true });
+        profile.mods.unshift({ name: basename(target), enabled: true });
+      }
+    });
+  });
+
+  handle("mods:delete", (data) => {
+    const root = appRoot();
+    const name = STR(data.name);
+    const path = join(folders(root).mods, name);
+    if (!existsSync(path)) throw new Error(`There is no mod called "${name}".`);
+    deleteMod(path);
+    return saveAndBuild((profile) => {
+      profile.mods = profile.mods.filter((entry) => entry.name !== name);
+    });
+  });
+
+  handle("mods:orders", (data) => {
+    const names = Array.isArray(data.mods) ? data.mods.map(STR) : [];
+    return saveAndBuild((profile) => {
+      const known = profile.mods.filter((entry) => names.includes(entry.name));
+      const rest = profile.mods.filter((entry) => !names.includes(entry.name));
+      const ordered = names
+        .map((name) => known.find((entry) => entry.name === name))
+        .filter((entry): entry is ModEntry => Boolean(entry));
+      profile.mods = [...ordered, ...rest];
+    });
+  });
+
+  handle("plugins:toggle", (data) => {
+    const name = STR(data.name);
+    const active = Boolean(data.active);
+    return saveAndBuild((profile, mods) => {
+      const key = name.toLowerCase();
+      const owned = mods.some((mod) => mod.plugins.some((plugin) => plugin.toLowerCase() === key));
+      if (!owned) throw new Error("Game files always stay on. You cannot turn them off.");
+      const index = profile.plugins.findIndex((entry) => entry.name === name);
+      if (index >= 0) profile.plugins[index] = { name: profile.plugins[index].name, active };
+    });
+  });
+
+  handle("plugins:move", (data) => {
+    const name = STR(data.name);
+    const delta = Number(data.delta ?? 0);
+    return saveAndBuild((profile) => {
+      const index = profile.plugins.findIndex((entry) => entry.name === name);
+      const next = index + delta;
+      if (index < 0 || next < 0 || next >= profile.plugins.length) return;
+      if (isOfficial(name) || isOfficial(profile.plugins[next].name)) {
+        if (isOfficial(name) !== isOfficial(profile.plugins[next].name)) return;
+      }
+      const [entry] = profile.plugins.splice(index, 1);
+      profile.plugins.splice(next, 0, entry);
+    });
+  });
+
+  handle("plugins:orders", (data) => {
+    const names = Array.isArray(data.plugins) ? data.plugins.map(STR) : [];
+    return saveAndBuild((profile, mods) => {
+      const byName = new Map(profile.plugins.map((entry) => [entry.name, entry]));
+      const isGame = (name: string) =>
+        !mods.some((mod) => mod.plugins.some((plugin) => plugin.toLowerCase() === name.toLowerCase()));
+      const movable = names
+        .map((name) => byName.get(name))
+        .filter((entry): entry is OrderEntry => Boolean(entry) && !isGame(entry.name));
+      const queue = [...movable];
+      profile.plugins = profile.plugins.map((entry) =>
+        isGame(entry.name) ? entry : queue.shift() ?? entry,
+      );
+    });
+  });
+
+  handle("plugins:sort", () => {
+    const root = appRoot();
+    const { profile, mods, settings } = loadRootProfile();
+    const { files } = pluginFiles(settings, mods);
+    const sorted = sortBuiltin(profile.plugins, (name) => files.get(name.toLowerCase())?.masters ?? []);
+    profile.plugins = sorted;
+    saveProfile(root, profile);
+    return buildState();
+  });
+
+  handle("plugins:loot", async () => {
+    const root = appRoot();
+    const { profile, mods, settings } = loadRootProfile();
+    const enabledMods = [...profile.mods.filter((entry) => entry.enabled)]
+      .reverse()
+      .map((entry) => mods.find((mod) => mod.name === entry.name))
+      .filter((mod): mod is ModInfo => Boolean(mod));
+
+    const result = await sortWithLoot({
+      root,
+      settings,
+      enabledMods,
+      plugins: profile.plugins,
+    });
+    if (!result.ok) throw new Error(result.message);
+
+    const byName = new Map(result.order.map((entry) => [entry.name.toLowerCase(), entry]));
+    const merged: OrderEntry[] = [];
+    for (const entry of result.order) {
+      const existing = profile.plugins.find(
+        (one) => one.name.toLowerCase() === entry.name.toLowerCase(),
+      );
+      if (!existing) continue;
+      merged.push({ name: existing.name, active: entry.active });
+    }
+    for (const entry of profile.plugins) {
+      if (!byName.has(entry.name.toLowerCase())) merged.push(entry);
+    }
+    profile.plugins = merged;
+    saveProfile(root, profile);
+    return { ...buildState(), lootLog: result.log };
+  });
+
+  handle("plugins:import", () => {
+    const root = appRoot();
+    const settings = loadSettings(root);
+    const file = join(settings.pluginsTxtDir, "plugins.txt");
+    if (!existsSync(file)) throw new Error("The game has no plugins.txt yet. Start Fallout 4 once.");
+    const imported: OrderEntry[] = [];
+    for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
+      const text = line.trim();
+      if (!text || text.startsWith("#")) continue;
+      const active = text.startsWith("*");
+      const name = (active ? text.slice(1) : text).trim();
+      if (/\.(esm|esp|esl)$/i.test(name)) imported.push({ name, active });
+    }
+    if (!imported.length) throw new Error("The game plugins.txt has no plugins in it.");
+    return saveAndBuild((profile) => {
+      for (const entry of imported) {
+        const index = profile.plugins.findIndex(
+          (one) => one.name.toLowerCase() === entry.name.toLowerCase(),
+        );
+        if (index >= 0) profile.plugins[index] = entry;
+        else profile.plugins.push(entry);
+      }
+    });
+  });
+
+  handle("profile:activate", (data) => {
+    const root = appRoot();
+    setActiveProfile(root, STR(data.name));
+    return buildState();
+  });
+
+  handle("profile:create", (data) => {
+    const root = appRoot();
+    const { profile } = loadRootProfile();
+    const created = createProfile(root, STR(data.name), profile);
+    setActiveProfile(root, created.name);
+    return buildState();
+  });
+
+  handle("profile:delete", (data) => {
+    const root = appRoot();
+    deleteProfile(root, STR(data.name));
+    return buildState();
+  });
+
+  handle("launch", () => {
+    const root = appRoot();
+    const { profile, mods, settings } = loadRootProfile();
+    const checks = checkSettings(settings);
+    if (!checks.ok) throw new Error(checks.game.ok ? checks.data.message : checks.game.message);
+    if (running) throw new Error("The game is already running.");
+
+    const enabledMods = [...profile.mods.filter((entry) => entry.enabled)]
+      .reverse()
+      .map((entry) => mods.find((mod) => mod.name === entry.name))
+      .filter((mod): mod is ModInfo => Boolean(mod));
+
+    const { child, result } = startVfs({ root, settings, plugins: profile.plugins, enabledMods });
+    running = { pid: result.pid };
+    child.on("exit", (code) => {
+      running = null;
+      win?.webContents.send("launch:ended", { code });
+    });
+    child.on("error", () => {
+      running = null;
+      win?.webContents.send("launch:ended", { code: -1 });
+    });
+    return { ...result, mods: enabledMods.length };
+  });
+
+  handle("launch:stop", () => {
+    if (!running) return { ok: true, stopped: false };
+    try {
+      spawn("taskkill", ["/PID", String(running.pid), "/T", "/F"], { windowsHide: true });
+    } catch {
+      /* ignore */
+    }
+    running = null;
+    return { ok: true, stopped: true };
+  });
+
+  handle("modules:reveal", (data) => {
+    const root = appRoot();
+    const which = STR(data.which);
+    const paths: Record<string, string> = {
+      mods: folders(root).mods,
+      downloads: folders(root).downloads,
+      overwrite: folders(root).overwrite,
+      logs: folders(root).logs,
+      game: loadSettings(root).gameDir || root,
+    };
+    void shell.openPath(paths[which] ?? root);
+    return { ok: true };
+  });
+
+  handle("dialog:pickFolder", async (data) => {
+    const current = STR(data.current);
+    const result = await dialog.showOpenDialog(win ?? undefined!, {
+      title: STR(data.title) || "Pick a folder",
+      properties: ["openDirectory", "createDirectory"],
+      defaultPath: current && existsSync(current) ? current : undefined,
+    });
+    return result.canceled ? "" : (result.filePaths[0] ?? "");
+  });
+
+  handle("dialog:pickArchive", async () => {
+    const result = await dialog.showOpenDialog(win ?? undefined!, {
+      title: "Pick a mod archive",
+      properties: ["openFile", "multiSelections"],
+      defaultPath: folders(appRoot()).downloads,
+      filters: [{ name: "Mod archives", extensions: ["zip", "7z"] }],
+    });
+    return result.canceled ? [] : result.filePaths;
+  });
+
+  handle("dialog:pickFolderSources", async () => {
+    const result = await dialog.showOpenDialog(win ?? undefined!, {
+      title: "Pick mod folders to add",
+      properties: ["openDirectory", "multiSelections"],
+      defaultPath: folders(appRoot()).downloads,
+    });
+    return result.canceled ? [] : result.filePaths;
+  });
+
+  handle("update:check", () => checkUpdate(updateFeed(appRoot()), app.getVersion()));
+
+  handle("update:download", async () => {
+    const root = appRoot();
+    const result = await downloadUpdate({
+      feed: updateFeed(root),
+      destDir: join(root, "updates"),
+      onProgress: (received, total) => {
+        win?.webContents.send("update:progress", {
+          received,
+          total,
+          percent: total ? Math.min(100, Math.round((received / total) * 100)) : 0,
+        });
+      },
+    });
+    pendingUpdate = { path: result.path, version: result.version };
+    return { version: result.version, reused: result.reused };
+  });
+
+  handle("update:install", () => {
+    if (!app.isPackaged) throw new Error("Updates install in the installed app only.");
+    if (!pendingUpdate) throw new Error("Download the update first.");
+    runInstaller(pendingUpdate.path, installDir(), app.getPath("exe"));
+    pendingUpdate = null;
+    setTimeout(() => app.quit(), 400);
+    return { version: app.getVersion() };
+  });
+
+  handle("window:minimize", () => {
+    win?.minimize();
+    return { ok: true };
+  });
+
+  handle("window:toggleMaximized", () => {
+    if (!win) return { ok: true };
+    if (win.isMaximized()) win.unmaximize();
+    else win.maximize();
+    return { ok: true };
+  });
+
+  handle("window:close", () => {
+    setTimeout(() => win?.close(), 60);
+    return { ok: true };
+  });
+
+  handle("app:quit", () => {
+    setTimeout(() => app.quit(), 150);
+    return { ok: true };
+  });
+}
+
+function createWindow(show = true): BrowserWindow {
+  win = new BrowserWindow({
+    width: 1280,
+    height: 860,
+    minWidth: 980,
+    minHeight: 620,
+    backgroundColor: "#08090a",
+    autoHideMenuBar: true,
+    frame: false,
+    show: false,
+    title: "Vault Manager",
+    webPreferences: {
+      preload: join(app.getAppPath(), "build", "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  });
+
+  win.on("closed", () => {
+    win = null;
+  });
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  win.once("ready-to-show", () => {
+    if (show) win?.show();
+  });
+  void win.loadFile(join(app.getAppPath(), "public", "index.html"));
+  return win;
+}
+
+const smoke = process.argv.includes("--smoke");
+
+app.whenReady().then(async () => {
+  setRoot(chooseRoot());
+  ensureFolders();
+  ensureSettings();
+
+  if (smoke) {
+    const state = buildState();
+    console.log(
+      JSON.stringify(
+        {
+          version: state.version,
+          root: state.root,
+          game: state.settings.gameDir,
+          profile: state.profile.name,
+          mods: state.profile.mods.length,
+          plugins: state.profile.plugins.length,
+          active: state.profile.plugins.filter((plugin) => plugin.active).length,
+          problems: state.report.problems.length,
+          tools: state.tools,
+          packaged: app.isPackaged,
+        },
+        null,
+        2,
+      ),
+    );
+
+    const feedArg = process.argv.find((one) => one.startsWith("--feed="));
+    if (feedArg) {
+      const feed = feedArg.slice("--feed=".length);
+      const info = await checkUpdate(feed, app.getVersion());
+      console.log("update check =>", JSON.stringify(info));
+      if (info.ok && info.available) {
+        try {
+          const got = await downloadUpdate({
+            feed,
+            destDir: join(app.getPath("temp"), "vault-update-test"),
+          });
+          console.log("update download =>", JSON.stringify(got));
+          const again = await downloadUpdate({
+            feed,
+            destDir: join(app.getPath("temp"), "vault-update-test"),
+          });
+          console.log("second download reused file =>", JSON.stringify(again.reused));
+        } catch (error) {
+          console.log("update download failed:", (error as Error).message);
+        }
+      }
+    }
+
+    registerHandlers();
+    const probeWindow = createWindow(false);
+    await new Promise<void>((resolveLoad) => {
+      probeWindow.webContents.once("did-finish-load", () => resolveLoad());
+    });
+    const probes = [
+      "typeof window.vault",
+      "document.querySelectorAll('#mod-list .row-item').length",
+      "document.querySelectorAll('#plugin-list .row-item').length",
+      "document.getElementById('plugins-count').textContent",
+      "document.querySelectorAll('#plugin-list .row-item.locked').length",
+      "document.querySelectorAll('#plugin-list .row-item.locked input').length",
+      "document.getElementById('status-tools').textContent",
+      "document.getElementById('status-game').textContent",
+      "document.getElementById('update-chip').hidden",
+      "Boolean(document.getElementById('set-feed'))",
+      "document.querySelectorAll('#view-settings .card').length",
+    ];
+    for (const expression of probes) {
+      try {
+        const value = await probeWindow.webContents.executeJavaScript(expression);
+        console.log(`probe ${expression} =>`, JSON.stringify(value));
+      } catch (error) {
+        console.log(`probe ${expression} failed:`, (error as Error).message);
+      }
+    }
+    try {
+      const image = await probeWindow.webContents.capturePage();
+      const shot = join(app.getPath("temp"), "vault-smoke.png");
+      writeFileSync(shot, image.toPNG());
+      console.log("screenshot:", shot);
+    } catch (error) {
+      console.log("screenshot failed:", (error as Error).message);
+    }
+
+    try {
+      const line = await probeWindow.webContents.executeJavaScript(
+        `(() => { const chip = document.getElementById('update-chip'); if (chip.hidden) return 'chip hidden'; chip.click(); return document.getElementById('update-line').textContent; })()`,
+      );
+      console.log("update dialog =>", JSON.stringify(line));
+      await new Promise((done) => setTimeout(done, 500));
+      const image = await probeWindow.webContents.capturePage();
+      const shot = join(app.getPath("temp"), "vault-update.png");
+      writeFileSync(shot, image.toPNG());
+      console.log("update screenshot:", shot);
+    } catch (error) {
+      console.log("update dialog failed:", (error as Error).message);
+    }
+
+    app.exit(0);
+    return;
+  }
+
+  registerHandlers();
+  createWindow();
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});

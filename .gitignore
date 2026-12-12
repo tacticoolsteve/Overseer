@@ -1,0 +1,16 @@
+node_modules/
+build/
+dist/
+backups/
+vendor/
+downloads/
+mods/
+profiles/
+overwrite/
+logs/
+data/
+updates/*.exe
+*.log
+.cloud-attachments/
+.freebuff/
+fixtures/
