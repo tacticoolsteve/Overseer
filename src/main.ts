@@ -870,6 +870,16 @@ function registerHandlers(): void {
     return { ok: true };
   });
 
+  handle("paths:show", (data) => {
+    const root = appRoot();
+    const kind = STR(data.kind) === "mods" ? "mods" : "downloads";
+    const base = kind === "mods" ? folders(root).mods : folders(root).downloads;
+    const target = join(base, basename(STR(data.name)));
+    if (existsSync(target)) shell.showItemInFolder(target);
+    else void shell.openPath(base);
+    return { ok: true };
+  });
+
   handle("dialog:pickFolder", async (data) => {
     const current = STR(data.current);
     const result = await dialog.showOpenDialog(win ?? undefined!, {
@@ -1107,6 +1117,7 @@ app.whenReady().then(async () => {
       `(() => ({ menu: Boolean(document.getElementById('context-menu')), cats: document.querySelectorAll('#mod-list .badge.cat').length }))()`,
       `(() => { const row = document.querySelector('#mod-list .row-item'); if (!row) return 'no row'; row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 60, clientY: 120 })); const menu = document.getElementById('context-menu'); const items = [...menu.querySelectorAll('.context-item')].map((one) => one.textContent); const shown = !menu.hidden; menu.click(); return { shown, items, closed: menu.hidden, display: getComputedStyle(menu).display }; })()`,
       `(() => { const rows = document.querySelectorAll('#download-list li'); const buttons = [...document.querySelectorAll('#download-list button[data-install]')].map((one) => one.textContent); return { rows: rows.length, buttons, done: document.querySelectorAll('#download-list .badge.done').length }; })()`,
+      `(() => { const row = document.querySelector('#download-list li'); if (!row) return 'no row'; row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 80, clientY: 220 })); const menu = document.getElementById('context-menu'); const items = [...menu.querySelectorAll('.context-item')].map((one) => one.textContent); menu.click(); return { items, closed: menu.hidden }; })()`,
       `(() => { document.getElementById('version').click(); return { open: document.getElementById('update-dialog').open, line: document.getElementById('update-line').textContent }; })()`,
     ];
     for (const expression of probes) {

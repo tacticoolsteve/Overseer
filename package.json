@@ -1,6 +1,6 @@
 {
   "name": "vault-manager",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "private": true,
   "description": "Fallout 4 mod manager with a virtual file system",
   "author": "Vault Manager",
@@ -43,6 +43,7 @@
       }
     ],
     "win": {
+      "icon": "build-resources/icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -62,6 +63,11 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Vault Manager",
       "uninstallDisplayName": "Vault Manager",
+      "installerIcon": "build-resources/icon.ico",
+      "uninstallerIcon": "build-resources/icon.ico",
+      "installerHeader": "build-resources/installerHeader.bmp",
+      "installerSidebar": "build-resources/installerSidebar.bmp",
+      "uninstallerSidebar": "build-resources/installerSidebar.bmp",
       "include": "build-resources/installer.nsh",
       "artifactName": "Vault Manager Setup ${version}.${ext}"
     },

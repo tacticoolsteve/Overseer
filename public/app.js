@@ -243,6 +243,10 @@ function visitNexus(nexusId, title) {
   api("app:openUrl", { url: nexusUrl(nexusId, title) }).catch((error) => toast(error.message, true));
 }
 
+function showInFolder(kind, name) {
+  api("paths:show", { kind, name }).catch((error) => toast(error.message, true));
+}
+
 function closeContextMenu() {
   const menu = $("context-menu");
   if (!menu.hidden) menu.hidden = true;
@@ -319,6 +323,7 @@ $("mod-list").addEventListener("contextmenu", (event) => {
   pickRow("mods", mod.name, event.ctrlKey || event.metaKey || event.shiftKey);
   showContextMenu(event, [
     { label: "Visit On Nexus", action: () => visitNexus(mod.nexusId, mod.name) },
+    { label: "Show In Folder", action: () => showInFolder("mods", mod.name) },
     mod.archive
       ? {
           label: "Reinstall",
@@ -338,6 +343,7 @@ $("download-list").addEventListener("contextmenu", (event) => {
   pickRow("downloads", file.name, event.ctrlKey || event.metaKey || event.shiftKey);
   showContextMenu(event, [
     { label: "Visit On Nexus", action: () => visitNexus(file.nexusId, file.title) },
+    { label: "Show In Folder", action: () => showInFolder("downloads", file.name) },
     {
       label: file.installed ? "Reinstall" : "Install",
       disabled: file.kind === "rar",
@@ -694,10 +700,6 @@ $("btn-save-settings").addEventListener("click", async () => {
   } catch (error) {
     toast(error.message, true);
   }
-});
-
-document.querySelectorAll("[data-open]").forEach((button) => {
-  button.addEventListener("click", () => api("modules:reveal", { which: button.dataset.open }));
 });
 
 $("btn-nexus-key").addEventListener("click", () =>
