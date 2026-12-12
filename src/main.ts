@@ -1000,6 +1000,9 @@ app.whenReady().then(async () => {
       "document.getElementById('btn-install').textContent",
       "Boolean(document.getElementById('update-notes'))",
       "document.getElementById('nexus-status').textContent",
+      `(() => { const row = document.querySelector('#plugin-list .prio'); const mod = document.querySelector('#mod-list .prio'); return { plugin: row ? getComputedStyle(row).color : 'none', mod: mod ? getComputedStyle(mod).color : 'none' }; })()`,
+      `(() => ({ newProfile: document.getElementById('profile-new').textContent, deleteProfile: document.getElementById('profile-delete').textContent }))()`,
+      `(() => { const text = document.getElementById('update-dialog').innerText; return { hasNotes: Boolean(document.getElementById('update-notes')), text }; })()`,
       `(() => { const text = document.getElementById('view-settings').innerText; return ['Game Folder', 'API Key', 'Get Key', 'Not Connected'].filter((one) => text.indexOf(one) < 0); })()`,
       `(() => { const rows = [...document.querySelectorAll('#plugin-list .row-item')]; return { rows: rows.length, game: document.querySelectorAll('#plugin-list .badge.game').length, light: document.querySelectorAll('#plugin-list .badge.light').length }; })()`,
     ];

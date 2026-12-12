@@ -491,8 +491,8 @@ function askName(title, value, action) {
   $("name-dialog").showModal();
 }
 
-$("profile-new").addEventListener("click", () => askName("New profile", "", "create"));
-$("profile-delete").addEventListener("click", () => askName("Delete profile", state.data.profile.name, "delete"));
+$("profile-new").addEventListener("click", () => askName("New Profile", "", "create"));
+$("profile-delete").addEventListener("click", () => askName("Delete This Profile", state.data.profile.name, "delete"));
 $("name-cancel").addEventListener("click", () => $("name-dialog").close());
 
 $("name-ok").addEventListener("click", async () => {
@@ -502,7 +502,7 @@ $("name-ok").addEventListener("click", async () => {
   if (nameAction === "create") run(api("profile:create", { name: value }), `Profile ${value} created.`);
   if (nameAction === "delete") {
     const yes = await askConfirm(
-      "Delete this profile?",
+      "Delete This Profile?",
       `The profile "${value}" is removed. The mods stay on disk.`,
     );
     if (!yes) return;

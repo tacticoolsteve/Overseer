@@ -793,7 +793,7 @@ main {
 .prio {
   width: 28px;
   text-align: right;
-  color: #66809a;
+  color: var(--amber);
   font-variant-numeric: tabular-nums;
   font-size: 11px;
 }
