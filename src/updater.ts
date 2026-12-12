@@ -253,18 +253,49 @@ export async function downloadUpdate(options: {
   return { path: file, version: manifest.version, reused: false };
 }
 
+export const USER_FOLDERS = [
+  "mods",
+  "downloads",
+  "profiles",
+  "data",
+  "logs",
+  "overwrite",
+  "backups",
+];
+
+/** The folder next to the install folder that holds the user data during an update. */
+export function dataBackupDir(installDir: string): string {
+  return join(dirname(installDir), "VaultManager-data-backup");
+}
+
 /**
  * Start the Setup file after this app has closed, then start the app again.
- * The wait keeps the installer from hitting a locked exe.
+ * The user folders move out of the install folder first, because an installer
+ * can remove the folder it installs to. They move back after the install.
  */
 export function runInstaller(setupPath: string, installDir: string, relaunch: string): void {
   const script = join(dirname(setupPath), "apply-update.cmd");
-  const lines = [
-    "@echo off",
-    "ping -n 4 127.0.0.1 >nul",
-    `start "" /wait "${setupPath}" /S /D=${installDir}`,
-    `start "" "${relaunch}"`,
-  ];
+  const backup = dataBackupDir(installDir);
+  const lines = ["@echo off", "ping -n 4 127.0.0.1 >nul"];
+
+  for (const name of USER_FOLDERS) {
+    const from = join(installDir, name);
+    lines.push(`if not exist "${from}" goto skip_${name}`);
+    lines.push(`if exist "${join(backup, name)}" rmdir /s /q "${join(backup, name)}"`);
+    lines.push(`robocopy "${from}" "${join(backup, name)}" /e /move /nfl /ndl /njh /njs >nul`);
+    lines.push(`:skip_${name}`);
+  }
+
+  lines.push(`start "" /wait "${setupPath}" /S /D=${installDir}`);
+
+  for (const name of USER_FOLDERS) {
+    lines.push(`if not exist "${join(backup, name)}" goto keep_${name}`);
+    lines.push(`robocopy "${join(backup, name)}" "${join(installDir, name)}" /e /move /nfl /ndl /njh /njs >nul`);
+    lines.push(`:keep_${name}`);
+  }
+
+  lines.push(`rmdir /s /q "${backup}" 2>nul`);
+  lines.push(`start "" "${relaunch}"`);
   writeFileSync(script, `${lines.join("\r\n")}\r\n`, "utf8");
   spawn("cmd.exe", ["/c", script], { detached: true, stdio: "ignore", windowsHide: true }).unref();
 }

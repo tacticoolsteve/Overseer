@@ -3,6 +3,7 @@ import { createWriteStream, existsSync, mkdirSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { writeMeta } from "./downloadmeta";
 
 const API = "https://api.nexusmods.com/v1";
 
@@ -71,11 +72,23 @@ export async function downloadNxm(options: {
 }): Promise<{ name: string; path: string }> {
   const { link, apiKey, destDir } = options;
 
-  const details = await apiJson<{ file_name?: string; name?: string }>(
-    `${API}/games/${link.game}/mods/${link.modId}/files/${link.fileId}.json`,
-    apiKey,
-  );
+  const details = await apiJson<{
+    file_name?: string;
+    name?: string;
+    mod_version?: string;
+    version?: string;
+  }>(`${API}/games/${link.game}/mods/${link.modId}/files/${link.fileId}.json`, apiKey);
   const name = safeName(details.file_name ?? "", `Nexus ${link.modId}-${link.fileId}.zip`);
+
+  // The page name and version, so the list does not show the archive name.
+  let title = "";
+  try {
+    const mod = await apiJson<{ name?: string }>(`${API}/games/${link.game}/mods/${link.modId}.json`, apiKey);
+    title = mod.name ?? "";
+  } catch {
+    /* the file name is enough */
+  }
+  const version = String(details.mod_version ?? details.version ?? "");
 
   const links = await apiJson<{ URI: string }[]>(
     `${API}/games/${link.game}/mods/${link.modId}/files/${link.fileId}/download_link.json${keyQuery(link)}`,
@@ -115,6 +128,7 @@ export async function downloadNxm(options: {
   }
 
   if (!existsSync(file)) throw new Error("The download did not land in the downloads folder.");
+  writeMeta(destDir, name, { title, version, source: "nexus" });
   return { name, path: file };
 }
 

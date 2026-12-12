@@ -34,7 +34,7 @@ body {
 }
 
 body {
-  background: var(--bg);
+  background: radial-gradient(130% 100% at 50% -20%, #17212d 0%, #0a0c10 58%);
   color: var(--text);
   font: 13px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   overflow: hidden;
@@ -104,20 +104,20 @@ svg {
 
 .rail-logo {
   flex: 0 0 auto;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
   display: grid;
   place-items: center;
-  background: radial-gradient(circle at 50% 40%, #1a222d, #10161e);
-  border: 1px solid rgba(254, 242, 101, 0.38);
+  background: radial-gradient(circle at 50% 35%, #1c2735, #0e151e);
+  border: 1px solid rgba(254, 242, 101, 0.45);
   color: var(--amber);
-  box-shadow: 0 6px 18px rgba(254, 242, 101, 0.1);
+  box-shadow: 0 0 0 4px rgba(254, 242, 101, 0.05), 0 8px 22px rgba(254, 242, 101, 0.14);
 }
 
 .rail-logo svg {
-  width: 27px;
-  height: 27px;
+  width: 31px;
+  height: 31px;
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
@@ -207,11 +207,32 @@ svg {
   min-width: 0;
 }
 
+.title-left {
+  gap: 12px;
+}
+
 .title-left h1 {
   margin: 0;
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.2px;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: var(--cream);
+}
+
+.wordmark {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2.4px;
+  color: var(--amber);
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+
+.title-split {
+  width: 1px;
+  height: 16px;
+  background: var(--line);
 }
 
 .title-tools {
@@ -453,7 +474,7 @@ select:focus {
 }
 
 .win-btn:hover {
-  background: #1b1f24;
+  background: #1c2634;
   color: #fff;
 }
 
@@ -563,6 +584,7 @@ main {
   min-height: 0;
   flex: 1 1 50%;
   overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(254, 242, 101, 0.05);
 }
 
 .pane-head {
@@ -576,22 +598,36 @@ main {
 .pane-head h2,
 .card h2 {
   margin: 0;
-  font-size: 12.5px;
-  font-weight: 600;
-  letter-spacing: 0.3px;
-  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--cream);
   white-space: nowrap;
 }
 
+.pane-head h2::before {
+  content: "";
+  display: inline-block;
+  width: 3px;
+  height: 12px;
+  margin-right: 9px;
+  border-radius: 2px;
+  background: var(--amber);
+  vertical-align: -1px;
+}
+
 .tally {
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 400;
+  color: var(--blue-soft);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
   margin-left: 6px;
   padding: 1px 7px;
   border-radius: 999px;
-  background: var(--panel-2);
-  border: 1px solid var(--line-soft);
+  background: var(--blue-dim);
+  border: 1px solid rgba(130, 167, 214, 0.22);
+  vertical-align: 1px;
 }
 
 .pane-tools {
@@ -664,7 +700,7 @@ main {
 }
 
 .row-item:hover {
-  background: var(--panel-2);
+  background: #1d2531;
 }
 
 .row-item.off .name {
@@ -749,14 +785,15 @@ main {
 
 .badge {
   font-size: 9.5px;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.6px;
   text-transform: uppercase;
   padding: 1px 6px;
   border-radius: 6px;
   border: 1px solid var(--line);
-  background: #0f1215;
+  background: #0f151d;
   color: var(--muted);
   font-style: normal;
+  font-weight: 600;
 }
 
 .badge.warn {
@@ -769,6 +806,12 @@ main {
   border-color: rgba(130, 167, 214, 0.4);
   color: var(--blue-soft);
   background: var(--blue-dim);
+}
+
+.badge.done {
+  border-color: rgba(127, 214, 160, 0.4);
+  color: var(--green);
+  background: rgba(127, 214, 160, 0.09);
 }
 
 .badge.light {
@@ -873,11 +916,40 @@ main {
 .downloads li {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
+  gap: 12px;
+  padding: 11px 14px;
   background: var(--panel-2);
   border: 1px solid var(--line-soft);
-  border-radius: 9px;
+  border-radius: 10px;
+}
+
+.downloads li:hover {
+  border-color: var(--line);
+}
+
+.dl-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dl-title {
+  font-size: 13px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 52vw;
+}
+
+.dl-meta {
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .downloads .size {
@@ -888,9 +960,10 @@ main {
 /* ---------- dialogs ---------- */
 
 .dialog {
-  background: var(--panel);
+  background: #121924;
   color: var(--text);
   border: 1px solid var(--line);
+  border-top: 2px solid rgba(254, 242, 101, 0.75);
   border-radius: 14px;
   padding: 20px;
   width: 440px;
@@ -951,11 +1024,11 @@ main {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: 46px;
+  bottom: 30px;
   transform: translateX(-50%);
-  background: #191d21;
+  background: #151d28;
   border: 1px solid var(--line);
-  border-left: 3px solid var(--green);
+  border-left: 3px solid var(--amber);
   color: var(--text);
   padding: 11px 16px;
   border-radius: 10px;
@@ -975,13 +1048,13 @@ main {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #262b32;
+  background: #2b3542;
   border-radius: 6px;
   border: 3px solid var(--panel);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #333a43;
+  background: #3a4757;
 }
 
 ::-webkit-scrollbar-track {

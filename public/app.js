@@ -81,7 +81,6 @@ function renderMods() {
 
   const rows = mods.map((mod) => {
     const badges = [];
-    if (mod.plugins) badges.push(`<em class="badge">${mod.plugins} plug.</em>`);
     if (mod.conflictCount) badges.push(`<em class="badge warn" title="Files another mod also has">⚡ ${mod.conflictCount}</em>`);
     if (!mod.onDisk) badges.push('<em class="badge warn">missing</em>');
     return `<li class="row-item ${mod.enabled ? "on" : "off"}" draggable="${filter ? "false" : "true"}" data-name="${escapeHtml(mod.name)}">
@@ -149,14 +148,21 @@ function renderDownloads() {
   const data = state.data;
   $("downloads-empty").hidden = data.downloads.length > 0;
   $("download-list").innerHTML = data.downloads
-    .map(
-      (file) => `<li>
-        <span class="name">${escapeHtml(file.name)}</span>
-        <span class="size">${bytes(file.sizeBytes)}</span>
+    .map((file) => {
+      const installed = Boolean(file.installed);
+      const meta = [];
+      if (file.version) meta.push(`v${escapeHtml(file.version)}`);
+      meta.push(bytes(file.sizeBytes));
+      return `<li>
+        <span class="dl-text">
+          <span class="dl-title" title="${escapeHtml(file.name)}">${escapeHtml(file.title)}</span>
+          <span class="dl-meta">${meta.join(" · ")}</span>
+        </span>
         <span class="spacer"></span>
-        <button class="btn tiny" data-install="${escapeHtml(file.name)}"${file.kind === "rar" ? " disabled" : ""}>Install</button>
-      </li>`,
-    )
+        ${installed ? '<span class="badge done">installed</span>' : ""}
+        <button class="btn tiny${installed ? " ghost" : ""}" data-install="${escapeHtml(file.name)}" data-title="${escapeHtml(file.title)}"${file.kind === "rar" ? " disabled" : ""}>${installed ? "Install again" : "Install"}</button>
+      </li>`;
+    })
     .join("");
 }
 
@@ -298,7 +304,10 @@ $("install-pick").addEventListener("click", async () => {
 $("download-list").addEventListener("click", (event) => {
   const button = event.target.closest("button[data-install]");
   if (!button) return;
-  run(api("mods:install", { path: button.dataset.install }), "Archive installed.");
+  run(
+    api("mods:install", { path: button.dataset.install, name: button.dataset.title }),
+    "Archive installed.",
+  );
 });
 
 // ---------- load order tools ----------

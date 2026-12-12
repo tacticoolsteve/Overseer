@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, net, shell } from "electron";
-import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join } from "node:path";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, isAbsolute, join } from "node:path";
 import {
   analyzeOrder,
   pluginType,
@@ -47,8 +47,17 @@ import { sortWithLoot } from "./loot";
 import { hasTool, lootExe, toolPath, usvfsDll } from "./resources";
 import { isOfficial, orderPlugins } from "./gamefiles";
 import { spawn } from "node:child_process";
-import { DEFAULT_FEED, checkUpdate, downloadUpdate, installDir, runInstaller } from "./updater";
+import {
+  DEFAULT_FEED,
+  USER_FOLDERS,
+  checkUpdate,
+  dataBackupDir,
+  downloadUpdate,
+  installDir,
+  runInstaller,
+} from "./updater";
 import { downloadNxm, parseNxm, registerProtocol } from "./nexus";
+import { folderName, readMeta } from "./downloadmeta";
 
 let win: BrowserWindow | null = null;
 let running: { pid: number } | null = null;
@@ -56,6 +65,23 @@ let pendingUpdate: { path: string; version: string } | null = null;
 
 const singleInstance = app.requestSingleInstanceLock();
 if (!singleInstance) app.quit();
+
+/** After an update that removed the install folder, put the user folders back. */
+function restoreUserData(root: string): void {
+  const backup = dataBackupDir(root);
+  if (!existsSync(backup)) return;
+  for (const name of USER_FOLDERS) {
+    const from = join(backup, name);
+    if (!existsSync(from)) continue;
+    cpSync(from, join(root, name), { recursive: true, force: true });
+    rmSync(from, { recursive: true, force: true });
+  }
+  try {
+    rmSync(backup, { recursive: true, force: true });
+  } catch {
+    /* the folder goes on the next start */
+  }
+}
 
 function chooseRoot(): string {
   if (!app.isPackaged) return app.getAppPath();
@@ -124,6 +150,26 @@ async function handleNxm(link: string): Promise<void> {
       message: (error as Error).message,
     });
   }
+}
+
+type Installs = Record<string, string>;
+
+function installsFile(root: string): string {
+  return join(root, "data", "installs.json");
+}
+
+function loadInstalls(root: string): Installs {
+  try {
+    const raw = JSON.parse(readFileSync(installsFile(root), "utf8")) as Installs;
+    return raw && typeof raw === "object" ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveInstalls(root: string, value: Installs): void {
+  mkdirSync(join(root, "data"), { recursive: true });
+  writeFileSync(installsFile(root), `${JSON.stringify(value, null, 2)}\n`, "utf8");
 }
 
 function updateFeed(root: string): string {
@@ -297,6 +343,9 @@ function buildState() {
       })),
   ];
 
+  const downloadsDir = folders(root).downloads;
+  const installs = loadInstalls(root);
+
   return {
     version: app.getVersion(),
     root,
@@ -311,7 +360,15 @@ function buildState() {
     },
     report,
     conflicts: conflictInfo.list.slice(0, 2000),
-    downloads: listDownloads(folders(root).downloads),
+    downloads: listDownloads(downloadsDir).map((file) => {
+      const meta = readMeta(downloadsDir, file.name);
+      return {
+        ...file,
+        title: meta.title,
+        version: meta.version,
+        installed: installs[file.name] ?? "",
+      };
+    }),
     folders: {
       mods: folders(root).mods,
       downloads: folders(root).downloads,
@@ -326,6 +383,16 @@ function saveAndBuild(mutate: (profile: Profile, mods: ModInfo[], root: string) 
   const root = appRoot();
   const { profile, mods } = loadRootProfile();
   mutate(profile, mods, root);
+
+  // One entry per mod, even when two paths add the same name.
+  const seen = new Set<string>();
+  profile.mods = profile.mods.filter((entry) => {
+    const key = entry.name.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+
   saveProfile(root, profile);
   return buildState();
 }
@@ -403,9 +470,20 @@ function registerHandlers(): void {
     const root = appRoot();
     const typed = STR(data.path).trim();
     if (!typed) throw new Error("Pick an archive first.");
-    const path = isAbsolute(typed) ? typed : join(folders(root).downloads, typed);
-    const result = installArchive(path, folders(root).mods, STR(data.name) || undefined);
+    const downloads = folders(root).downloads;
+    const path = isAbsolute(typed) ? typed : join(downloads, typed);
+    const meta = readMeta(downloads, basename(path));
+    const wanted = STR(data.name).trim() || folderName(meta.title);
+    const result = installArchive(path, folders(root).mods, wanted || undefined);
+
+    if (dirname(path).toLowerCase() === downloads.toLowerCase()) {
+      const installs = loadInstalls(root);
+      installs[basename(path)] = result.mod;
+      saveInstalls(root, installs);
+    }
+
     return saveAndBuild((profile) => {
+      profile.mods = profile.mods.filter((entry) => entry.name !== result.mod);
       profile.mods.unshift({ name: result.mod, enabled: true });
       const info = modInfo(join(folders(root).mods, result.mod));
       for (const plugin of info.plugins) {
@@ -718,6 +796,7 @@ const smoke = process.argv.includes("--smoke");
 app.whenReady().then(async () => {
   if (!singleInstance) return;
   setRoot(chooseRoot());
+  if (app.isPackaged) restoreUserData(appRoot());
   ensureFolders();
   ensureSettings();
 
@@ -833,6 +912,21 @@ app.whenReady().then(async () => {
       );
     } catch (error) {
       console.log("profile menu failed:", (error as Error).message);
+    }
+
+    const installArg = process.argv.find((one) => one.startsWith("--install="));
+    if (installArg) {
+      try {
+        const archive = installArg.slice("--install=".length);
+        const value = await probeWindow.webContents.executeJavaScript(
+          `window.vault.invoke('mods:install', { path: ${JSON.stringify(archive)} }).then((state) => ({ mods: state.profile.mods.length, downloads: state.downloads.map((file) => ({ title: file.title, version: file.version, installed: file.installed })) }), (error) => 'error: ' + error.message)`,
+        );
+        console.log("install probe =>", JSON.stringify(value));
+        await probeWindow.webContents.reload();
+        await new Promise((done) => setTimeout(done, 800));
+      } catch (error) {
+        console.log("install probe failed:", (error as Error).message);
+      }
     }
 
     for (const name of ["settings", "downloads"]) {
