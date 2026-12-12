@@ -54,7 +54,7 @@ import {
   dataBackupDir,
   downloadUpdate,
   installDir,
-  runInstaller,
+  runUpdater,
 } from "./updater";
 import { downloadNxm, parseNxm, registerProtocol } from "./nexus";
 import { folderName, readMeta } from "./downloadmeta";
@@ -732,10 +732,17 @@ function registerHandlers(): void {
   handle("update:install", () => {
     if (!app.isPackaged) throw new Error("Updates install in the installed app only.");
     if (!pendingUpdate) throw new Error("Download the update first.");
-    runInstaller(pendingUpdate.path, installDir(), app.getPath("exe"));
+    runUpdater({
+      zip: pendingUpdate.path,
+      installDir: installDir(),
+      relaunch: app.getPath("exe"),
+      pid: process.pid,
+      log: join(folders(appRoot()).logs, "update.log"),
+    });
+    const version = pendingUpdate.version;
     pendingUpdate = null;
-    setTimeout(() => app.quit(), 400);
-    return { version: app.getVersion() };
+    setTimeout(() => app.quit(), 500);
+    return { version };
   });
 
   handle("window:minimize", () => {

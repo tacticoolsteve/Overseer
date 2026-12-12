@@ -1,10 +1,11 @@
 import { app, net } from "electron";
 import { createHash } from "node:crypto";
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { spawn } from "node:child_process";
+import { toolPath } from "./resources";
 
 /**
  * The update check reads one small JSON file (the manifest) from a web link or a
@@ -168,8 +169,8 @@ function downloadName(asset: string, version: string): string {
     name = basename(asset);
   }
   name = name.replace(/[\\/:*?"<>|]/g, "-").trim();
-  if (!name) name = `Vault Manager Setup ${version}.exe`;
-  if (!/\.exe$/i.test(name)) name = `${name}.exe`;
+  if (!name) name = `Vault Manager ${version}.zip`;
+  if (!/\.[a-z0-9]{2,5}$/i.test(name)) name = `${name}.zip`;
   return name;
 }
 
@@ -269,35 +270,35 @@ export function dataBackupDir(installDir: string): string {
 }
 
 /**
- * Start the Setup file after this app has closed, then start the app again.
- * The user folders move out of the install folder first, because an installer
- * can remove the folder it installs to. They move back after the install.
+ * Start the hidden updater. It waits for this app to close, writes the new app
+ * files from the zip, then starts the app again. The user folders stay as they are.
  */
-export function runInstaller(setupPath: string, installDir: string, relaunch: string): void {
-  const script = join(dirname(setupPath), "apply-update.cmd");
-  const backup = dataBackupDir(installDir);
-  const lines = ["@echo off", "ping -n 4 127.0.0.1 >nul"];
+export function runUpdater(options: {
+  zip: string;
+  installDir: string;
+  relaunch: string;
+  pid: number;
+  log: string;
+}): void {
+  const exe = toolPath("VaultUpdater.exe");
+  if (!existsSync(exe)) throw new Error("The updater file is missing from the app folder.");
 
-  for (const name of USER_FOLDERS) {
-    const from = join(installDir, name);
-    lines.push(`if not exist "${from}" goto skip_${name}`);
-    lines.push(`if exist "${join(backup, name)}" rmdir /s /q "${join(backup, name)}"`);
-    lines.push(`robocopy "${from}" "${join(backup, name)}" /e /move /nfl /ndl /njh /njs >nul`);
-    lines.push(`:skip_${name}`);
-  }
-
-  lines.push(`start "" /wait "${setupPath}" /S /D=${installDir}`);
-
-  for (const name of USER_FOLDERS) {
-    lines.push(`if not exist "${join(backup, name)}" goto keep_${name}`);
-    lines.push(`robocopy "${join(backup, name)}" "${join(installDir, name)}" /e /move /nfl /ndl /njh /njs >nul`);
-    lines.push(`:keep_${name}`);
-  }
-
-  lines.push(`rmdir /s /q "${backup}" 2>nul`);
-  lines.push(`start "" "${relaunch}"`);
-  writeFileSync(script, `${lines.join("\r\n")}\r\n`, "utf8");
-  spawn("cmd.exe", ["/c", script], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+  spawn(
+    exe,
+    [
+      "--pid",
+      String(options.pid),
+      "--zip",
+      options.zip,
+      "--dir",
+      options.installDir,
+      "--exe",
+      options.relaunch,
+      "--log",
+      options.log,
+    ],
+    { detached: true, stdio: "ignore", windowsHide: true, cwd: app.getPath("temp") },
+  ).unref();
 }
 
 export function installDir(): string {

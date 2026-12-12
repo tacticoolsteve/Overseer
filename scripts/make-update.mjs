@@ -1,40 +1,64 @@
-// Write updates/latest.json for the in-app update check.
+// Build the update file: a zip of the app, plus latest.json for the update check.
 // Run after `bun run dist`:
 //   bun run manifest
-//   bun run manifest -- --url="https://github.com/.../Vault Manager Setup 0.6.0.exe"
+//   bun run manifest -- --url="https://.../Vault Manager 0.8.0.zip"
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
 
 const ROOT = resolve(import.meta.dir, "..");
-const OUT = join(ROOT, "updates");
+const PACK = join(ROOT, "dist", "win-unpacked");
+const OUT = join(ROOT, "dist", "update");
+const TAR = "C:\\Windows\\System32\\tar.exe";
 const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 const version = String(pkg.version);
-const setup = join(ROOT, "dist", `Vault Manager Setup ${version}.exe`);
+const exe = join(PACK, "Vault Manager.exe");
 
-if (!existsSync(setup)) {
-  console.error(`No Setup file for ${version}. Run "bun run dist" first.`);
+if (!existsSync(exe)) {
+  console.error(`No app build for ${version}. Run "bun run dist" first.`);
+  process.exit(1);
+}
+if (!existsSync(TAR)) {
+  console.error(`tar is missing: ${TAR}`);
   process.exit(1);
 }
 
-const arg = process.argv.find((one) => one.startsWith("--url="));
-const url = arg ? arg.slice("--url=".length).trim() : `Vault Manager Setup ${version}.exe`;
-const notesFile = join(OUT, "notes.md");
-const notes = existsSync(notesFile) ? readFileSync(notesFile, "utf8").trim() : "";
-
-const hash = createHash("sha256");
-hash.update(readFileSync(setup));
+// User data never goes into the update file.
+for (const name of ["mods", "downloads", "profiles", "data", "logs", "overwrite", "backups", "updates"]) {
+  rmSync(join(PACK, name), { recursive: true, force: true });
+}
 
 mkdirSync(OUT, { recursive: true });
+const fileName = `Vault Manager ${version}.zip`;
+const zip = join(OUT, fileName);
+rmSync(zip, { force: true });
+
+// Windows tar makes a standard zip file.
+const pack = spawnSync(TAR, ["-caf", zip, "-C", PACK, "."], {
+  stdio: "inherit",
+});
+if (pack.status !== 0) {
+  console.error("The update zip did not build.");
+  process.exit(pack.status ?? 1);
+}
+
+const hash = createHash("sha256");
+hash.update(readFileSync(zip));
+const notesFile = join(ROOT, "updates", "notes.md");
+const notes = existsSync(notesFile) ? readFileSync(notesFile, "utf8").trim() : "";
+const arg = process.argv.find((one) => one.startsWith("--url="));
+const url = arg ? arg.slice("--url=".length).trim() : fileName;
+
 const manifest = {
   version,
   url,
   sha256: hash.digest("hex"),
-  sizeBytes: statSync(setup).size,
+  sizeBytes: statSync(zip).size,
   notes,
 };
 writeFileSync(join(OUT, "latest.json"), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
 
-console.log(`updates/latest.json -> ${version}`);
-console.log(`download link: ${url}`);
+console.log(`update zip: ${zip}`);
 console.log(`size: ${(manifest.sizeBytes / 1048576).toFixed(1)} MB`);
+console.log(`manifest: ${join(OUT, "latest.json")}`);

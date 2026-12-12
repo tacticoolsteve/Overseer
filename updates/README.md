@@ -1,10 +1,13 @@
 # Updates
 
-The app reads `latest.json` to check for a new version. The file is small, so it
-can live in this repository. The Setup file is 145 MB, so it must go on a GitHub
-release, not in the code.
+The app updates itself. It reads one small `latest.json`, downloads a zip of the
+new app, then a hidden helper (`VaultUpdater.exe`) writes the files after the app
+closes and starts the app again. No installer window and no console window.
 
-Default update source in the app:
+The user folders (`mods`, `downloads`, `profiles`, `data`, `logs`, `overwrite`)
+are not in the zip, so they stay as they are.
+
+Default update source:
 
 ```
 https://raw.githubusercontent.com/tacticoolsteve/vault-manager/main/updates/latest.json
@@ -14,23 +17,23 @@ https://raw.githubusercontent.com/tacticoolsteve/vault-manager/main/updates/late
 
 1. Set the new version in `package.json`.
 2. Run `bun run dist`.
-3. Make a release on GitHub and add `dist/Vault Manager Setup <version>.exe`.
-4. Copy the release asset link.
-5. Run `bun run manifest -- --url="<release asset link>"`.
-6. Commit and push `updates/latest.json`.
+3. Run `bun run manifest`. This writes `dist/update/Vault Manager <version>.zip`
+   and `dist/update/latest.json`.
+4. Put the zip and `latest.json` in the update folder, or on a release.
+5. If the files are online, run `bun run manifest -- --url="<zip link>"` so the
+   manifest points at the link.
 
 ## Change the update source
 
 Add `updateFeed` to `data/settings.json` next to `Vault Manager.exe`:
 
 ```json
-{ "updateFeed": "https://raw.githubusercontent.com/<you>/<repo>/main/updates/latest.json" }
+{ "updateFeed": "D:/VaultUpdates" }
 ```
 
-A folder path also works, for example `D:\\updates`. The app then reads
-`<folder>/latest.json` and takes the Setup file from the same folder.
+A web link or a folder path works. A folder must hold `latest.json` and the zip.
 
-## Tests
+## The Setup file
 
-The app downloads again only when the file is missing or damaged. A file that
-matches `sha256` and `sizeBytes` is reused.
+`Vault Manager Setup <version>.exe` is for the first install only. It has its own
+wizard, like any Windows installer. After that, updates never open it.
