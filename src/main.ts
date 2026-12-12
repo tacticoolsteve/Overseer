@@ -177,10 +177,18 @@ async function handleNxm(link: string): Promise<void> {
   }
 
   try {
+    win?.webContents.send("nxm:start", { modId: parsed.modId });
     const result = await downloadNxm({
       link: parsed,
       apiKey,
       destDir: folders(root).downloads,
+      onProgress: (received, total) => {
+        win?.webContents.send("nxm:progress", {
+          received,
+          total,
+          percent: total ? Math.min(100, Math.round((received / total) * 100)) : 0,
+        });
+      },
     });
     win?.webContents.send("nxm:done", { name: result.name });
   } catch (error) {
@@ -1425,12 +1433,12 @@ app.whenReady().then(async () => {
         );
         await new Promise((done) => setTimeout(done, 300));
         const clicked = await probeWindow.webContents.executeJavaScript(
-          `(() => { const button = document.querySelector('[data-install="' + ${JSON.stringify(file)} + '"]'); if (!button) return 'no button'; button.click(); return 'clicked'; })()`,
+          `(() => { document.querySelectorAll('dialog[open]').forEach((one) => one.close()); const button = document.querySelector('[data-install="' + ${JSON.stringify(file)} + '"]'); if (!button) return 'no button'; button.click(); return 'clicked'; })()`,
         );
         console.log("fomod ui =>", JSON.stringify(clicked));
         await new Promise((done) => setTimeout(done, 1500));
         const open = await probeWindow.webContents.executeJavaScript(
-          `(() => { const dialog = document.getElementById('fomod-dialog'); return { open: dialog.open, options: dialog.querySelectorAll('.fomod-option').length, checked: dialog.querySelectorAll('input:checked').length, title: document.getElementById('fomod-title').textContent }; })()`,
+          `(() => { const dialog = document.getElementById('fomod-dialog'); return { open: dialog.open, options: dialog.querySelectorAll('.fomod-option').length, checked: dialog.querySelectorAll('input:checked').length, title: document.getElementById('fomod-title').textContent, modals: [...document.querySelectorAll('dialog[open]')].map((one) => one.id) }; })()`,
         );
         console.log("fomod dialog =>", JSON.stringify(open));
         const image = await probeWindow.webContents.capturePage();

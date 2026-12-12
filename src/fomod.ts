@@ -300,7 +300,10 @@ function readRaw(rootDir: string): { title: string; steps: RawStep[]; always: Ra
   const always = alwaysNode ? readFiles(alwaysNode) : [];
   const steps: RawStep[] = [];
 
-  for (const [stepIndex, stepNode] of childrenNamed(stepsNode ?? config, "step").entries()) {
+      // The schema calls a page "installStep". A few old mods write "step".
+    const named = childrenNamed(stepsNode ?? config, "installstep");
+    const stepNodes = named.length ? named : childrenNamed(stepsNode ?? config, "step");
+    for (const [stepIndex, stepNode] of stepNodes.entries()) {
     const stepTitle = (stepNode.attrs.name ?? "").trim() || `Step ${stepIndex + 1}`;
     const groupsNode = child(stepNode, "optionalfilegroups") ?? child(stepNode, "groups");
     const groups: RawGroup[] = [];

@@ -131,7 +131,8 @@ function renderMods() {
     </li>`;
   });
 
-  $("mod-list").innerHTML = [overwriteRow, ...rows].join("");
+  // The last row that has a file wins, so Overwrite sits at the bottom.
+  $("mod-list").innerHTML = [...rows, overwriteRow].join("");
 }
 
 function renderPlugins() {
@@ -1024,6 +1025,15 @@ $("update-download").addEventListener("click", async () => {
     $("update-line").classList.add("bad");
     $("update-download").disabled = false;
   }
+});
+
+window.vault.onNxmStart(() => {
+  showView("downloads");
+  toast("Downloading from Nexus…");
+});
+
+window.vault.onNxmProgress(({ percent }) => {
+  toast(percent ? `Downloading from Nexus… ${percent}%` : "Downloading from Nexus…");
 });
 
 window.vault.onNxmDone(async ({ name }) => {

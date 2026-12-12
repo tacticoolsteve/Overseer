@@ -876,10 +876,10 @@ main {
   color: #6d7a86;
 }
 
-/* The overwrite row sits above the mods and has no switch. */
+/* The overwrite row sits under the mods and has no switch. */
 .row-item.overwrite {
-  border-bottom: 1px solid var(--line-soft);
-  background: rgba(255, 210, 51, 0.035);
+  border-top: 1px solid var(--line-soft);
+  border-radius: 0;
 }
 
 .row-item.overwrite .ov-mark {
