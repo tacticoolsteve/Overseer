@@ -111,7 +111,7 @@
 
               <div class="pane-body">
                 <ul class="list mods" id="mod-list"></ul>
-                <p class="empty" id="mods-empty">No mods yet. Install a .zip or .7z archive.</p>
+                <p class="empty" id="mods-empty">No mods yet. Install a .zip, .7z or .rar archive.</p>
               </div>
 
             </aside>
@@ -204,6 +204,16 @@
       </div>
     </dialog>
 
+    <dialog id="fomod-dialog" class="dialog wide">
+      <h2 id="fomod-title">Install Options</h2>
+      <p class="hint" id="fomod-name"></p>
+      <div class="fomod-body" id="fomod-body"></div>
+      <div class="actions">
+        <button class="btn ghost" id="fomod-cancel">Cancel</button>
+        <button class="btn primary" id="fomod-install">Install</button>
+      </div>
+    </dialog>
+
     <dialog id="conflict-dialog" class="dialog wide">
       <h2>File Conflicts</h2>
       <ul class="conflicts" id="conflict-list"></ul>
@@ -247,7 +257,7 @@
     <div class="drop-zone" id="drop-zone" hidden>
       <div class="drop-card">
         <span class="drop-title">Release to install</span>
-        <span class="drop-note">Zip or 7z archives only.</span>
+        <span class="drop-note">Zip, 7z or RAR archives only.</span>
       </div>
     </div>
 

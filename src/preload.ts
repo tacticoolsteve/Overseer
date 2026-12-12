@@ -17,6 +17,9 @@ contextBridge.exposeInMainWorld("vault", {
     if (!reply?.ok) return "";
     return String(reply.data ?? "");
   },
+  onStateChanged: (handler: () => void) => {
+    ipcRenderer.on("state:changed", () => handler());
+  },
   onLaunchEnded: (handler: (info: { code: number }) => void) => {
     ipcRenderer.on("launch:ended", (_event, info: { code: number }) => handler(info));
   },

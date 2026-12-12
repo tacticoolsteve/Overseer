@@ -853,6 +853,128 @@ main {
   background: var(--amber-dim);
 }
 
+.badge.ver {
+  text-transform: none;
+  letter-spacing: 0.3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.badge.ver.ok {
+  border-color: rgba(134, 217, 166, 0.4);
+  color: var(--green);
+  background: rgba(134, 217, 166, 0.09);
+}
+
+.badge.ver.old {
+  border-color: rgba(239, 107, 91, 0.45);
+  color: var(--red);
+  background: rgba(239, 107, 91, 0.08);
+}
+
+.badge.ver.off {
+  border-color: var(--line);
+  color: #6d7a86;
+}
+
+/* The overwrite row sits above the mods and has no switch. */
+.row-item.overwrite {
+  border-bottom: 1px solid var(--line-soft);
+  background: rgba(255, 210, 51, 0.035);
+}
+
+.row-item.overwrite .ov-mark {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  color: var(--amber);
+}
+
+.row-item.overwrite .ov-mark svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+}
+
+/* Install options of a FOMOD archive. */
+.fomod-body {
+  max-height: 52vh;
+  overflow: auto;
+  margin: 2px 0 16px;
+  padding-right: 4px;
+}
+
+.fomod-step h3 {
+  margin: 14px 0 8px;
+  font-size: 12px;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: var(--cream);
+}
+
+.fomod-step:first-child h3 {
+  margin-top: 4px;
+}
+
+.fomod-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.fomod-group-title {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  color: var(--muted);
+}
+
+.fomod-option {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--panel);
+  cursor: pointer;
+}
+
+.fomod-option:hover {
+  border-color: var(--line);
+}
+
+.fomod-option.is-off {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.fomod-option input {
+  margin-top: 2px;
+}
+
+.fomod-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.fomod-name {
+  font-size: 12px;
+  color: var(--cream);
+}
+
+.fomod-desc {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
 .row-actions {
   display: flex;
   gap: 3px;

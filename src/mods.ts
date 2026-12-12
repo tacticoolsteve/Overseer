@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { unzipTo } from "./zip";
@@ -66,6 +74,13 @@ export function scanMods(modsDir: string): ModInfo[] {
   return mods.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Count and total size of the files in a folder. Used for the overwrite folder. */
+export function folderStats(dir: string): { files: number; sizeBytes: number } {
+  if (!dir || !existsSync(dir)) return { files: 0, sizeBytes: 0 };
+  const files = walk(dir);
+  return { files: files.length, sizeBytes: sizeOf(dir, files) };
+}
+
 /** Pick the folder inside the unpacked archive that holds the mod files. */
 function findArchiveRoot(dir: string, files: string[]): string {
   const tops = new Set(files.map((file) => file.split("/")[0]));
@@ -86,6 +101,15 @@ function freeName(modsDir: string, wanted: string): string {
   return name;
 }
 
+/** The console 7-Zip build. The full 7z.exe reads RAR; 7zr.exe is the fallback. */
+function sevenZipTool(): string {
+  for (const name of ["7z.exe", "7zr.exe"]) {
+    const found = resourcePath("bin", name);
+    if (existsSync(found)) return found;
+  }
+  throw new Error("The 7-Zip tool is missing from the app folder.");
+}
+
 export function unpack(archive: string, dest: string): string[] {
   const ext = extname(archive).toLowerCase();
   if (ext === ".zip") {
@@ -93,9 +117,8 @@ export function unpack(archive: string, dest: string): string[] {
     if (!result.files.length) throw new Error("The archive has no files in it.");
     return result.files;
   }
-  if (ext === ".7z") {
-    const sevenZip = resourcePath("bin", "7zr.exe");
-    if (!existsSync(sevenZip)) throw new Error("The 7-Zip tool is missing from the app folder.");
+  if (ext === ".7z" || ext === ".rar") {
+    const sevenZip = sevenZipTool();
     const run = spawnSync(sevenZip, ["x", archive, `-o${dest}`, "-y"], {
       windowsHide: true,
       encoding: "utf8",
@@ -107,13 +130,85 @@ export function unpack(archive: string, dest: string): string[] {
     if (!files.length) throw new Error("The archive has no files in it.");
     return files;
   }
-  if (ext === ".rar") {
-    throw new Error("RAR files are not supported yet. Unpack it with 7-Zip and install the folder.");
-  }
-  throw new Error("Only .zip and .7z archives work.");
+  throw new Error("Only .zip, .7z and .rar archives work.");
 }
 
-/** Unpack an archive into its own folder in the mods folder. */
+/** The start of a staging folder. A dot at the front keeps it out of the mod list. */
+export const STAGING_PREFIX = ".staging-";
+
+export type PreparedArchive = {
+  /** The unpacked files. Keep it until the install is done or cancelled. */
+  staging: string;
+  /** The folder in the staging area that holds the mod files. */
+  root: string;
+  /** The folder name the mod gets. */
+  wanted: string;
+};
+
+/** Unpack an archive next to the mods folder, but do not install it yet. */
+export function prepareArchive(
+  archivePath: string,
+  modsDir: string,
+  wantedName?: string,
+): PreparedArchive {
+  if (!existsSync(archivePath)) throw new Error(`Archive not found: ${archivePath}`);
+  const archive = resolve(archivePath);
+
+  mkdirSync(modsDir, { recursive: true });
+  const staging = join(modsDir, `${STAGING_PREFIX}${Date.now()}`);
+  const unpacked = unpack(archive, staging);
+  const root = findArchiveRoot(staging, unpacked);
+  const wanted = wantedName?.trim() || basename(archive, extname(archive));
+  return { staging, root, wanted };
+}
+
+/** Move a prepared folder into the mods folder under its own name. */
+export function adoptFolder(
+  modsDir: string,
+  root: string,
+  wanted: string,
+  replace = false,
+): { mod: string; files: number; plugins: string[] } {
+  const name = replace ? wanted : freeName(modsDir, wanted);
+  const target = join(modsDir, name);
+  if (replace) rmSync(target, { recursive: true, force: true });
+  mkdirSync(target, { recursive: true });
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    renameSync(join(root, entry.name), join(target, entry.name));
+  }
+
+  const info = modInfo(target);
+  return { mod: info.name, files: info.files.length, plugins: info.plugins };
+}
+
+/** Copy the files that a FOMOD option list picked into a new mod folder. */
+export function installFiles(
+  root: string,
+  pairs: { from: string; to: string }[],
+  modsDir: string,
+  wanted: string,
+  replace = false,
+): { mod: string; files: number; plugins: string[] } {
+  const name = replace ? wanted : freeName(modsDir, wanted);
+  const target = join(modsDir, name);
+  if (replace) rmSync(target, { recursive: true, force: true });
+  mkdirSync(target, { recursive: true });
+
+  for (const pair of pairs) {
+    const to = pair.to.replace(/\\/g, "/");
+    // An archive must never write outside its own folder.
+    if (!to || to.includes("..") || to.startsWith("/") || /^[a-z]:/i.test(to)) continue;
+    const from = join(root, pair.from.replace(/\//g, "\\"));
+    if (!existsSync(from)) continue;
+    const dest = join(target, to.replace(/\//g, "\\"));
+    mkdirSync(dirname(dest), { recursive: true });
+    copyFileSync(from, dest);
+  }
+
+  const info = modInfo(target);
+  return { mod: info.name, files: info.files.length, plugins: info.plugins };
+}
+
 /**
  * Unpack an archive into its own folder in the mods folder.
  * replace: a second install of the same archive takes the place of the first.
@@ -124,26 +219,12 @@ export function installArchive(
   wantedName?: string,
   replace = false,
 ): { mod: string; files: number; plugins: string[] } {
-  if (!existsSync(archivePath)) throw new Error(`Archive not found: ${archivePath}`);
-  const archive = resolve(archivePath);
-
-  mkdirSync(modsDir, { recursive: true });
-  const temp = join(modsDir, `.install-${Date.now()}`);
-  const unpacked = unpack(archive, temp);
-
-  const root = findArchiveRoot(temp, unpacked);
-  const wanted = wantedName?.trim() || basename(archive, extname(archive));
-  const name = replace ? wanted : freeName(modsDir, wanted);
-  const target = join(modsDir, name);
-  if (replace) rmSync(target, { recursive: true, force: true });
-  mkdirSync(target, { recursive: true });
-  for (const entry of readdirSync(root, { withFileTypes: true })) {
-    renameSync(join(root, entry.name), join(target, entry.name));
+  const prepared = prepareArchive(archivePath, modsDir, wantedName);
+  try {
+    return adoptFolder(modsDir, prepared.root, prepared.wanted, replace);
+  } finally {
+    rmSync(prepared.staging, { recursive: true, force: true });
   }
-  rmSync(temp, { recursive: true, force: true });
-
-  const info = modInfo(target);
-  return { mod: info.name, files: info.files.length, plugins: info.plugins };
 }
 
 export const F4SE_NAME = "Fallout 4 Script Extender (F4SE)";

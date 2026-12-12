@@ -31,13 +31,17 @@ import {
   type Check,
 } from "./instance";
 import {
+  adoptFolder,
   conflicts,
   contentRoot,
-  installArchive,
+  folderStats,
+  installFiles,
   modInfo,
+  prepareArchive,
   scanMods,
   type ModInfo,
 } from "./mods";
+import { filesFor, planFromArchive } from "./fomod";
 import {
   activeProfile,
   createProfile,
@@ -67,7 +71,7 @@ import {
 import { downloadNxm, parseNxm, registerProtocol } from "./nexus";
 import { ensureScriptExtender } from "./f4se";
 import { folderName, readMeta } from "./downloadmeta";
-import { loadTags, resolveTags, saveTags, setTag } from "./nexustags";
+import { loadTags, resolveTags, resolveVersions, saveTags, setTag } from "./nexustags";
 
 let win: BrowserWindow | null = null;
 let running: { pid: number } | null = null;
@@ -220,19 +224,37 @@ function backfillTags(root: string): void {
   let changed = false;
 
   for (const [file, mod] of Object.entries(installs)) {
-    if (!mod || tags[mod]?.nexusId) continue;
+    if (!mod) continue;
     if (!existsSync(join(folders(root).mods, mod))) continue;
+    const tag = tags[mod];
+    // Fill what the tag has not got yet: the Nexus id and the archive version.
+    if (tag?.nexusId && tag.version) continue;
     const meta = readMeta(downloads, file);
-    if (!meta.nexusId) continue;
+    if (!meta.nexusId && !meta.version) continue;
     tags[mod] = {
-      nexusId: meta.nexusId,
-      category: tags[mod]?.category ?? "",
-      title: tags[mod]?.title || meta.title,
+      nexusId: tag?.nexusId || meta.nexusId,
+      category: tag?.category ?? "",
+      title: tag?.title || meta.title,
+      version: tag?.version || meta.version,
+      latest: tag?.latest ?? "",
+      noUpdate: tag?.noUpdate ?? false,
     };
     changed = true;
   }
 
   if (changed) saveTags(root, tags);
+}
+
+/** Remove the unpacked archives of install options that were left open. */
+function cleanStaging(root: string): void {
+  try {
+    const modsDir = folders(root).mods;
+    for (const entry of readdirSync(modsDir)) {
+      if (entry.startsWith(".staging-")) rmSync(join(modsDir, entry), { recursive: true, force: true });
+    }
+  } catch {
+    /* the folder goes on the next start */
+  }
 }
 
 function updateFeed(root: string): string {
@@ -254,7 +276,7 @@ function updateFeed(root: string): string {
 function readTools() {
   return {
     vfs: hasTool(usvfsDll()) && hasTool(toolPath("VaultVfsHost.exe")),
-    sevenZip: hasTool(toolPath("7zr.exe")),
+    sevenZip: hasTool(toolPath("7z.exe")) || hasTool(toolPath("7zr.exe")),
   };
 }
 
@@ -397,6 +419,12 @@ function buildState() {
     };
   });
 
+  const versionOf = (name: string) => ({
+    version: tags[name]?.version ?? "",
+    latest: tags[name]?.latest ?? "",
+    updatesOff: Boolean(tags[name]?.noUpdate),
+  });
+
   const modRows = [
     ...profile.mods.map((entry, index) => {
       const info = mods.find((mod) => mod.name === entry.name);
@@ -412,6 +440,7 @@ function buildState() {
         nexusId: tags[entry.name]?.nexusId ?? 0,
         category: tags[entry.name]?.category ?? "",
         archive: archiveOf.get(entry.name) ?? "",
+        ...versionOf(entry.name),
       };
     }),
     ...mods
@@ -428,6 +457,7 @@ function buildState() {
         nexusId: tags[mod.name]?.nexusId ?? 0,
         category: tags[mod.name]?.category ?? "",
         archive: archiveOf.get(mod.name) ?? "",
+        ...versionOf(mod.name),
       })),
   ];
 
@@ -454,6 +484,7 @@ function buildState() {
       plugins: pluginRows,
     },
     report,
+    overwrite: { ...folderStats(folders(root).overwrite), path: folders(root).overwrite },
     conflicts: conflictInfo.list.slice(0, 2000),
     downloads: listDownloads(downloadsDir).map((file) => {
       const meta = readMeta(downloadsDir, file.name);
@@ -494,27 +525,28 @@ function saveAndBuild(mutate: (profile: Profile, mods: ModInfo[], root: string) 
   return buildState();
 }
 
-/** Install one archive into its own mod folder and turn files on. */
-function installFromArchive(root: string, path: string, overrideName = "") {
+/** Add a finished install to the profile, the archive map and the tags. */
+function finishInstall(root: string, result: { mod: string; plugins: string[] }, archivePath: string) {
   const downloads = folders(root).downloads;
-  const meta = readMeta(downloads, basename(path));
-  const installs = loadInstalls(root);
-  const fromDownloads = dirname(path).toLowerCase() === downloads.toLowerCase();
-
-  // A second install of the same archive replaces its old folder, not a "(2)".
-  let previous = fromDownloads ? installs[basename(path)] ?? "" : "";
-  if (previous && !existsSync(join(folders(root).mods, previous))) previous = "";
-
-  const wanted = overrideName.trim() || previous || folderName(meta.title);
-  const result = installArchive(path, folders(root).mods, wanted || undefined, Boolean(previous));
+  const fromDownloads = dirname(archivePath).toLowerCase() === downloads.toLowerCase();
+  const meta = fromDownloads ? readMeta(downloads, basename(archivePath)) : null;
 
   if (fromDownloads) {
-    installs[basename(path)] = result.mod;
+    const installs = loadInstalls(root);
+    installs[basename(archivePath)] = result.mod;
     saveInstalls(root, installs);
   }
 
-  if (meta.nexusId) {
-    setTag(root, result.mod, { nexusId: meta.nexusId, category: meta.category, title: meta.title });
+  if (meta) {
+    // The archive version is what the Nexus version tag compares with.
+    setTag(root, result.mod, { version: meta.version });
+    if (meta.nexusId) {
+      setTag(root, result.mod, {
+        nexusId: meta.nexusId,
+        category: meta.category,
+        title: meta.title,
+      });
+    }
   }
 
   return saveAndBuild((profile) => {
@@ -527,6 +559,49 @@ function installFromArchive(root: string, path: string, overrideName = "") {
       }
     }
   });
+}
+
+/** Install one archive into its own mod folder and turn files on. */
+function installFromArchive(root: string, path: string, overrideName = "") {
+  const downloads = folders(root).downloads;
+  const meta = readMeta(downloads, basename(path));
+  const installs = loadInstalls(root);
+  const fromDownloads = dirname(path).toLowerCase() === downloads.toLowerCase();
+
+  // A second install of the same archive replaces its old folder, not a "(2)".
+  let previous = fromDownloads ? installs[basename(path)] ?? "" : "";
+  if (previous && !existsSync(join(folders(root).mods, previous))) previous = "";
+
+  const wanted = overrideName.trim() || previous || folderName(meta.title);
+  const prepared = prepareArchive(path, folders(root).mods, wanted || undefined);
+  const plan = planFromArchive(prepared.root);
+
+  // An archive with install options asks the user first. The staging folder waits.
+  if (plan) {
+    return {
+      ...buildState(),
+      fomod: {
+        plan,
+        staging: prepared.staging,
+        root: prepared.root,
+        name: prepared.wanted,
+        archive: fromDownloads ? basename(path) : path,
+        replace: Boolean(previous),
+      },
+    };
+  }
+
+  try {
+    const result = adoptFolder(
+      folders(root).mods,
+      prepared.root,
+      prepared.wanted,
+      Boolean(previous),
+    );
+    return finishInstall(root, result, path);
+  } finally {
+    rmSync(prepared.staging, { recursive: true, force: true });
+  }
 }
 
 type Handler = (payload: Record<string, unknown>) => unknown | Promise<unknown>;
@@ -690,6 +765,50 @@ function registerHandlers(): void {
     return installFromArchive(root, path, STR(data.name).trim());
   });
 
+  handle("mods:installFomod", (data) => {
+    const root = appRoot();
+    const modsDir = folders(root).mods;
+    // Only a staging folder of this app may be touched.
+    const staging = basename(STR(data.staging).trim());
+    const stagingPath = join(modsDir, staging);
+    if (!staging.startsWith(".staging-") || !existsSync(stagingPath)) {
+      throw new Error("That install is no longer waiting. Install the archive again.");
+    }
+    if (data.cancel) {
+      rmSync(stagingPath, { recursive: true, force: true });
+      return buildState();
+    }
+
+    const typedRoot = STR(data.root).trim();
+    const content = typedRoot && isAbsolute(typedRoot) ? typedRoot : join(stagingPath, typedRoot);
+    if (!content.toLowerCase().startsWith(stagingPath.toLowerCase())) {
+      throw new Error("That install is no longer waiting. Install the archive again.");
+    }
+
+    const picks = Array.isArray(data.picks) ? data.picks.map((one) => String(one)) : [];
+    const pairs = filesFor(content, picks);
+    if (!pairs.length) throw new Error("Those options pick no files.");
+
+    const wanted = STR(data.name).trim() || "Mod";
+    const result = installFiles(content, pairs, modsDir, wanted, Boolean(data.replace));
+    rmSync(stagingPath, { recursive: true, force: true });
+
+    const archive = STR(data.archive).trim();
+    const archivePath =
+      archive && isAbsolute(archive) ? archive : join(folders(root).downloads, basename(archive || wanted));
+    return finishInstall(root, result, archivePath);
+  });
+
+  handle("mods:updatesOff", (data) => {
+    const root = appRoot();
+    const name = STR(data.name).trim();
+    if (!name) throw new Error("Pick a mod first.");
+    const off = Boolean(data.off);
+    // Turning the check back on clears the old answer, so the next check runs.
+    setTag(root, name, off ? { noUpdate: true } : { noUpdate: false, latest: "" });
+    return buildState();
+  });
+
   handle("mods:reinstall", (data) => {
     const root = appRoot();
     const name = STR(data.name).trim();
@@ -731,7 +850,9 @@ function registerHandlers(): void {
   handle("tags:refresh", async () => {
     const root = appRoot();
     backfillTags(root);
-    await resolveTags(root, loadSettings(root).nexusApiKey);
+    const key = loadSettings(root).nexusApiKey;
+    await resolveTags(root, key);
+    await resolveVersions(root, key, { force: true });
     return buildState();
   });
 
@@ -979,7 +1100,7 @@ function registerHandlers(): void {
       title: "Pick a mod archive",
       properties: ["openFile", "multiSelections"],
       defaultPath: folders(appRoot()).downloads,
-      filters: [{ name: "Mod archives", extensions: ["zip", "7z"] }],
+      filters: [{ name: "Mod archives", extensions: ["zip", "7z", "rar"] }],
     });
     return result.canceled ? [] : result.filePaths;
   });
@@ -1096,6 +1217,7 @@ app.whenReady().then(async () => {
   ensureFolders();
   ensureSettings();
   cleanUpdateLeftovers(appRoot());
+  cleanStaging(appRoot());
 
   if (smoke) {
     const state = buildState();
@@ -1279,13 +1401,44 @@ app.whenReady().then(async () => {
       try {
         const archive = installArg.slice("--install=".length);
         const value = await probeWindow.webContents.executeJavaScript(
-          `window.vault.invoke('mods:install', { path: ${JSON.stringify(archive)} }).then((state) => ({ mods: state.profile.mods.length, downloads: state.downloads.map((file) => ({ title: file.title, version: file.version, installed: file.installed })) }), (error) => 'error: ' + error.message)`,
+          `window.vault.invoke('mods:install', { path: ${JSON.stringify(archive)} }).then(async (state) => {
+            if (!state.fomod) return { mods: state.profile.mods.length, fomod: false };
+            const picks = state.fomod.plan.steps.flatMap((step) => step.groups.flatMap((group) => group.options.filter((option) => option.selected).map((option) => option.id)));
+            const after = await window.vault.invoke('mods:installFomod', { staging: state.fomod.staging, root: state.fomod.root, name: state.fomod.name, picks, archive: state.fomod.archive, replace: state.fomod.replace });
+            return { fomod: true, steps: state.fomod.plan.steps.length, picks, rows: after.profile.mods.map((one) => ({ name: one.name, files: one.files, plugins: one.plugins })) };
+          }, (error) => 'error: ' + error.message)`,
         );
         console.log("install probe =>", JSON.stringify(value));
         await probeWindow.webContents.reload();
         await new Promise((done) => setTimeout(done, 800));
       } catch (error) {
         console.log("install probe failed:", (error as Error).message);
+      }
+    }
+
+    const fomodShotArg = process.argv.find((one) => one.startsWith("--fomod-shot="));
+    if (fomodShotArg) {
+      const file = fomodShotArg.slice("--fomod-shot=".length);
+      try {
+        await probeWindow.webContents.executeJavaScript(
+          `document.querySelector('.nav-item[data-view="downloads"]').click()`,
+        );
+        await new Promise((done) => setTimeout(done, 300));
+        const clicked = await probeWindow.webContents.executeJavaScript(
+          `(() => { const button = document.querySelector('[data-install="' + ${JSON.stringify(file)} + '"]'); if (!button) return 'no button'; button.click(); return 'clicked'; })()`,
+        );
+        console.log("fomod ui =>", JSON.stringify(clicked));
+        await new Promise((done) => setTimeout(done, 1500));
+        const open = await probeWindow.webContents.executeJavaScript(
+          `(() => { const dialog = document.getElementById('fomod-dialog'); return { open: dialog.open, options: dialog.querySelectorAll('.fomod-option').length, checked: dialog.querySelectorAll('input:checked').length, title: document.getElementById('fomod-title').textContent }; })()`,
+        );
+        console.log("fomod dialog =>", JSON.stringify(open));
+        const image = await probeWindow.webContents.capturePage();
+        const shot = join(app.getPath("temp"), "vault-fomod.png");
+        writeFileSync(shot, image.toPNG());
+        console.log("fomod screenshot:", shot);
+      } catch (error) {
+        console.log("fomod ui failed:", (error as Error).message);
       }
     }
 
@@ -1448,6 +1601,18 @@ app.whenReady().then(async () => {
   registerHandlers();
   createWindow();
   if (!smoke) registerProtocol();
+
+  // Ask Nexus which mods have a newer version. The list updates when the answer is in.
+  if (!smoke) {
+    setTimeout(() => {
+      const root = appRoot();
+      void resolveVersions(root, loadSettings(root).nexusApiKey)
+        .then((result) => {
+          if (result.changed) win?.webContents.send("state:changed", {});
+        })
+        .catch(() => {});
+    }, 3000);
+  }
 
   const startupLink = process.argv.find((one) => one.startsWith("nxm://"));
   if (startupLink) setTimeout(() => void handleNxm(startupLink), 1200);

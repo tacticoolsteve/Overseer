@@ -73,6 +73,29 @@ function renderProfiles() {
     .join("");
 }
 
+function sameVersion(left, right) {
+  const norm = (value) =>
+    String(value ?? "")
+      .toLowerCase()
+      .replace(/^v/, "")
+      .replace(/[^a-z0-9.]/g, "");
+  return norm(left) === norm(right);
+}
+
+function versionBadge(mod) {
+  if (!mod.version) return "";
+  const known = Boolean(mod.latest);
+  const state = mod.updatesOff ? "off" : !known ? "" : sameVersion(mod.version, mod.latest) ? "ok" : "old";
+  const hint = mod.updatesOff
+    ? "Update checks are off for this mod"
+    : !known
+      ? "Not checked with Nexus yet"
+      : state === "ok"
+        ? "This is the newest version on Nexus"
+        : `Nexus has ${mod.latest}`;
+  return `<em class="badge ver ${state}" title="${escapeHtml(hint)}">${escapeHtml(mod.version)}</em>`;
+}
+
 function renderMods() {
   const data = state.data;
   const filter = state.modFilter.toLowerCase();
@@ -81,9 +104,19 @@ function renderMods() {
   $("mods-count").textContent = String(data.profile.mods.length);
   $("mods-empty").hidden = data.profile.mods.length > 0;
 
+  const overwrite = data.overwrite ?? { files: 0 };
+  const overwriteRow = `<li class="row-item overwrite" data-name="__overwrite" title="Files the game writes during play">
+      <span class="ov-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h6.2l1.8 2.3H21v10.7H3z" /></svg></span>
+      <span class="prio">–</span>
+      <span class="name">Overwrite</span>
+      <span class="badges"><em class="badge${overwrite.files ? " warn" : ""}" title="Files in the overwrite folder">${overwrite.files}</em></span>
+      <span class="row-actions"></span>
+    </li>`;
+
   const rows = mods.map((mod) => {
     const badges = [];
     if (mod.category) badges.push(`<em class="badge cat" title="Nexus category">${escapeHtml(mod.category)}</em>`);
+    badges.push(versionBadge(mod));
     if (mod.conflictCount) badges.push(`<em class="badge warn" title="Files another mod also has">⚡ ${mod.conflictCount}</em>`);
     if (!mod.onDisk) badges.push('<em class="badge warn">missing</em>');
     const picked = state.selected.mods.has(mod.name) ? " is-selected" : "";
@@ -98,7 +131,7 @@ function renderMods() {
     </li>`;
   });
 
-  $("mod-list").innerHTML = rows.join("");
+  $("mod-list").innerHTML = [overwriteRow, ...rows].join("");
 }
 
 function renderPlugins() {
@@ -169,7 +202,7 @@ function renderDownloads() {
         <span class="spacer"></span>
         ${installed
           ? '<span class="badge done">installed</span>'
-          : `<button class="btn tiny" data-install="${escapeHtml(file.name)}" data-title="${escapeHtml(file.title)}"${file.kind === "rar" ? " disabled" : ""}>Install</button>`}
+          : `<button class="btn tiny" data-install="${escapeHtml(file.name)}" data-title="${escapeHtml(file.title)}">Install</button>`}
       </li>`;
     })
     .join("");
@@ -325,6 +358,13 @@ function refreshTags() {
 
 $("mod-list").addEventListener("contextmenu", (event) => {
   const row = event.target.closest(".row-item");
+  if (row?.dataset.name === "__overwrite") {
+    event.preventDefault();
+    showContextMenu(event, [
+      { label: "Open In Folder", action: () => api("modules:reveal", { which: "overwrite" }) },
+    ]);
+    return;
+  }
   const mod = row ? state.data.profile.mods.find((one) => one.name === row.dataset.name) : null;
   if (!mod) return;
   event.preventDefault();
@@ -333,12 +373,16 @@ $("mod-list").addEventListener("contextmenu", (event) => {
     { label: "Visit On Nexus", action: () => visitNexus(mod.nexusId, mod.name) },
     { label: "Show In Folder", action: () => showInFolder("mods", mod.name) },
     mod.archive
-      ? {
-          label: "Reinstall",
-          action: () =>
-            run(api("mods:reinstall", { name: mod.name }), `Reinstalled ${mod.name}.`),
-        }
+      ? { label: "Reinstall", action: () => reinstallMod(mod.name) }
       : null,
+    {
+      label: mod.updatesOff ? "Enable Updates" : "Disable Updates",
+      action: () =>
+        run(
+          api("mods:updatesOff", { name: mod.name, off: !mod.updatesOff }),
+          mod.updatesOff ? "Update checks are on." : "Update checks are off.",
+        ),
+    },
     { label: "Delete", danger: true, action: () => deleteMod(mod.name) },
   ]);
 });
@@ -354,9 +398,10 @@ $("download-list").addEventListener("contextmenu", (event) => {
     { label: "Show In Folder", action: () => showInFolder("downloads", file.name) },
     {
       label: file.installed ? "Reinstall" : "Install",
-      disabled: file.kind === "rar",
       action: () =>
-        run(api("mods:install", { path: file.name, name: file.title }), "Archive installed."),
+        installOne(file.name, file.title)
+          .then(() => refreshTags())
+          .catch((error) => toast(error.message, true)),
     },
     { label: "Delete", danger: true, action: () => deleteDownload(file.name) },
   ]);
@@ -450,7 +495,9 @@ function setupDrag(listId, channel) {
     event.preventDefault();
     const target = event.target.closest(".row-item");
     if (!target || !state.drag) return;
-    const names = [...list.querySelectorAll(".row-item")].map((row) => row.dataset.name);
+    const names = [...list.querySelectorAll(".row-item")]
+      .map((row) => row.dataset.name)
+      .filter((name) => name !== "__overwrite");
     const from = names.indexOf(state.drag);
     const to = names.indexOf(target.dataset.name);
     if (from < 0 || to < 0 || from === to) return;
@@ -466,7 +513,7 @@ setupDrag("plugin-list", "plugins:orders");
 
 // ---------- drop archives ----------
 
-const ARCHIVE_NAME = /\.(zip|7z)$/i;
+const ARCHIVE_NAME = /\.(zip|7z|rar)$/i;
 let dropDepth = 0;
 
 function dropHasFiles(event) {
@@ -507,7 +554,7 @@ window.addEventListener("drop", async (event) => {
     .map((file) => window.vault.pathForFile(file))
     .filter((path) => Boolean(path) && ARCHIVE_NAME.test(path));
   if (!paths.length) {
-    toast("Drop a .zip or .7z archive.", true);
+    toast("Drop a .zip, .7z or .rar archive.", true);
     return;
   }
 
@@ -516,8 +563,7 @@ window.addEventListener("drop", async (event) => {
     const name = path.split(/[\\/]/).pop();
     toast(`Installing ${name}…`);
     try {
-      state.data = await api("mods:install", { path });
-      done += 1;
+      if (await installOne(path)) done += 1;
     } catch (error) {
       toast(error.message, true);
     }
@@ -537,6 +583,102 @@ $("win-close").addEventListener("click", () => api("window:close"));
 
 // ---------- install ----------
 
+// ---------- install options ----------
+
+/** Show the options of a FOMOD archive. Resolves to the new state, or null when cancelled. */
+function showFomod(payload) {
+  const dialog = $("fomod-dialog");
+  $("fomod-title").textContent = payload.plan.title || "Install Options";
+  $("fomod-name").textContent = payload.name;
+  const steps = payload.plan.steps ?? [];
+
+  $("fomod-body").innerHTML = steps.length
+    ? steps
+        .map(
+          (step, stepIndex) => `<section class="fomod-step">
+            <h3>${escapeHtml(step.title || `Step ${stepIndex + 1}`)}</h3>
+            ${(step.groups ?? [])
+              .map((group, groupIndex) => {
+                // One choice only: radio buttons. Every other group: tick boxes.
+                const one = group.type === "SelectExactlyOne" || group.type === "SelectAtMostOne";
+                return `<div class="fomod-group">
+                  ${group.title ? `<p class="fomod-group-title">${escapeHtml(group.title)}</p>` : ""}
+                  ${group.options
+                    .map(
+                      (option) => `<label class="fomod-option${option.disabled ? " is-off" : ""}">
+                        <input type="${one ? "radio" : "checkbox"}" name="fomod-${stepIndex}-${groupIndex}" value="${escapeHtml(option.id)}"${option.selected ? " checked" : ""}${option.disabled ? " disabled" : ""} />
+                        <span class="fomod-text">
+                          <span class="fomod-name">${escapeHtml(option.name)}</span>
+                          ${option.description ? `<span class="fomod-desc">${escapeHtml(option.description)}</span>` : ""}
+                        </span>
+                      </label>`,
+                    )
+                    .join("")}
+                </div>`;
+              })
+              .join("")}
+          </section>`,
+        )
+        .join("")
+    : '<p class="hint">This archive has no install options. Press Install to add all its files.</p>';
+
+  return new Promise((resolve) => {
+    const finish = async (ok) => {
+      dialog.close();
+      $("fomod-install").onclick = null;
+      $("fomod-cancel").onclick = null;
+      if (!ok) {
+        await run(api("mods:installFomod", { staging: payload.staging, cancel: true }));
+        resolve(null);
+        return;
+      }
+      const picks = [...$("fomod-body").querySelectorAll("input:checked")].map((one) => one.value);
+      const result = await run(
+        api("mods:installFomod", {
+          staging: payload.staging,
+          root: payload.root,
+          name: payload.name,
+          picks,
+          archive: payload.archive,
+          replace: payload.replace,
+        }),
+        `${payload.name} installed.`,
+      );
+      if (result) refreshTags();
+      resolve(result);
+    };
+    $("fomod-install").onclick = () => void finish(true);
+    $("fomod-cancel").onclick = () => void finish(false);
+    dialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      void finish(false);
+    }, { once: true });
+    dialog.showModal();
+  });
+}
+
+/** Install a mod again from its archive. Options show again for a FOMOD archive. */
+async function reinstallMod(name) {
+  const result = await api("mods:reinstall", { name });
+  state.data = result;
+  render();
+  if (result?.fomod) {
+    await showFomod(result.fomod);
+    return;
+  }
+  toast(`Reinstalled ${name}.`);
+  refreshTags();
+}
+
+/** Install one archive. An archive with install options asks the user first. */
+async function installOne(path, name = "") {
+  const result = await api("mods:install", { path, name });
+  state.data = result;
+  render();
+  if (!result?.fomod) return result;
+  return showFomod(result.fomod);
+}
+
 $("btn-install").addEventListener("click", () => $("install-dialog").showModal());
 $("install-cancel").addEventListener("click", () => $("install-dialog").close());
 
@@ -550,9 +692,7 @@ $("install-pick").addEventListener("click", async () => {
     for (const [index, path] of paths.entries()) {
       state.busy = `Installing ${path.split(/[\\/]/).pop()}…`;
       toast(state.busy);
-      const result = await api("mods:install", { path, name: index === 0 ? name : "" });
-      state.data = result;
-      render();
+      await installOne(path, index === 0 ? name : "");
     }
     toast("Archive installed. Press Launch Game to play.");
     refreshTags();
@@ -561,13 +701,15 @@ $("install-pick").addEventListener("click", async () => {
   }
 });
 
-$("download-list").addEventListener("click", (event) => {
+$("download-list").addEventListener("click", async (event) => {
   const button = event.target.closest("button[data-install]");
   if (!button) return;
-  run(
-    api("mods:install", { path: button.dataset.install, name: button.dataset.title }),
-    "Archive installed.",
-  ).then(() => refreshTags());
+  try {
+    await installOne(button.dataset.install, button.dataset.title);
+    refreshTags();
+  } catch (error) {
+    toast(error.message, true);
+  }
 });
 
 // ---------- load order tools ----------
@@ -630,6 +772,16 @@ $("btn-launch").addEventListener("click", async () => {
 
 window.vault.onLaunchStatus(({ text }) => {
   if (text) toast(text);
+});
+
+// Versions from Nexus arrive after the first paint.
+window.vault.onStateChanged(() => {
+  api("state")
+    .then((data) => {
+      state.data = data;
+      render();
+    })
+    .catch(() => {});
 });
 
 window.vault.onLaunchEnded(() => {

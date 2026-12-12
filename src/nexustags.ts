@@ -5,6 +5,7 @@ import { folders } from "./instance";
 
 const API = "https://api.nexusmods.com/v1/games/fallout4";
 const WEEK = 7 * 24 * 60 * 60 * 1000;
+const VERSION_AGE = 6 * 60 * 60 * 1000;
 
 export type ModTag = {
   /** The Nexus Mods page number, for example 4598. */
@@ -12,6 +13,12 @@ export type ModTag = {
   /** The Nexus category name, for example "Bug Fixes". */
   category: string;
   title: string;
+  /** The version of the installed archive, for example "2.2.2a". */
+  version: string;
+  /** The newest version on the Nexus Mods page. */
+  latest: string;
+  /** True when the user stopped the version check for this mod. */
+  noUpdate: boolean;
 };
 
 export type Tags = Record<string, ModTag>;
@@ -43,6 +50,9 @@ export function loadTags(root: string): Tags {
       nexusId: Number(value.nexusId ?? 0) || 0,
       category: String(value.category ?? "").trim(),
       title: String(value.title ?? "").trim(),
+      version: String(value.version ?? "").trim(),
+      latest: String(value.latest ?? "").trim(),
+      noUpdate: Boolean(value.noUpdate),
     };
   }
   return tags;
@@ -56,11 +66,21 @@ export function saveTags(root: string, tags: Tags): void {
 export function setTag(root: string, name: string, tag: Partial<ModTag>): void {
   if (!name) return;
   const tags = loadTags(root);
-  const current = tags[name] ?? { nexusId: 0, category: "", title: "" };
+  const current = tags[name] ?? {
+    nexusId: 0,
+    category: "",
+    title: "",
+    version: "",
+    latest: "",
+    noUpdate: false,
+  };
   tags[name] = {
     nexusId: Number(tag.nexusId ?? current.nexusId ?? 0) || 0,
     category: String(tag.category ?? current.category ?? "").trim(),
     title: String(tag.title ?? current.title ?? "").trim(),
+    version: String(tag.version ?? current.version ?? "").trim(),
+    latest: String(tag.latest ?? current.latest ?? "").trim(),
+    noUpdate: Boolean(tag.noUpdate ?? current.noUpdate),
   };
   saveTags(root, tags);
 }
@@ -121,7 +141,10 @@ export async function resolveTags(
   if (!pending.length) return { changed: false };
 
   const cacheFile = dataFile(root, "nexus-mods.json");
-  const cache = readJson<Record<string, { category: string }>>(cacheFile, {});
+  const cache = readJson<Record<string, { category: string; version: string; at: number }>>(
+    cacheFile,
+    {},
+  );
 
   let names: Record<string, string>;
   try {
@@ -149,13 +172,77 @@ export async function resolveTags(
         continue;
       }
       if (category) {
-        cache[id] = { category };
+        const seen = cache[id] ?? { category: "", version: "", at: 0 };
+        cache[id] = { ...seen, category };
         cached = true;
       }
       await new Promise((done) => setTimeout(done, 100));
     }
     if (category && tags[mod] && tags[mod].category !== category) {
       tags[mod] = { ...tags[mod], category };
+      changed = true;
+    }
+  }
+
+  if (changed) saveTags(root, tags);
+  if (cached) writeJson(cacheFile, cache);
+  return { changed };
+}
+
+/**
+ * Ask Nexus for the newest version of every mod that has a page number.
+ * Each answer is kept for six hours. A mod with updates off is not asked about.
+ */
+export async function resolveVersions(
+  root: string,
+  apiKey: string,
+  options: { force?: boolean; limit?: number } = {},
+): Promise<{ changed: boolean; error?: string }> {
+  const key = String(apiKey ?? "").trim();
+  if (!key) return { changed: false };
+
+  const tags = loadTags(root);
+  const pending = Object.entries(tags)
+    .filter(([, tag]) => tag.nexusId > 0 && !tag.noUpdate)
+    .slice(0, options.limit ?? 80);
+  if (!pending.length) return { changed: false };
+
+  const cacheFile = dataFile(root, "nexus-mods.json");
+  const cache = readJson<Record<string, { category?: string; version?: string; at?: number }>>(
+    cacheFile,
+    {},
+  );
+  const now = Date.now();
+  let changed = false;
+  let cached = false;
+
+  for (const [mod, tag] of pending) {
+    const id = String(tag.nexusId);
+    const seen = cache[id] ?? {};
+    let version = String(seen.version ?? "").trim();
+    const fresh = !options.force && seen.at && now - seen.at < VERSION_AGE;
+
+    if (!version || !fresh) {
+      try {
+        const info = await apiJson<{ version?: string }>(`${API}/mods/${id}.json`, key);
+        version = String(info.version ?? "").trim();
+      } catch (error) {
+        const message = (error as Error).message;
+        // A bad key stops every later call. One missing mod does not.
+        if (/API key/i.test(message)) {
+          if (changed) saveTags(root, tags);
+          if (cached) writeJson(cacheFile, cache);
+          return { changed, error: message };
+        }
+        continue;
+      }
+      cache[id] = { ...seen, version, at: now };
+      cached = true;
+      await new Promise((done) => setTimeout(done, 100));
+    }
+
+    if (version && tags[mod] && tags[mod].latest !== version) {
+      tags[mod] = { ...tags[mod], latest: version };
       changed = true;
     }
   }
