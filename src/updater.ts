@@ -36,6 +36,8 @@ export type UpdateInfo = {
   currentVersion: string;
   version: string;
   available: boolean;
+  /** The update file is older than this app. No file is published for this version. */
+  stale?: boolean;
   notes: string;
   source?: "web" | "folder";
   error?: string;
@@ -139,11 +141,13 @@ export async function checkUpdate(feed: string, currentVersion: string): Promise
   };
   try {
     const manifest = await readManifest(feed);
+    const newer = isNewer(manifest.version, currentVersion);
     return {
       ...base,
       ok: true,
       version: manifest.version,
-      available: isNewer(manifest.version, currentVersion),
+      available: newer,
+      stale: !newer && isNewer(currentVersion, manifest.version),
       notes: manifest.notes,
       source: isWebFeed(feed) ? "web" : "folder",
     };

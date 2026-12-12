@@ -539,6 +539,9 @@ function renderUpdate(info, busy = "") {
     line.classList.add("bad");
   } else if (info.available) {
     line.textContent = `Version ${info.version} is ready. You have ${info.currentVersion}.`;
+  } else if (info.stale) {
+    line.textContent = `No update file for ${info.currentVersion} yet. The file still lists ${info.version}.`;
+    line.classList.add("bad");
   } else {
     line.textContent = `You have the newest version (${info.currentVersion}).`;
     line.classList.add("ok");
