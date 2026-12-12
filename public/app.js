@@ -113,7 +113,6 @@ function renderPlugins() {
   const rows = plugins.map((plugin, index) => {
     const locked = Boolean(plugin.locked);
     const badges = [];
-    if (plugin.official) badges.push('<em class="badge game">game</em>');
     if (plugin.light) badges.push('<em class="badge light">light</em>');
     const found = problems.get(plugin.name.toLowerCase()) ?? [];
     const bad = found.filter((problem) => problem.level === "error").length;
@@ -366,7 +365,7 @@ $("install-pick").addEventListener("click", async () => {
       state.data = result;
       render();
     }
-    toast("Archive installed. Press Launch game to play.");
+    toast("Archive installed. Press Launch Game to play.");
   } catch (error) {
     toast(error.message, true);
   }
@@ -425,6 +424,7 @@ $("conflict-close").addEventListener("click", () => $("conflict-dialog").close()
 $("btn-launch").addEventListener("click", async () => {
   const button = $("btn-launch");
   button.disabled = true;
+  button.textContent = "Starting…";
   try {
     const result = await api("launch");
     toast(result.message);
@@ -433,7 +433,13 @@ $("btn-launch").addEventListener("click", async () => {
   } catch (error) {
     toast(error.message, true);
     button.disabled = false;
+  } finally {
+    button.textContent = "Launch Game";
   }
+});
+
+window.vault.onLaunchStatus(({ text }) => {
+  if (text) toast(text);
 });
 
 window.vault.onLaunchEnded(() => {

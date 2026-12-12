@@ -1,0 +1,219 @@
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import { join, basename } from "node:path";
+import { spawnSync } from "node:child_process";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { createWriteStream } from "node:fs";
+import { net } from "electron";
+import { installScriptExtender, type ModInfo } from "./mods";
+import { folders, type Settings } from "./instance";
+import { writeMeta } from "./downloadmeta";
+import { resourcePath } from "./resources";
+
+const API = "https://api.nexusmods.com/v1";
+const NEXUS_GAME = "fallout4";
+const NEXUS_MOD = "42147";
+export const F4SE_MOD_NAME = "Fallout 4 Script Extender (F4SE)";
+
+type NexusFile = {
+  file_id: number;
+  name: string;
+  mod_version: string;
+  file_name: string;
+  category_name: string;
+  uploaded_time: string;
+};
+
+export type F4seResult = {
+  /** The loader to start. */
+  loader: string;
+  /** The mod that was added, if the app downloaded it. */
+  installed: string;
+  /** The build that was added, for example "0.7.9". */
+  version: string;
+  /** The archive name in the downloads folder. */
+  archive: string;
+  /** The game version that the build matches. */
+  runtime: string;
+};
+
+/** The game version, for example "1.11.240". The Script Extender needs an exact match. */
+export function gameRuntime(gameDir: string): string {
+  const exe = join(gameDir, "Fallout4.exe");
+  if (!existsSync(exe)) return "";
+  const script = `(Get-Item -LiteralPath '${exe.replace(/'/g, "''")}').VersionInfo.FileVersion`;
+  const run = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
+    encoding: "utf8",
+    timeout: 15000,
+    windowsHide: true,
+  });
+  const match = String(run.stdout ?? "").match(/(\d+\.\d+\.\d+)/);
+  return match ? match[1] : "";
+}
+
+function modWithLoader(mods: ModInfo[]): ModInfo | undefined {
+  return mods.find((mod) => existsSync(join(mod.path, "f4se_loader.exe")));
+}
+
+/** The loader must be a real file in the game folder, so copy it there. */
+function placeLoader(modPath: string, gameDir: string): string {
+  for (const entry of readdirSync(modPath, { withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    if (!/^f4se.*\.(exe|dll)$/i.test(entry.name)) continue;
+    copyFileSync(join(modPath, entry.name), join(gameDir, entry.name));
+  }
+  const loader = join(gameDir, "f4se_loader.exe");
+  if (!existsSync(loader)) throw new Error("The Script Extender has no f4se_loader.exe.");
+  return loader;
+}
+
+async function apiGet<T>(path: string, key: string): Promise<T> {
+  let response: Response;
+  try {
+    response = await net.fetch(`${API}${path}`, {
+      headers: { apikey: key, Accept: "application/json" },
+      cache: "no-store",
+    });
+  } catch {
+    throw new Error("Cannot reach Nexus Mods. Check your connection.");
+  }
+  if (response.status === 401) throw new Error("Nexus Mods does not accept your API key.");
+  if (response.status === 403) {
+    throw new Error(
+      "Nexus Mods needs a Premium account to give the Script Extender without the website.",
+    );
+  }
+  if (!response.ok) throw new Error(`Nexus Mods answered ${response.status}.`);
+  return (await response.json()) as T;
+}
+
+/** Download one Nexus file into the downloads folder. */
+async function downloadFile(file: NexusFile, dir: string, key: string): Promise<string> {
+  const links = await apiGet<{ URI: string }[]>(
+    `/games/${NEXUS_GAME}/mods/${NEXUS_MOD}/files/${file.file_id}/download_link.json`,
+    key,
+  );
+  const url = Array.isArray(links) ? links[0]?.URI : "";
+  if (!url) throw new Error("Nexus Mods gave no download link.");
+
+  const name = basename(String(file.file_name ?? "").replace(/[\\/:*?"<>|]/g, "-"));
+  if (!name) throw new Error("The file has no name.");
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, name);
+
+  let response: Response;
+  try {
+    response = await net.fetch(url, { cache: "no-store" });
+  } catch {
+    throw new Error("The Nexus download server did not answer.");
+  }
+  if (!response.ok || !response.body) throw new Error(`The download failed (${response.status}).`);
+
+  try {
+    await pipeline(Readable.fromWeb(response.body as never), createWriteStream(path));
+  } catch (error) {
+    rmSync(path, { force: true });
+    throw error;
+  }
+  return path;
+}
+
+/** True when the archive holds f4se_<game version>.dll. */
+function matchesRuntime(archive: string, runtime: string): boolean {
+  const seven = resourcePath("bin", "7zr.exe");
+  if (!existsSync(seven)) return true;
+  const run = spawnSync(seven, ["l", "-ba", archive], {
+    encoding: "utf8",
+    windowsHide: true,
+    maxBuffer: 32 * 1024 * 1024,
+  });
+  if (run.status !== 0) return true;
+  const wanted = `f4se_${runtime.replace(/\./g, "_")}.dll`.toLowerCase();
+  return String(run.stdout ?? "").toLowerCase().includes(wanted);
+}
+
+/**
+ * Find the Script Extender, or get it from Nexus and add it as the first mod.
+ * A copy that the user put in the game folder is used as it is.
+ */
+export async function ensureScriptExtender(options: {
+  root: string;
+  settings: Settings;
+  mods: ModInfo[];
+  apiKey: string;
+  gameDir?: string;
+  onStatus?: (text: string) => void;
+}): Promise<F4seResult> {
+  const { root, mods } = options;
+  const gameDir = options.gameDir || options.settings.gameDir;
+  if (!gameDir) throw new Error("Set the game folder in Setup first.");
+
+  const own = modWithLoader(mods);
+  if (own) {
+    return { loader: placeLoader(own.path, gameDir), installed: "", version: "", archive: "", runtime: "" };
+  }
+
+  const manual = join(gameDir, "f4se_loader.exe");
+  if (existsSync(manual)) {
+    return { loader: manual, installed: "", version: "", archive: "", runtime: "" };
+  }
+
+  const key = options.apiKey.trim();
+  if (!key) {
+    throw new Error(
+      "Add your Nexus Mods API key in Settings so the app can get the Script Extender.",
+    );
+  }
+
+  const runtime = gameRuntime(gameDir);
+  options.onStatus?.("Looking for the Script Extender…");
+
+  const list = await apiGet<{ files: NexusFile[] }>(
+    `/games/${NEXUS_GAME}/mods/${NEXUS_MOD}/files.json`,
+    key,
+  );
+  const candidates = (list.files ?? [])
+    .filter((file) => /script extender/i.test(file.name) && /\.7z$/i.test(file.file_name ?? ""))
+    .sort((a, b) => String(b.uploaded_time).localeCompare(String(a.uploaded_time)));
+
+  if (!candidates.length) throw new Error("Nexus Mods has no Script Extender file.");
+
+  const downloadsDir = folders(root).downloads;
+  for (const file of candidates.slice(0, 12)) {
+    options.onStatus?.(`Getting Script Extender ${file.mod_version}…`);
+    const archive = await downloadFile(file, downloadsDir, key);
+
+    if (runtime && !matchesRuntime(archive, runtime)) {
+      rmSync(archive, { force: true });
+      continue;
+    }
+
+    const info = installScriptExtender(archive, folders(root).mods);
+    writeMeta(downloadsDir, basename(archive), {
+      title: F4SE_MOD_NAME,
+      version: file.mod_version,
+      source: "nexus",
+    });
+
+    return {
+      loader: placeLoader(join(folders(root).mods, info.mod), gameDir),
+      installed: info.mod,
+      version: file.mod_version,
+      archive: basename(archive),
+      runtime,
+    };
+  }
+
+  throw new Error(
+    `There is no Script Extender build for game version ${runtime || "unknown"}. Update the game, or install the Script Extender yourself.`,
+  );
+}
+
+/** The size of a folder, for the log. */
+export function folderSize(path: string): number {
+  try {
+    return statSync(path).size;
+  } catch {
+    return 0;
+  }
+}

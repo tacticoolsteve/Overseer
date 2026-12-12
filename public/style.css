@@ -835,12 +835,6 @@ main {
   background: rgba(239, 107, 91, 0.08);
 }
 
-.badge.game {
-  border-color: rgba(255, 210, 51, 0.32);
-  color: var(--amber);
-  background: var(--amber-dim);
-}
-
 .badge.done {
   border-color: rgba(134, 217, 166, 0.4);
   color: var(--green);

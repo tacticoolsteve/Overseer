@@ -1,6 +1,6 @@
 {
   "name": "vault-manager",
-  "version": "0.8.4",
+  "version": "0.9.0",
   "private": true,
   "description": "Fallout 4 mod manager with a virtual file system",
   "author": "Vault Manager",

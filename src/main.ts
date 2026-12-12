@@ -57,6 +57,7 @@ import {
   runUpdater,
 } from "./updater";
 import { downloadNxm, parseNxm, registerProtocol } from "./nexus";
+import { ensureScriptExtender } from "./f4se";
 import { folderName, readMeta } from "./downloadmeta";
 
 let win: BrowserWindow | null = null;
@@ -352,6 +353,16 @@ function buildState() {
   const downloadsDir = folders(root).downloads;
   const installs = loadInstalls(root);
 
+  // A mod that is gone is not installed, even if an old record says so.
+  const onDisk = new Set(mods.map((mod) => mod.name));
+  let pruned = false;
+  for (const [file, mod] of Object.entries(installs)) {
+    if (onDisk.has(mod)) continue;
+    delete installs[file];
+    pruned = true;
+  }
+  if (pruned) saveInstalls(root, installs);
+
   return {
     version: app.getVersion(),
     root,
@@ -533,6 +544,17 @@ function registerHandlers(): void {
     const path = join(folders(root).mods, name);
     if (!existsSync(path)) throw new Error(`There is no mod called "${name}".`);
     deleteMod(path);
+
+    // The archive is no longer installed, so its downloads row loses the badge.
+    const installs = loadInstalls(root);
+    let changed = false;
+    for (const [file, mod] of Object.entries(installs)) {
+      if (mod !== name) continue;
+      delete installs[file];
+      changed = true;
+    }
+    if (changed) saveInstalls(root, installs);
+
     return saveAndBuild((profile) => {
       profile.mods = profile.mods.filter((entry) => entry.name !== name);
     });
@@ -646,19 +668,47 @@ function registerHandlers(): void {
     return buildState();
   });
 
-  handle("launch", () => {
+  handle("launch", async () => {
     const root = appRoot();
-    const { profile, mods, settings } = loadRootProfile();
+    let { profile, mods, settings } = loadRootProfile();
     const checks = checkSettings(settings);
     if (!checks.ok) throw new Error(checks.game.ok ? checks.data.message : checks.game.message);
     if (running) throw new Error("The game is already running.");
+
+    // The game starts through the Script Extender. Get it when it is missing.
+    const f4se = await ensureScriptExtender({
+      root,
+      settings,
+      mods,
+      apiKey: settings.nexusApiKey,
+      onStatus: (text) => win?.webContents.send("launch:status", { text }),
+    });
+
+    if (f4se.installed) {
+      if (f4se.archive) {
+        const installs = loadInstalls(root);
+        installs[f4se.archive] = f4se.installed;
+        saveInstalls(root, installs);
+      }
+      saveAndBuild((current) => {
+        current.mods = current.mods.filter((entry) => entry.name !== f4se.installed);
+        current.mods.unshift({ name: f4se.installed, enabled: true });
+      });
+      ({ profile, mods } = loadRootProfile());
+    }
 
     const enabledMods = [...profile.mods.filter((entry) => entry.enabled)]
       .reverse()
       .map((entry) => mods.find((mod) => mod.name === entry.name))
       .filter((mod): mod is ModInfo => Boolean(mod));
 
-    const { child, result } = startVfs({ root, settings, plugins: profile.plugins, enabledMods });
+    const { child, result } = startVfs({
+      root,
+      settings,
+      plugins: profile.plugins,
+      enabledMods,
+      executable: f4se.loader,
+    });
     running = { pid: result.pid };
     child.on("exit", (code) => {
       running = null;
@@ -668,7 +718,11 @@ function registerHandlers(): void {
       running = null;
       win?.webContents.send("launch:ended", { code: -1 });
     });
-    return { ...result, mods: enabledMods.length };
+    return {
+      ...result,
+      mods: enabledMods.length,
+      scriptExtender: f4se.installed || f4se.version || "ready",
+    };
   });
 
   handle("launch:stop", () => {
@@ -919,6 +973,9 @@ app.whenReady().then(async () => {
         await new Promise((done) => setTimeout(done, 900));
         return { before, after: [...document.querySelectorAll('#mod-list .row-item')].map((row) => row.dataset.name) };
       })()`,
+      "document.getElementById('btn-launch').textContent",
+      "document.querySelectorAll('.badge.game').length",
+      `(() => { const rows = [...document.querySelectorAll('#plugin-list .row-item')]; return { rows: rows.length, game: document.querySelectorAll('#plugin-list .badge.game').length, light: document.querySelectorAll('#plugin-list .badge.light').length }; })()`,
     ];
     for (const expression of probes) {
       try {
@@ -983,6 +1040,43 @@ app.whenReady().then(async () => {
         await new Promise((done) => setTimeout(done, 800));
       } catch (error) {
         console.log("install probe failed:", (error as Error).message);
+      }
+    }
+
+    const badgeArg = process.argv.find((one) => one.startsWith("--badge="));
+    if (badgeArg) {
+      try {
+        const archive = badgeArg.slice("--badge=".length);
+        const file = basename(archive);
+        const afterInstall = await probeWindow.webContents.executeJavaScript(
+          `window.vault.invoke('mods:install', { path: ${JSON.stringify(archive)} }).then((state) => ({ mods: state.profile.mods.length, row: state.downloads.find((one) => one.name === ${JSON.stringify(file)}) }), (error) => 'error: ' + error.message)`,
+        );
+        console.log("badge after install =>", JSON.stringify(afterInstall));
+        const modName = afterInstall?.row?.installed ?? "";
+        const afterDelete = await probeWindow.webContents.executeJavaScript(
+          `window.vault.invoke('mods:delete', { name: ${JSON.stringify(modName)} }).then((state) => ({ mods: state.profile.mods.length, row: state.downloads.find((one) => one.name === ${JSON.stringify(file)}) }), (error) => 'error: ' + error.message)`,
+        );
+        console.log("badge after delete =>", JSON.stringify(afterDelete));
+      } catch (error) {
+        console.log("badge probe failed:", (error as Error).message);
+      }
+    }
+
+    const f4seArg = process.argv.find((one) => one.startsWith("--f4se="));
+    if (f4seArg) {
+      try {
+        const gameDir = f4seArg.slice("--f4se=".length);
+        const current = loadSettings(appRoot());
+        const result = await ensureScriptExtender({
+          root: appRoot(),
+          settings: { ...current, gameDir },
+          mods: scanMods(folders(appRoot()).mods),
+          apiKey: current.nexusApiKey,
+          gameDir,
+        });
+        console.log("f4se probe =>", JSON.stringify(result));
+      } catch (error) {
+        console.log("f4se probe failed:", (error as Error).message);
       }
     }
 

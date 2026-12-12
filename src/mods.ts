@@ -86,7 +86,7 @@ function freeName(modsDir: string, wanted: string): string {
   return name;
 }
 
-function unpack(archive: string, dest: string): string[] {
+export function unpack(archive: string, dest: string): string[] {
   const ext = extname(archive).toLowerCase();
   if (ext === ".zip") {
     const result = unzipTo(archive, dest);
@@ -137,6 +137,44 @@ export function installArchive(
 
   const info = modInfo(target);
   return { mod: info.name, files: info.files.length, plugins: info.plugins };
+}
+
+export const F4SE_NAME = "Fallout 4 Script Extender (F4SE)";
+
+/**
+ * F4SE keeps the loader and the dll at the top and the script files in Data.
+ * The loader must stay a real file, so its own folder is kept apart.
+ */
+export function installScriptExtender(
+  archivePath: string,
+  modsDir: string,
+): { mod: string; loader: string; files: number } {
+  if (!existsSync(archivePath)) throw new Error(`Archive not found: ${archivePath}`);
+  mkdirSync(modsDir, { recursive: true });
+
+  const temp = join(modsDir, `.f4se-${Date.now()}`);
+  const unpacked = unpack(archivePath, temp);
+  const loaderFile = unpacked.find((file) => /(^|\/)f4se_loader\.exe$/i.test(file));
+  if (!loaderFile) {
+    rmSync(temp, { recursive: true, force: true });
+    throw new Error("This archive has no f4se_loader.exe. It is not the Script Extender.");
+  }
+
+  const parts = loaderFile.split("/");
+  parts.pop();
+  const root = parts.length ? join(temp, ...parts) : temp;
+
+  const target = join(modsDir, F4SE_NAME);
+  rmSync(target, { recursive: true, force: true });
+  mkdirSync(target, { recursive: true });
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    // The source code is large and the game does not need it.
+    if (entry.isDirectory() && /^src$/i.test(entry.name)) continue;
+    renameSync(join(root, entry.name), join(target, entry.name));
+  }
+  rmSync(temp, { recursive: true, force: true });
+
+  return { mod: F4SE_NAME, loader: join(target, "f4se_loader.exe"), files: walk(target).length };
 }
 
 export function deleteMod(modPath: string): void {
