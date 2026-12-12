@@ -83,6 +83,7 @@ function renderMods() {
 
   const rows = mods.map((mod) => {
     const badges = [];
+    if (mod.category) badges.push(`<em class="badge cat" title="Nexus category">${escapeHtml(mod.category)}</em>`);
     if (mod.conflictCount) badges.push(`<em class="badge warn" title="Files another mod also has">⚡ ${mod.conflictCount}</em>`);
     if (!mod.onDisk) badges.push('<em class="badge warn">missing</em>');
     const picked = state.selected.mods.has(mod.name) ? " is-selected" : "";
@@ -166,8 +167,9 @@ function renderDownloads() {
           <span class="dl-meta">${meta.join(" · ")}</span>
         </span>
         <span class="spacer"></span>
-        ${installed ? '<span class="badge done">installed</span>' : ""}
-        <button class="btn tiny${installed ? " ghost" : ""}" data-install="${escapeHtml(file.name)}" data-title="${escapeHtml(file.title)}"${file.kind === "rar" ? " disabled" : ""}>${installed ? "Reinstall" : "Install"}</button>
+        ${installed
+          ? '<span class="badge done">installed</span>'
+          : `<button class="btn tiny" data-install="${escapeHtml(file.name)}" data-title="${escapeHtml(file.title)}"${file.kind === "rar" ? " disabled" : ""}>Install</button>`}
       </li>`;
     })
     .join("");
@@ -230,6 +232,122 @@ setupSelection("mod-list", "mods");
 setupSelection("plugin-list", "plugins");
 setupSelection("download-list", "downloads");
 
+// ---------- right click ----------
+
+function nexusUrl(nexusId, title) {
+  if (Number(nexusId) > 0) return `https://www.nexusmods.com/fallout4/mods/${Number(nexusId)}`;
+  return `https://www.nexusmods.com/fallout4/search/?gsearch=${encodeURIComponent(String(title ?? ""))}`;
+}
+
+function visitNexus(nexusId, title) {
+  api("app:openUrl", { url: nexusUrl(nexusId, title) }).catch((error) => toast(error.message, true));
+}
+
+function closeContextMenu() {
+  const menu = $("context-menu");
+  if (!menu.hidden) menu.hidden = true;
+}
+
+function showContextMenu(event, items) {
+  const list = items.filter(Boolean);
+  if (!list.length) return;
+  const menu = $("context-menu");
+  menu.innerHTML = list
+    .map(
+      (item, index) =>
+        `<button class="context-item${item.danger ? " danger" : ""}" data-index="${index}"${item.disabled ? " disabled" : ""}>${escapeHtml(item.label)}</button>`,
+    )
+    .join("");
+  menu.hidden = false;
+  const box = menu.getBoundingClientRect();
+  const x = Math.min(event.clientX, window.innerWidth - box.width - 6);
+  const y = Math.min(event.clientY, window.innerHeight - box.height - 6);
+  menu.style.left = `${Math.max(6, x)}px`;
+  menu.style.top = `${Math.max(6, y)}px`;
+  menu.onclick = (clickEvent) => {
+    const button = clickEvent.target.closest("button[data-index]");
+    if (!button) return;
+    closeContextMenu();
+    list[Number(button.dataset.index)]?.action?.();
+  };
+}
+
+window.addEventListener("click", closeContextMenu, true);
+window.addEventListener("blur", closeContextMenu);
+window.addEventListener("resize", closeContextMenu);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeContextMenu();
+});
+document.addEventListener("scroll", closeContextMenu, true);
+document.addEventListener("contextmenu", (event) => {
+  if (!event.target.closest("#mod-list .row-item, #download-list li")) closeContextMenu();
+});
+
+async function deleteMod(name) {
+  const yes = await askConfirm(
+    "Delete This Mod?",
+    `"${name}" and all of its files are removed from the mods folder. This cannot be undone.`,
+  );
+  if (!yes) return;
+  run(api("mods:delete", { name }), `Deleted ${name}.`);
+}
+
+async function deleteDownload(name) {
+  const yes = await askConfirm(
+    "Delete This Archive?",
+    `"${name}" is removed from the downloads folder. A mod that is already installed stays.`,
+  );
+  if (!yes) return;
+  run(api("downloads:delete", { name }), `Deleted ${name}.`);
+}
+
+function refreshTags() {
+  return api("tags:refresh")
+    .then((data) => {
+      if (!data) return;
+      state.data = data;
+      render();
+    })
+    .catch(() => {});
+}
+
+$("mod-list").addEventListener("contextmenu", (event) => {
+  const row = event.target.closest(".row-item");
+  const mod = row ? state.data.profile.mods.find((one) => one.name === row.dataset.name) : null;
+  if (!mod) return;
+  event.preventDefault();
+  pickRow("mods", mod.name, event.ctrlKey || event.metaKey || event.shiftKey);
+  showContextMenu(event, [
+    { label: "Visit On Nexus", action: () => visitNexus(mod.nexusId, mod.name) },
+    mod.archive
+      ? {
+          label: "Reinstall",
+          action: () =>
+            run(api("mods:reinstall", { name: mod.name }), `Reinstalled ${mod.name}.`),
+        }
+      : null,
+    { label: "Delete", danger: true, action: () => deleteMod(mod.name) },
+  ]);
+});
+
+$("download-list").addEventListener("contextmenu", (event) => {
+  const row = event.target.closest("li");
+  const file = row ? state.data.downloads.find((one) => one.name === row.dataset.name) : null;
+  if (!file) return;
+  event.preventDefault();
+  pickRow("downloads", file.name, event.ctrlKey || event.metaKey || event.shiftKey);
+  showContextMenu(event, [
+    { label: "Visit On Nexus", action: () => visitNexus(file.nexusId, file.title) },
+    {
+      label: file.installed ? "Reinstall" : "Install",
+      disabled: file.kind === "rar",
+      action: () =>
+        run(api("mods:install", { path: file.name, name: file.title }), "Archive installed."),
+    },
+    { label: "Delete", danger: true, action: () => deleteDownload(file.name) },
+  ]);
+});
+
 // ---------- ask ----------
 
 let askDone = null;
@@ -278,19 +396,11 @@ $("mod-list").addEventListener("change", (event) => {
   run(api("mods:toggle", { name: row.dataset.name, enabled: event.target.checked }));
 });
 
-$("mod-list").addEventListener("click", async (event) => {
+$("mod-list").addEventListener("click", (event) => {
   const button = event.target.closest("button[data-act]");
   if (!button) return;
   const row = button.closest(".row-item");
-  const name = row.dataset.name;
-  if (button.dataset.act === "delete") {
-    const yes = await askConfirm(
-      "Delete This Mod?",
-      `"${name}" and all of its files are removed from the mods folder. This cannot be undone.`,
-    );
-    if (!yes) return;
-    run(api("mods:delete", { name }), `Deleted ${name}.`);
-  }
+  if (button.dataset.act === "delete") void deleteMod(row.dataset.name);
 });
 
 $("plugin-list").addEventListener("change", (event) => {
@@ -366,6 +476,7 @@ $("install-pick").addEventListener("click", async () => {
       render();
     }
     toast("Archive installed. Press Launch Game to play.");
+    refreshTags();
   } catch (error) {
     toast(error.message, true);
   }
@@ -377,7 +488,7 @@ $("download-list").addEventListener("click", (event) => {
   run(
     api("mods:install", { path: button.dataset.install, name: button.dataset.title }),
     "Archive installed.",
-  );
+  ).then(() => refreshTags());
 });
 
 // ---------- load order tools ----------
@@ -644,7 +755,7 @@ function renderUpdate(info, busy = "") {
 
   $("update-download").hidden = !(info?.ok && info.available) || updateReady;
   $("update-download").disabled = false;
-  $("update-install").hidden = !updateReady;
+  $("update-install").hidden = !updateReady || !info?.available;
   $("update-install").disabled = !updateReady;
   showUpdateChip(info);
 
@@ -666,9 +777,12 @@ async function checkUpdates(busy = false) {
 }
 
 async function openUpdateDialog() {
+  // Always ask the server, so a fresh release shows without a restart.
+  updateReady = false;
+  $("update-download").hidden = true;
+  $("update-install").hidden = true;
   $("update-dialog").showModal();
-  if (updateInfo?.ok) renderUpdate(updateInfo);
-  else await checkUpdates(true);
+  await checkUpdates(true);
 }
 
 $("update-chip").addEventListener("click", openUpdateDialog);
@@ -737,5 +851,6 @@ api("state")
     state.data = data;
     render();
     checkUpdates(false);
+    refreshTags();
   })
   .catch((error) => toast(error.message, true));

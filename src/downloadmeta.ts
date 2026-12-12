@@ -5,6 +5,10 @@ export type DownloadMeta = {
   title: string;
   version: string;
   source: string;
+  /** The Nexus Mods page number, for example 4598. 0 when the name has none. */
+  nexusId: number;
+  /** The Nexus category name, when it is known. */
+  category: string;
 };
 
 function metaDir(downloadsDir: string): string {
@@ -17,11 +21,12 @@ function metaFile(downloadsDir: string, fileName: string): string {
 
 /** Names like "Sim Settlements 2-47976-1-0-2-1614266000.zip". */
 function splitNexusName(base: string): DownloadMeta | null {
-  const match = base.match(/^(.*?)-\d{2,}-(.+)$/);
+  const match = base.match(/^(.*?)-(\d{2,})-(.+)$/);
   if (!match) return null;
 
   let title = match[1].replace(/[-_\s]+$/, "").trim();
-  const rest = match[2].replace(/-\d{10}$/, "");
+  const nexusId = Number(match[2]) || 0;
+  const rest = match[3].replace(/-\d{10}$/, "");
   const parts = rest.split("-").filter(Boolean);
 
   let version = "";
@@ -39,7 +44,7 @@ function splitNexusName(base: string): DownloadMeta | null {
   }
 
   if (!title) return null;
-  return { title, version, source: "" };
+  return { title, version, source: "", nexusId, category: "" };
 }
 
 /** Nexus names: "Unofficial Fallout 4 Patch 4598 2.2.2a 2026-08-18T21-17Z seiQXqqfJ.7z" */
@@ -72,10 +77,14 @@ export function readName(fileName: string): DownloadMeta {
   }
 
   // A bare number that follows the title is the mod number, for example "4598".
-  while (parts.length > 1 && /^\d{3,7}$/.test(parts[parts.length - 1])) parts = parts.slice(0, -1);
+  let nexusId = 0;
+  if (parts.length > 1 && /^\d{3,7}$/.test(parts[parts.length - 1])) {
+    nexusId = Number(parts[parts.length - 1]) || 0;
+    parts = parts.slice(0, -1);
+  }
 
   const title = parts.join(" ").trim() || base || String(fileName ?? "");
-  return { title, version, source: "" };
+  return { title, version, source: "", nexusId, category: "" };
 }
 
 export function readMeta(downloadsDir: string, fileName: string): DownloadMeta {
@@ -88,6 +97,8 @@ export function readMeta(downloadsDir: string, fileName: string): DownloadMeta {
         title: String(raw.title ?? "").trim() || fallback.title,
         version: String(raw.version ?? "").trim() || fallback.version,
         source: String(raw.source ?? "nexus"),
+        nexusId: Number(raw.nexusId ?? 0) || fallback.nexusId,
+        category: String(raw.category ?? "").trim() || fallback.category,
       };
     } catch {
       /* fall through to the name */
@@ -103,6 +114,8 @@ export function writeMeta(downloadsDir: string, fileName: string, meta: Partial<
     title: String(meta.title ?? "").trim() || fallback.title,
     version: String(meta.version ?? "").trim() || fallback.version,
     source: String(meta.source ?? "nexus"),
+    nexusId: Number(meta.nexusId ?? 0) || fallback.nexusId,
+    category: String(meta.category ?? "").trim() || fallback.category,
   };
   writeFileSync(metaFile(downloadsDir, fileName), `${JSON.stringify(value, null, 2)}\n`, "utf8");
 }

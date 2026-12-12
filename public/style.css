@@ -847,6 +847,12 @@ main {
   background: var(--blue-dim);
 }
 
+.badge.cat {
+  border-color: rgba(255, 210, 51, 0.28);
+  color: var(--amber);
+  background: var(--amber-dim);
+}
+
 .row-actions {
   display: flex;
   gap: 3px;
@@ -1065,6 +1071,53 @@ main {
 
 .conflicts .win {
   color: var(--green);
+}
+
+.context-menu[hidden] {
+  display: none;
+}
+
+.context-menu {
+  position: fixed;
+  min-width: 168px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-top: 2px solid rgba(255, 210, 51, 0.85);
+  border-radius: 9px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
+  z-index: 50;
+}
+
+.context-item {
+  text-align: left;
+  padding: 7px 11px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.context-item:hover {
+  background: var(--panel-2);
+  color: var(--cream);
+}
+
+.context-item.danger:hover {
+  background: rgba(239, 107, 91, 0.12);
+  color: var(--red);
+}
+
+.context-item:disabled {
+  color: #5f7891;
+  cursor: not-allowed;
+  background: transparent;
 }
 
 .toast {

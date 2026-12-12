@@ -128,7 +128,12 @@ export async function downloadNxm(options: {
   }
 
   if (!existsSync(file)) throw new Error("The download did not land in the downloads folder.");
-  writeMeta(destDir, name, { title, version, source: "nexus" });
+  writeMeta(destDir, name, {
+    title,
+    version,
+    source: "nexus",
+    nexusId: Number(link.modId) || 0,
+  });
   return { name, path: file };
 }
 

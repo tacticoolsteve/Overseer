@@ -68,6 +68,7 @@ import {
 import { downloadNxm, parseNxm, registerProtocol } from "./nexus";
 import { ensureScriptExtender } from "./f4se";
 import { folderName, readMeta } from "./downloadmeta";
+import { loadTags, resolveTags, saveTags, setTag } from "./nexustags";
 
 let win: BrowserWindow | null = null;
 let running: { pid: number } | null = null;
@@ -208,6 +209,33 @@ function saveInstalls(root: string, value: Installs): void {
   writeFileSync(installsFile(root), `${JSON.stringify(value, null, 2)}\n`, "utf8");
 }
 
+/**
+ * Mods installed before the tags existed have no Nexus id. The archive name in
+ * the downloads folder has one, so take it from there.
+ */
+function backfillTags(root: string): void {
+  const installs = loadInstalls(root);
+  if (!Object.keys(installs).length) return;
+  const tags = loadTags(root);
+  const downloads = folders(root).downloads;
+  let changed = false;
+
+  for (const [file, mod] of Object.entries(installs)) {
+    if (!mod || tags[mod]?.nexusId) continue;
+    if (!existsSync(join(folders(root).mods, mod))) continue;
+    const meta = readMeta(downloads, file);
+    if (!meta.nexusId) continue;
+    tags[mod] = {
+      nexusId: meta.nexusId,
+      category: tags[mod]?.category ?? "",
+      title: tags[mod]?.title || meta.title,
+    };
+    changed = true;
+  }
+
+  if (changed) saveTags(root, tags);
+}
+
 function updateFeed(root: string): string {
   const chosen = (loadSettings(root).updateFeed ?? "").trim();
   if (chosen) {
@@ -333,6 +361,7 @@ function loadRootProfile(): { profile: Profile; mods: ModInfo[]; settings: Retur
 
 function buildState() {
   const root = appRoot();
+  backfillTags(root);
   const { profile, mods, settings } = loadRootProfile();
   const checks = checkSettings(settings);
   const { scan, files } = pluginFiles(settings, mods);
@@ -344,6 +373,14 @@ function buildState() {
     .filter((mod): mod is ModInfo => Boolean(mod));
   const conflictInfo = conflicts(enabledMods);
   const report = analyzeOrder(profile.plugins, files, scan.archives, { virtual: true });
+
+  const downloadsDir = folders(root).downloads;
+  const installs = loadInstalls(root);
+  const tags = loadTags(root);
+  const archiveOf = new Map<string, string>();
+  for (const [file, mod] of Object.entries(installs)) {
+    if (!archiveOf.has(mod)) archiveOf.set(mod, file);
+  }
 
   const pluginRows = profile.plugins.map((entry) => {
     const file = files.get(entry.name.toLowerCase());
@@ -373,6 +410,9 @@ function buildState() {
         sizeBytes: info?.sizeBytes ?? 0,
         plugins: info?.plugins.length ?? 0,
         conflictCount: conflictInfo.perMod[entry.name] ?? 0,
+        nexusId: tags[entry.name]?.nexusId ?? 0,
+        category: tags[entry.name]?.category ?? "",
+        archive: archiveOf.get(entry.name) ?? "",
       };
     }),
     ...mods
@@ -386,11 +426,11 @@ function buildState() {
         sizeBytes: mod.sizeBytes,
         plugins: mod.plugins.length,
         conflictCount: 0,
+        nexusId: tags[mod.name]?.nexusId ?? 0,
+        category: tags[mod.name]?.category ?? "",
+        archive: archiveOf.get(mod.name) ?? "",
       })),
   ];
-
-  const downloadsDir = folders(root).downloads;
-  const installs = loadInstalls(root);
 
   // A mod that is gone is not installed, even if an old record says so.
   const onDisk = new Set(mods.map((mod) => mod.name));
@@ -418,11 +458,13 @@ function buildState() {
     conflicts: conflictInfo.list.slice(0, 2000),
     downloads: listDownloads(downloadsDir).map((file) => {
       const meta = readMeta(downloadsDir, file.name);
+      const installed = installs[file.name] ?? "";
       return {
         ...file,
         title: meta.title,
         version: meta.version,
-        installed: installs[file.name] ?? "",
+        installed,
+        nexusId: meta.nexusId || tags[installed]?.nexusId || 0,
       };
     }),
     folders: {
@@ -451,6 +493,41 @@ function saveAndBuild(mutate: (profile: Profile, mods: ModInfo[], root: string) 
 
   saveProfile(root, profile);
   return buildState();
+}
+
+/** Install one archive into its own mod folder and turn files on. */
+function installFromArchive(root: string, path: string, overrideName = "") {
+  const downloads = folders(root).downloads;
+  const meta = readMeta(downloads, basename(path));
+  const installs = loadInstalls(root);
+  const fromDownloads = dirname(path).toLowerCase() === downloads.toLowerCase();
+
+  // A second install of the same archive replaces its old folder, not a "(2)".
+  let previous = fromDownloads ? installs[basename(path)] ?? "" : "";
+  if (previous && !existsSync(join(folders(root).mods, previous))) previous = "";
+
+  const wanted = overrideName.trim() || previous || folderName(meta.title);
+  const result = installArchive(path, folders(root).mods, wanted || undefined, Boolean(previous));
+
+  if (fromDownloads) {
+    installs[basename(path)] = result.mod;
+    saveInstalls(root, installs);
+  }
+
+  if (meta.nexusId) {
+    setTag(root, result.mod, { nexusId: meta.nexusId, category: meta.category, title: meta.title });
+  }
+
+  return saveAndBuild((profile) => {
+    profile.mods = profile.mods.filter((entry) => entry.name !== result.mod);
+    profile.mods.unshift({ name: result.mod, enabled: true });
+    const info = modInfo(join(folders(root).mods, result.mod));
+    for (const plugin of info.plugins) {
+      if (!profile.plugins.some((entry) => entry.name.toLowerCase() === plugin.toLowerCase())) {
+        profile.plugins.push({ name: plugin, active: true });
+      }
+    }
+  });
 }
 
 type Handler = (payload: Record<string, unknown>) => unknown | Promise<unknown>;
@@ -526,39 +603,52 @@ function registerHandlers(): void {
     const root = appRoot();
     const typed = STR(data.path).trim();
     if (!typed) throw new Error("Pick an archive first.");
-    const downloads = folders(root).downloads;
-    const path = isAbsolute(typed) ? typed : join(downloads, typed);
-    const meta = readMeta(downloads, basename(path));
+    const path = isAbsolute(typed) ? typed : join(folders(root).downloads, typed);
+    return installFromArchive(root, path, STR(data.name).trim());
+  });
+
+  handle("mods:reinstall", (data) => {
+    const root = appRoot();
+    const name = STR(data.name).trim();
     const installs = loadInstalls(root);
-    const fromDownloads = dirname(path).toLowerCase() === downloads.toLowerCase();
+    const file = Object.keys(installs).find((one) => installs[one] === name) ?? "";
+    if (!file) throw new Error("The archive for this mod is gone. Put it in Downloads again.");
+    const path = join(folders(root).downloads, file);
+    if (!existsSync(path)) throw new Error("The archive for this mod is gone. Put it in Downloads again.");
+    return installFromArchive(root, path, name);
+  });
 
-    // A second install of the same archive replaces its old folder, not a "(2)".
-    let previous = fromDownloads ? installs[basename(path)] ?? "" : "";
-    if (previous && !existsSync(join(folders(root).mods, previous))) previous = "";
+  handle("downloads:reinstall", (data) => {
+    const root = appRoot();
+    const file = basename(STR(data.name).trim());
+    const path = join(folders(root).downloads, file);
+    if (!file || !existsSync(path)) throw new Error("That archive is gone.");
+    return installFromArchive(root, path);
+  });
 
-    const wanted = STR(data.name).trim() || previous || folderName(meta.title);
-    const result = installArchive(
-      path,
-      folders(root).mods,
-      wanted || undefined,
-      Boolean(previous),
-    );
+  handle("downloads:delete", (data) => {
+    const root = appRoot();
+    const downloads = folders(root).downloads;
+    const name = basename(STR(data.name).trim());
+    if (!name || name.startsWith(".")) throw new Error("There is no file to delete.");
 
-    if (fromDownloads) {
-      installs[basename(path)] = result.mod;
-      saveInstalls(root, installs);
+    for (const file of [join(downloads, name), join(downloads, ".meta", `${name}.json`)]) {
+      if (existsSync(file)) rmSync(file, { recursive: true, force: true });
     }
 
-    return saveAndBuild((profile) => {
-      profile.mods = profile.mods.filter((entry) => entry.name !== result.mod);
-      profile.mods.unshift({ name: result.mod, enabled: true });
-      const info = modInfo(join(folders(root).mods, result.mod));
-      for (const plugin of info.plugins) {
-        if (!profile.plugins.some((entry) => entry.name.toLowerCase() === plugin.toLowerCase())) {
-          profile.plugins.push({ name: plugin, active: true });
-        }
-      }
-    });
+    const installs = loadInstalls(root);
+    if (installs[name]) {
+      delete installs[name];
+      saveInstalls(root, installs);
+    }
+    return buildState();
+  });
+
+  handle("tags:refresh", async () => {
+    const root = appRoot();
+    backfillTags(root);
+    await resolveTags(root, loadSettings(root).nexusApiKey);
+    return buildState();
   });
 
   handle("mods:toggle", (data) => {
@@ -717,6 +807,8 @@ function registerHandlers(): void {
         const installs = loadInstalls(root);
         installs[f4se.archive] = f4se.installed;
         saveInstalls(root, installs);
+        const meta = readMeta(folders(root).downloads, basename(f4se.archive));
+        if (meta.nexusId) setTag(root, f4se.installed, { nexusId: meta.nexusId });
       }
       saveAndBuild((current) => {
         current.mods = current.mods.filter((entry) => entry.name !== f4se.installed);
@@ -1012,6 +1104,10 @@ app.whenReady().then(async () => {
       `(() => { const text = document.getElementById('update-dialog').innerText; return { hasNotes: Boolean(document.getElementById('update-notes')), text }; })()`,
       `(() => { const text = document.getElementById('view-settings').innerText; return ['Game Folder', 'API Key', 'Get Key', 'Not Connected'].filter((one) => text.indexOf(one) < 0); })()`,
       `(() => { const rows = [...document.querySelectorAll('#plugin-list .row-item')]; return { rows: rows.length, game: document.querySelectorAll('#plugin-list .badge.game').length, light: document.querySelectorAll('#plugin-list .badge.light').length }; })()`,
+      `(() => ({ menu: Boolean(document.getElementById('context-menu')), cats: document.querySelectorAll('#mod-list .badge.cat').length }))()`,
+      `(() => { const row = document.querySelector('#mod-list .row-item'); if (!row) return 'no row'; row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 60, clientY: 120 })); const menu = document.getElementById('context-menu'); const items = [...menu.querySelectorAll('.context-item')].map((one) => one.textContent); const shown = !menu.hidden; menu.click(); return { shown, items, closed: menu.hidden, display: getComputedStyle(menu).display }; })()`,
+      `(() => { const rows = document.querySelectorAll('#download-list li'); const buttons = [...document.querySelectorAll('#download-list button[data-install]')].map((one) => one.textContent); return { rows: rows.length, buttons, done: document.querySelectorAll('#download-list .badge.done').length }; })()`,
+      `(() => { document.getElementById('version').click(); return { open: document.getElementById('update-dialog').open, line: document.getElementById('update-line').textContent }; })()`,
     ];
     for (const expression of probes) {
       try {
@@ -1087,6 +1183,31 @@ app.whenReady().then(async () => {
         `window.vault.invoke('mods:delete', { name: ${JSON.stringify(name)} }).then((state) => ({ mods: state.profile.mods.map((one) => one.name), downloads: state.downloads.map((one) => one.installed) }), (error) => 'error: ' + error.message)`,
       );
       console.log("delete missing probe =>", JSON.stringify(value));
+    }
+
+    if (process.argv.includes("--tags")) {
+      const value = await probeWindow.webContents.executeJavaScript(
+        `window.vault.invoke('tags:refresh', {}).then((state) => state.profile.mods.map((one) => ({ name: one.name, category: one.category, nexusId: one.nexusId, archive: one.archive })), (error) => 'error: ' + error.message)`,
+      );
+      console.log("tags probe =>", JSON.stringify(value));
+    }
+
+    const reinstallArg = process.argv.find((one) => one.startsWith("--reinstall="));
+    if (reinstallArg) {
+      const name = reinstallArg.slice("--reinstall=".length);
+      const value = await probeWindow.webContents.executeJavaScript(
+        `window.vault.invoke('mods:reinstall', { name: ${JSON.stringify(name)} }).then((state) => ({ mods: state.profile.mods.map((one) => one.name), installed: state.downloads.map((one) => one.installed) }), (error) => 'error: ' + error.message)`,
+      );
+      console.log("reinstall probe =>", JSON.stringify(value));
+    }
+
+    const dropArg = process.argv.find((one) => one.startsWith("--delete-download="));
+    if (dropArg) {
+      const file = dropArg.slice("--delete-download=".length);
+      const value = await probeWindow.webContents.executeJavaScript(
+        `window.vault.invoke('downloads:delete', { name: ${JSON.stringify(file)} }).then((state) => ({ mods: state.profile.mods.map((one) => one.name), downloads: state.downloads.map((one) => one.name) }), (error) => 'error: ' + error.message)`,
+      );
+      console.log("delete download probe =>", JSON.stringify(value));
     }
 
     if (process.argv.includes("--sort")) {
