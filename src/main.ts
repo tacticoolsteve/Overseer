@@ -560,7 +560,8 @@ function finishInstall(root: string, result: { mod: string; plugins: string[] },
 
   return saveAndBuild((profile) => {
     profile.mods = profile.mods.filter((entry) => entry.name !== result.mod);
-    profile.mods.unshift({ name: result.mod, enabled: true });
+    // A new mod goes to the bottom, where it wins the load order.
+    profile.mods.push({ name: result.mod, enabled: true });
     const info = modInfo(join(folders(root).mods, result.mod));
     for (const plugin of info.plugins) {
       if (!profile.plugins.some((entry) => entry.name.toLowerCase() === plugin.toLowerCase())) {
@@ -1074,7 +1075,7 @@ function registerHandlers(): void {
       }
       saveAndBuild((current) => {
         current.mods = current.mods.filter((entry) => entry.name !== f4se.installed);
-        current.mods.unshift({ name: f4se.installed, enabled: true });
+        current.mods.push({ name: f4se.installed, enabled: true });
       });
       ({ profile, mods } = loadRootProfile());
     }

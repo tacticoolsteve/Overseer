@@ -270,9 +270,11 @@ export function checkSettings(settings: Settings): {
   return { game, data, pluginsTxt, ok: game.ok && data.ok };
 }
 
-export function listDownloads(dir: string): { name: string; sizeBytes: number; kind: string }[] {
+export function listDownloads(
+  dir: string,
+): { name: string; sizeBytes: number; kind: string; mtimeMs: number }[] {
   if (!dir || !existsSync(dir)) return [];
-  const found: { name: string; sizeBytes: number; kind: string }[] = [];
+  const found: { name: string; sizeBytes: number; kind: string; mtimeMs: number }[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (!entry.isFile()) continue;
     const lower = entry.name.toLowerCase();
@@ -285,7 +287,9 @@ export function listDownloads(dir: string): { name: string; sizeBytes: number; k
           : "";
     if (!kind) continue;
     const path = join(dir, entry.name);
-    found.push({ name: entry.name, sizeBytes: statSync(path).size, kind });
+    const stat = statSync(path);
+    found.push({ name: entry.name, sizeBytes: stat.size, kind, mtimeMs: stat.mtimeMs });
   }
-  return found.sort((a, b) => a.name.localeCompare(b.name));
+  // The newest archive sits at the bottom, so installs read top to bottom.
+  return found.sort((a, b) => a.mtimeMs - b.mtimeMs || a.name.localeCompare(b.name));
 }
