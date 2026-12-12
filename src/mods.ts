@@ -114,10 +114,15 @@ export function unpack(archive: string, dest: string): string[] {
 }
 
 /** Unpack an archive into its own folder in the mods folder. */
+/**
+ * Unpack an archive into its own folder in the mods folder.
+ * replace: a second install of the same archive takes the place of the first.
+ */
 export function installArchive(
   archivePath: string,
   modsDir: string,
   wantedName?: string,
+  replace = false,
 ): { mod: string; files: number; plugins: string[] } {
   if (!existsSync(archivePath)) throw new Error(`Archive not found: ${archivePath}`);
   const archive = resolve(archivePath);
@@ -127,8 +132,10 @@ export function installArchive(
   const unpacked = unpack(archive, temp);
 
   const root = findArchiveRoot(temp, unpacked);
-  const name = freeName(modsDir, wantedName?.trim() || basename(archive, extname(archive)));
+  const wanted = wantedName?.trim() || basename(archive, extname(archive));
+  const name = replace ? wanted : freeName(modsDir, wanted);
   const target = join(modsDir, name);
+  if (replace) rmSync(target, { recursive: true, force: true });
   mkdirSync(target, { recursive: true });
   for (const entry of readdirSync(root, { withFileTypes: true })) {
     renameSync(join(root, entry.name), join(target, entry.name));

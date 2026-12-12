@@ -387,12 +387,12 @@ $("btn-loot").addEventListener("click", async () => {
   button.disabled = true;
   const label = button.textContent;
   button.textContent = "Sorting…";
-  toast("LOOT is sorting. This can take a minute.");
+  toast("Sorting the load order…");
   try {
     const result = await api("plugins:loot");
     state.data = result;
     render();
-    toast(`LOOT sorted ${result.profile.plugins.length} plugins.`);
+    toast(`Sorted ${result.profile.plugins.length} plugins.`);
   } catch (error) {
     toast(error.message, true);
   } finally {
@@ -641,10 +641,6 @@ function renderUpdate(info, busy = "") {
     line.textContent = `You have the newest version (${info.currentVersion}).`;
     line.classList.add("ok");
   }
-
-  const notes = $("update-notes");
-  notes.textContent = info?.notes ? String(info.notes).slice(0, 1500) : "";
-  notes.hidden = !info?.notes;
 
   $("update-download").hidden = !(info?.ok && info.available) || updateReady;
   $("update-download").disabled = false;

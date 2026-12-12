@@ -26,10 +26,6 @@ export function usvfsDll(): string {
   return resourcePath("runtime", "usvfs", "usvfs_x64.dll");
 }
 
-export function lootExe(): string {
-  return resourcePath("loot", "LOOT.exe");
-}
-
 export function hasTool(path: string): boolean {
   return existsSync(path);
 }

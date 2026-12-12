@@ -141,6 +141,20 @@ static class Program
                 // The app can remove the old update file later.
             }
 
+            // Leave no empty updates folder behind.
+            try
+            {
+                string zipFolder = Path.GetDirectoryName(zip);
+                if (!string.IsNullOrEmpty(zipFolder) && Directory.Exists(zipFolder) && Directory.GetFileSystemEntries(zipFolder).Length == 0)
+                {
+                    Directory.Delete(zipFolder);
+                }
+            }
+            catch
+            {
+                // A folder in use goes on the next start.
+            }
+
             Note("Update done. Start the app again.");
             Thread.Sleep(1200);
 

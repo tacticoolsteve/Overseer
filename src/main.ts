@@ -1,5 +1,14 @@
 import { app, BrowserWindow, dialog, ipcMain, net, shell } from "electron";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import {
   analyzeOrder,
@@ -43,8 +52,8 @@ import {
   type Profile,
 } from "./profiles";
 import { startVfs, writePluginsTxt } from "./vfs";
-import { sortWithLoot } from "./loot";
-import { hasTool, lootExe, toolPath, usvfsDll } from "./resources";
+import { sortByMasters } from "./sort";
+import { hasTool, toolPath, usvfsDll } from "./resources";
 import { isOfficial, orderPlugins } from "./gamefiles";
 import { spawn } from "node:child_process";
 import {
@@ -81,6 +90,30 @@ function restoreUserData(root: string): void {
     rmSync(backup, { recursive: true, force: true });
   } catch {
     /* the folder goes on the next start */
+  }
+}
+
+/** Remove what an earlier update left behind: old zips and old helper copies. */
+function cleanUpdateLeftovers(root: string): void {
+  try {
+    const dir = join(root, "updates");
+    if (existsSync(dir)) {
+      for (const entry of readdirSync(dir)) {
+        rmSync(join(dir, entry), { recursive: true, force: true });
+      }
+      rmSync(dir, { recursive: true, force: true });
+    }
+  } catch {
+    /* the folder goes on the next start */
+  }
+
+  try {
+    const temp = app.getPath("temp");
+    for (const entry of readdirSync(temp)) {
+      if (/^VaultUpdater-\d+\.exe$/i.test(entry)) rmSync(join(temp, entry), { force: true });
+    }
+  } catch {
+    /* a locked copy goes on the next start */
   }
 }
 
@@ -188,7 +221,6 @@ function readTools() {
   return {
     vfs: hasTool(usvfsDll()) && hasTool(toolPath("VaultVfsHost.exe")),
     sevenZip: hasTool(toolPath("7zr.exe")),
-    loot: hasTool(lootExe()),
   };
 }
 
@@ -490,11 +522,22 @@ function registerHandlers(): void {
     const downloads = folders(root).downloads;
     const path = isAbsolute(typed) ? typed : join(downloads, typed);
     const meta = readMeta(downloads, basename(path));
-    const wanted = STR(data.name).trim() || folderName(meta.title);
-    const result = installArchive(path, folders(root).mods, wanted || undefined);
+    const installs = loadInstalls(root);
+    const fromDownloads = dirname(path).toLowerCase() === downloads.toLowerCase();
 
-    if (dirname(path).toLowerCase() === downloads.toLowerCase()) {
-      const installs = loadInstalls(root);
+    // A second install of the same archive replaces its old folder, not a "(2)".
+    let previous = fromDownloads ? installs[basename(path)] ?? "" : "";
+    if (previous && !existsSync(join(folders(root).mods, previous))) previous = "";
+
+    const wanted = STR(data.name).trim() || previous || folderName(meta.title);
+    const result = installArchive(
+      path,
+      folders(root).mods,
+      wanted || undefined,
+      Boolean(previous),
+    );
+
+    if (fromDownloads) {
       installs[basename(path)] = result.mod;
       saveInstalls(root, installs);
     }
@@ -542,8 +585,8 @@ function registerHandlers(): void {
     const root = appRoot();
     const name = STR(data.name);
     const path = join(folders(root).mods, name);
-    if (!existsSync(path)) throw new Error(`There is no mod called "${name}".`);
-    deleteMod(path);
+    // The folder can be gone already. The profile row still goes.
+    if (existsSync(path)) deleteMod(path);
 
     // The archive is no longer installed, so its downloads row loses the badge.
     const installs = loadInstalls(root);
@@ -615,37 +658,15 @@ function registerHandlers(): void {
     });
   });
 
-  handle("plugins:loot", async () => {
+  handle("plugins:loot", () => {
     const root = appRoot();
     const { profile, mods, settings } = loadRootProfile();
-    const enabledMods = [...profile.mods.filter((entry) => entry.enabled)]
-      .reverse()
-      .map((entry) => mods.find((mod) => mod.name === entry.name))
-      .filter((mod): mod is ModInfo => Boolean(mod));
-
-    const result = await sortWithLoot({
-      root,
-      settings,
-      enabledMods,
-      plugins: profile.plugins,
-    });
-    if (!result.ok) throw new Error(result.message);
-
-    const byName = new Map(result.order.map((entry) => [entry.name.toLowerCase(), entry]));
-    const merged: OrderEntry[] = [];
-    for (const entry of result.order) {
-      const existing = profile.plugins.find(
-        (one) => one.name.toLowerCase() === entry.name.toLowerCase(),
-      );
-      if (!existing) continue;
-      merged.push({ name: existing.name, active: entry.active });
-    }
-    for (const entry of profile.plugins) {
-      if (!byName.has(entry.name.toLowerCase())) merged.push(entry);
-    }
-    profile.plugins = merged;
-    saveProfile(root, profile);
-    return { ...buildState(), lootLog: result.log };
+    const { files } = pluginFiles(settings, mods);
+    const before = profile.plugins.map((entry) => entry.name).join("\n");
+    profile.plugins = sortByMasters(profile.plugins, files);
+    const after = profile.plugins.map((entry) => entry.name).join("\n");
+    if (after !== before) saveProfile(root, profile);
+    return { ...buildState(), sortLog: `sorted ${profile.plugins.length} plugins` };
   });
 
   handle("profile:activate", (data) => {
@@ -866,6 +887,7 @@ app.whenReady().then(async () => {
   if (app.isPackaged) restoreUserData(appRoot());
   ensureFolders();
   ensureSettings();
+  cleanUpdateLeftovers(appRoot());
 
   if (smoke) {
     const state = buildState();
@@ -975,6 +997,10 @@ app.whenReady().then(async () => {
       })()`,
       "document.getElementById('btn-launch').textContent",
       "document.querySelectorAll('.badge.game').length",
+      "document.getElementById('btn-install').textContent",
+      "Boolean(document.getElementById('update-notes'))",
+      "document.getElementById('nexus-status').textContent",
+      `(() => { const text = document.getElementById('view-settings').innerText; return ['Game Folder', 'API Key', 'Get Key', 'Not Connected'].filter((one) => text.indexOf(one) < 0); })()`,
       `(() => { const rows = [...document.querySelectorAll('#plugin-list .row-item')]; return { rows: rows.length, game: document.querySelectorAll('#plugin-list .badge.game').length, light: document.querySelectorAll('#plugin-list .badge.light').length }; })()`,
     ];
     for (const expression of probes) {
@@ -1043,6 +1069,23 @@ app.whenReady().then(async () => {
       }
     }
 
+    const missingArg = process.argv.find((one) => one.startsWith("--delete-missing="));
+    if (missingArg) {
+      const name = missingArg.slice("--delete-missing=".length);
+      rmSync(join(folders(appRoot()).mods, name), { recursive: true, force: true });
+      const value = await probeWindow.webContents.executeJavaScript(
+        `window.vault.invoke('mods:delete', { name: ${JSON.stringify(name)} }).then((state) => ({ mods: state.profile.mods.map((one) => one.name), downloads: state.downloads.map((one) => one.installed) }), (error) => 'error: ' + error.message)`,
+      );
+      console.log("delete missing probe =>", JSON.stringify(value));
+    }
+
+    if (process.argv.includes("--sort")) {
+      const value = await probeWindow.webContents.executeJavaScript(
+        `window.vault.invoke('plugins:loot', {}).then((state) => state.profile.plugins.map((one) => one.name), (error) => 'error: ' + error.message)`,
+      );
+      console.log("sort probe =>", JSON.stringify(value));
+    }
+
     const badgeArg = process.argv.find((one) => one.startsWith("--badge="));
     if (badgeArg) {
       try {
@@ -1052,7 +1095,11 @@ app.whenReady().then(async () => {
           `window.vault.invoke('mods:install', { path: ${JSON.stringify(archive)} }).then((state) => ({ mods: state.profile.mods.length, row: state.downloads.find((one) => one.name === ${JSON.stringify(file)}) }), (error) => 'error: ' + error.message)`,
         );
         console.log("badge after install =>", JSON.stringify(afterInstall));
-        const modName = afterInstall?.row?.installed ?? "";
+        const again = await probeWindow.webContents.executeJavaScript(
+          `window.vault.invoke('mods:install', { path: ${JSON.stringify(archive)} }).then((state) => ({ mods: state.profile.mods.length, names: state.profile.mods.map((one) => one.name) }), (error) => 'error: ' + error.message)`,
+        );
+        console.log("second install =>", JSON.stringify(again));
+        const modName = again?.names?.[0] ?? afterInstall?.row?.installed ?? "";
         const afterDelete = await probeWindow.webContents.executeJavaScript(
           `window.vault.invoke('mods:delete', { name: ${JSON.stringify(modName)} }).then((state) => ({ mods: state.profile.mods.length, row: state.downloads.find((one) => one.name === ${JSON.stringify(file)}) }), (error) => 'error: ' + error.message)`,
         );
