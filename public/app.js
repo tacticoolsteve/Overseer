@@ -424,15 +424,19 @@ $("name-ok").addEventListener("click", async () => {
 
 const VIEW_TITLES = { mods: "Mods", downloads: "Downloads", settings: "Settings" };
 
+function showView(name) {
+  state.view = name;
+  document.querySelectorAll(".nav-item").forEach((one) =>
+    one.classList.toggle("is-on", one.dataset.view === name),
+  );
+  document.querySelectorAll(".view").forEach((view) =>
+    view.classList.toggle("is-on", view.id === `view-${name}`),
+  );
+  $("page-title").textContent = VIEW_TITLES[name] ?? "Mods";
+}
+
 document.querySelectorAll(".nav-item").forEach((tab) => {
-  tab.addEventListener("click", () => {
-    state.view = tab.dataset.view;
-    document.querySelectorAll(".nav-item").forEach((one) => one.classList.toggle("is-on", one === tab));
-    document.querySelectorAll(".view").forEach((view) =>
-      view.classList.toggle("is-on", view.id === `view-${state.view}`),
-    );
-    $("page-title").textContent = VIEW_TITLES[state.view] ?? "Mods";
-  });
+  tab.addEventListener("click", () => showView(tab.dataset.view));
 });
 
 // ---------- filters ----------
@@ -594,6 +598,17 @@ $("update-download").addEventListener("click", async () => {
     $("update-line").textContent = error.message;
     $("update-line").classList.add("bad");
     $("update-download").disabled = false;
+  }
+});
+
+window.vault.onNxmDone(async ({ name }) => {
+  try {
+    state.data = await api("state");
+    render();
+    showView("downloads");
+    toast(`${name} is in Downloads. Press Install.`);
+  } catch (error) {
+    toast(error.message, true);
   }
 });
 

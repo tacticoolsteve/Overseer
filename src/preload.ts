@@ -18,6 +18,9 @@ contextBridge.exposeInMainWorld("vault", {
   onLaunchEnded: (handler: (info: { code: number }) => void) => {
     ipcRenderer.on("launch:ended", (_event, info: { code: number }) => handler(info));
   },
+  onNxmDone: (handler: (info: { name: string }) => void) => {
+    ipcRenderer.on("nxm:done", (_event, info: { name: string }) => handler(info));
+  },
   onUpdateProgress: (handler: (info: { received: number; total: number; percent: number }) => void) => {
     ipcRenderer.on("update:progress", (_event, info: { received: number; total: number; percent: number }) =>
       handler(info),

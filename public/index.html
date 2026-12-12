@@ -11,7 +11,7 @@
   </head>
   <body>
     <div class="app">
-      <aside class="rail">
+      <header class="titlebar">
         <div class="rail-logo" title="Vault Manager">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="8.6" stroke-width="3" stroke-dasharray="2.2 2.4" />
@@ -21,80 +21,80 @@
           </svg>
         </div>
 
-        <nav class="rail-nav">
-          <button class="nav-item is-on" data-view="mods" title="Mods">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="3" y="3" width="7" height="7" rx="1.5" />
-              <rect x="14" y="3" width="7" height="7" rx="1.5" />
-              <rect x="3" y="14" width="7" height="7" rx="1.5" />
-              <rect x="14" y="14" width="7" height="7" rx="1.5" />
-            </svg>
-            <span>Mods</span>
-          </button>
-          <button class="nav-item" data-view="downloads" title="Downloads">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 3v11" />
-              <path d="m7.5 10 4.5 4.5 4.5-4.5" />
-              <path d="M4 20h16" />
-            </svg>
-            <span>Downloads</span>
-          </button>
-          <button class="nav-item" data-view="settings" title="Settings">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 7h9" />
-              <path d="M19 7h1" />
-              <circle cx="16" cy="7" r="2.2" />
-              <path d="M4 17h1" />
-              <path d="M11 17h9" />
-              <circle cx="8" cy="17" r="2.2" />
-            </svg>
-            <span>Settings</span>
-          </button>
-        </nav>
-
-        <div class="rail-bottom">
-          <span class="rail-version" id="version" title="Update">v0.0.0</span>
+        <div class="title-left">
+          <h1 id="page-title">Mods</h1>
         </div>
-      </aside>
 
-      <div class="shell">
-        <header class="titlebar">
-          <div class="title-left">
-            <h1 id="page-title">Mods</h1>
-          </div>
+        <div class="title-tools">
+          <button class="pill update-pill" id="update-chip" hidden>Update ready</button>
 
-          <div class="title-tools">
-            <button class="pill update-pill" id="update-chip" hidden>Update ready</button>
-
-            <div class="profile" id="profile">
-              <button class="profile-button" id="profile-button" aria-haspopup="listbox" aria-expanded="false">
-                <span class="profile-label">Profile</span>
-                <span class="profile-name" id="profile-name">Default</span>
-                <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 9.5 5.5 5 5.5-5" /></svg>
-              </button>
-              <div class="profile-menu" id="profile-menu" hidden>
-                <div class="profile-list" id="profile-list" role="listbox"></div>
-                <div class="profile-split"></div>
-                <button class="profile-item action" id="profile-new">New profile…</button>
-                <button class="profile-item action danger" id="profile-delete">Delete this profile</button>
-              </div>
-            </div>
-
-            <button class="btn primary" id="btn-launch">Launch game</button>
-
-            <div class="win-controls">
-              <button class="win-btn" id="win-min" title="Minimize" aria-label="Minimize">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
-              </button>
-              <button class="win-btn" id="win-max" title="Maximize" aria-label="Maximize">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.2" /></svg>
-              </button>
-              <button class="win-btn danger" id="win-close" title="Close" aria-label="Close">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12" /><path d="M18 6 6 18" /></svg>
-              </button>
+          <div class="profile" id="profile">
+            <button class="profile-button" id="profile-button" aria-haspopup="listbox" aria-expanded="false">
+              <span class="profile-label">Profile</span>
+              <span class="profile-name" id="profile-name">Default</span>
+              <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 9.5 5.5 5 5.5-5" /></svg>
+            </button>
+            <div class="profile-menu" id="profile-menu" hidden>
+              <div class="profile-list" id="profile-list" role="listbox"></div>
+              <div class="profile-split"></div>
+              <button class="profile-item action" id="profile-new">New profile…</button>
+              <button class="profile-item action danger" id="profile-delete">Delete this profile</button>
             </div>
           </div>
-        </header>
+
+          <button class="btn primary" id="btn-launch">Launch game</button>
+
+          <div class="win-controls">
+            <button class="win-btn" id="win-min" title="Minimize" aria-label="Minimize">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
+            </button>
+            <button class="win-btn" id="win-max" title="Maximize" aria-label="Maximize">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.2" /></svg>
+            </button>
+            <button class="win-btn danger" id="win-close" title="Close" aria-label="Close">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12" /><path d="M18 6 6 18" /></svg>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div class="body">
+        <aside class="rail">
+          <nav class="rail-nav">
+            <button class="nav-item is-on" data-view="mods" title="Mods">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                <rect x="14" y="14" width="7" height="7" rx="1.5" />
+              </svg>
+              <span>Mods</span>
+            </button>
+            <button class="nav-item" data-view="downloads" title="Downloads">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3v11" />
+                <path d="m7.5 10 4.5 4.5 4.5-4.5" />
+                <path d="M4 20h16" />
+              </svg>
+              <span>Downloads</span>
+            </button>
+            <button class="nav-item" data-view="settings" title="Settings">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 7h9" />
+                <path d="M19 7h1" />
+                <circle cx="16" cy="7" r="2.2" />
+                <path d="M4 17h1" />
+                <path d="M11 17h9" />
+                <circle cx="8" cy="17" r="2.2" />
+              </svg>
+              <span>Settings</span>
+            </button>
+          </nav>
+
+          <div class="rail-bottom">
+            <span class="rail-version" id="version" title="Update">v0.0.0</span>
+          </div>
+        </aside>
 
         <main>
           <section id="view-mods" class="view is-on split">
@@ -156,9 +156,6 @@
                 <h2>Downloads</h2>
                 <ul class="downloads" id="download-list"></ul>
                 <p class="empty" id="downloads-empty">Put archives in the downloads folder, then press Install.</p>
-                <div class="actions">
-                  <button class="btn ghost" id="btn-open-downloads">Open folder</button>
-                </div>
               </div>
             </div>
           </section>

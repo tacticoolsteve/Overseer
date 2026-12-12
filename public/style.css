@@ -1,22 +1,24 @@
 :root {
-  --bg: #08090a;
-  --rail: #0c0d0f;
-  --bar: #0f1113;
-  --panel: #121417;
-  --panel-2: #171a1e;
-  --panel-3: #1c2025;
-  --line: #23272d;
-  --line-soft: #1a1d22;
-  --text: #e8ecf0;
-  --text-2: #b9c0c8;
-  --muted: #7c858f;
-  --amber: #f0a94c;
-  --amber-dim: #3a2c16;
-  --green: #6fdc8c;
+  --bg: #0a0c10;
+  --rail: #121821;
+  --bar: #121821;
+  --panel: #151b23;
+  --panel-2: #1b222c;
+  --panel-3: #222b37;
+  --line: #2b3542;
+  --line-soft: #212a34;
+  --text: #e9edf3;
+  --text-2: #bcc6d3;
+  --muted: #808c9b;
+  --amber: #fef265;
+  --amber-dim: #33341d;
+  --green: #7fd6a0;
   --red: #ef6b5b;
-  --blue: #4d8fdd;
-  --blue-dim: rgba(77, 143, 221, 0.14);
-  --violet: #b79bf0;
+  --blue: #447ab9;
+  --blue-deep: #325886;
+  --blue-soft: #82a7d6;
+  --blue-dim: rgba(68, 122, 185, 0.18);
+  --cream: #feeed4;
   --radius: 12px;
   --row: 36px;
 }
@@ -75,40 +77,42 @@ svg {
 
 .app {
   display: flex;
+  flex-direction: column;
   height: 100%;
   min-height: 0;
 }
 
-.shell {
+.body {
   flex: 1 1 auto;
+  min-height: 0;
   min-width: 0;
   display: flex;
-  flex-direction: column;
 }
 
 /* ---------- icon rail ---------- */
 
 .rail {
-  flex: 0 0 78px;
+  flex: 0 0 84px;
   background: var(--rail);
   border-right: 1px solid var(--line-soft);
   display: flex;
   flex-direction: column;
   align-items: center;
   padding: 12px 0 10px;
-  gap: 18px;
+  gap: 14px;
 }
 
 .rail-logo {
-  width: 42px;
-  height: 42px;
-  border-radius: 13px;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
   display: grid;
   place-items: center;
-  background: radial-gradient(circle at 50% 40%, #171a1e, #0d0f11);
-  border: 1px solid rgba(240, 169, 76, 0.34);
+  background: radial-gradient(circle at 50% 40%, #1a222d, #10161e);
+  border: 1px solid rgba(254, 242, 101, 0.38);
   color: var(--amber);
-  box-shadow: 0 6px 18px rgba(240, 169, 76, 0.12);
+  box-shadow: 0 6px 18px rgba(254, 242, 101, 0.1);
 }
 
 .rail-logo svg {
@@ -158,7 +162,7 @@ svg {
 .nav-item.is-on {
   color: var(--amber);
   background: var(--amber-dim);
-  border-color: rgba(240, 169, 76, 0.22);
+  border-color: rgba(254, 242, 101, 0.25);
 }
 
 .rail-bottom {
@@ -186,10 +190,10 @@ svg {
 
 .titlebar {
   flex: 0 0 auto;
-  height: 54px;
+  height: 56px;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   padding: 0 0 0 22px;
   background: var(--bar);
   border-bottom: 1px solid var(--line-soft);
@@ -245,7 +249,7 @@ svg {
 }
 
 .profile-button.is-open {
-  border-color: rgba(240, 169, 76, 0.55);
+  border-color: rgba(254, 242, 101, 0.55);
   background: #101214;
 }
 
@@ -359,7 +363,7 @@ input[type="password"]:hover {
 
 input:focus,
 select:focus {
-  border-color: rgba(77, 143, 221, 0.75);
+  border-color: rgba(68, 122, 185, 0.9);
   background: #101214;
   box-shadow: 0 0 0 3px var(--blue-dim);
 }
@@ -379,7 +383,7 @@ select:focus {
 }
 
 .update-pill {
-  border-color: rgba(240, 169, 76, 0.5);
+  border-color: rgba(254, 242, 101, 0.5);
   color: var(--amber);
   background: var(--amber-dim);
 }
@@ -481,7 +485,7 @@ select:focus {
 .btn.primary {
   background: var(--amber);
   border-color: var(--amber);
-  color: #1b1305;
+  color: #171a08;
   font-weight: 600;
   padding: 7px 16px;
 }
@@ -762,15 +766,15 @@ main {
 }
 
 .badge.game {
-  border-color: rgba(77, 143, 221, 0.38);
-  color: var(--blue);
+  border-color: rgba(130, 167, 214, 0.4);
+  color: var(--blue-soft);
   background: var(--blue-dim);
 }
 
 .badge.light {
-  border-color: rgba(183, 155, 240, 0.35);
-  color: var(--violet);
-  background: rgba(183, 155, 240, 0.08);
+  border-color: rgba(254, 238, 212, 0.32);
+  color: var(--cream);
+  background: rgba(254, 238, 212, 0.07);
 }
 
 .row-actions {

@@ -48,10 +48,14 @@ import { hasTool, lootExe, toolPath, usvfsDll } from "./resources";
 import { isOfficial, orderPlugins } from "./gamefiles";
 import { spawn } from "node:child_process";
 import { DEFAULT_FEED, checkUpdate, downloadUpdate, installDir, runInstaller } from "./updater";
+import { downloadNxm, parseNxm, registerProtocol } from "./nexus";
 
 let win: BrowserWindow | null = null;
 let running: { pid: number } | null = null;
 let pendingUpdate: { path: string; version: string } | null = null;
+
+const singleInstance = app.requestSingleInstanceLock();
+if (!singleInstance) app.quit();
 
 function chooseRoot(): string {
   if (!app.isPackaged) return app.getAppPath();
@@ -64,6 +68,61 @@ function chooseRoot(): string {
     return exeDir;
   } catch {
     return app.getPath("userData");
+  }
+}
+
+/** A click on a Nexus "Mod manager download" link comes in as an nxm:// link. */
+async function handleNxm(link: string): Promise<void> {
+  const parsed = parseNxm(link);
+  if (!parsed) {
+    await dialog.showMessageBox({
+      type: "warning",
+      title: "Nexus link",
+      message: "This is not a Nexus Mods file link.",
+    });
+    return;
+  }
+
+  if (win) {
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+  }
+
+  if (parsed.game !== "fallout4") {
+    await dialog.showMessageBox({
+      type: "warning",
+      title: "Nexus link",
+      message: "This link is for another game. Vault Manager handles Fallout 4 only.",
+    });
+    return;
+  }
+
+  const root = appRoot();
+  const apiKey = loadSettings(root).nexusApiKey;
+  if (!apiKey) {
+    await dialog.showMessageBox({
+      type: "warning",
+      title: "Nexus link",
+      message: "Add your Nexus Mods API key first.",
+      detail: "Open Settings, paste the key, then press Connect.",
+    });
+    return;
+  }
+
+  try {
+    const result = await downloadNxm({
+      link: parsed,
+      apiKey,
+      destDir: folders(root).downloads,
+    });
+    win?.webContents.send("nxm:done", { name: result.name });
+  } catch (error) {
+    await dialog.showMessageBox({
+      type: "error",
+      title: "Nexus download",
+      message: (error as Error).message,
+    });
   }
 }
 
@@ -657,6 +716,7 @@ function createWindow(show = true): BrowserWindow {
 const smoke = process.argv.includes("--smoke");
 
 app.whenReady().then(async () => {
+  if (!singleInstance) return;
   setRoot(chooseRoot());
   ensureFolders();
   ensureSettings();
@@ -681,6 +741,12 @@ app.whenReady().then(async () => {
         2,
       ),
     );
+
+    const nxmArg = process.argv.find((one) => one.startsWith("--nxm="));
+    if (nxmArg) {
+      console.log("nxm parse =>", JSON.stringify(parseNxm(nxmArg.slice("--nxm=".length))));
+      console.log("nxm bad parse =>", JSON.stringify(parseNxm("nxm://other/games/1")));
+    }
 
     const feedArg = process.argv.find((one) => one.startsWith("--feed="));
     if (feedArg) {
@@ -732,6 +798,7 @@ app.whenReady().then(async () => {
       "Boolean(document.getElementById('btn-sort'))",
       "Boolean(document.getElementById('btn-detect'))",
       "Boolean(document.getElementById('downloads-path'))",
+      "Boolean(document.getElementById('btn-open-downloads'))",
       "document.querySelectorAll('#view-settings .card').length",
     ];
     for (const expression of probes) {
@@ -816,9 +883,24 @@ app.whenReady().then(async () => {
 
   registerHandlers();
   createWindow();
+  if (!smoke) registerProtocol();
+
+  const startupLink = process.argv.find((one) => one.startsWith("nxm://"));
+  if (startupLink) setTimeout(() => void handleNxm(startupLink), 1200);
+
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+});
+
+app.on("second-instance", (_event, argv) => {
+  const link = argv.find((one) => one.startsWith("nxm://"));
+  if (link) void handleNxm(link);
+  else if (win) {
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+  }
 });
 
 app.on("window-all-closed", () => {
