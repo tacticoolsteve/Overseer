@@ -17,7 +17,6 @@ export type ModInfo = {
   path: string;
   files: string[];
   plugins: string[];
-  sizeBytes: number;
   usesDataFolder: boolean;
 };
 
@@ -28,29 +27,42 @@ export function contentRoot(modPath: string): { root: string; usesDataFolder: bo
   return { root: modPath, usesDataFolder: false };
 }
 
-function walk(dir: string, base = ""): string[] {
-  const out: string[] = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const rel = base ? `${base}/${entry.name}` : entry.name;
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...walk(full, rel));
-    else if (entry.isFile()) out.push(rel);
-  }
-  return out;
-}
-
-function sizeOf(dir: string, files: string[]): number {
-  let total = 0;
-  for (const file of files) {
-    try {
-      total += statSync(join(dir, file.replace(/\//g, "\\"))).size;
-    } catch {
-      /* file vanished */
+/**
+ * Read every file under a folder in one walk. With sizes on it also adds each
+ * file's size, so the folder is walked and each file is read once.
+ */
+function walkInto(dir: string, withSizes: boolean): { files: string[]; sizeBytes: number } {
+  const files: string[] = [];
+  let sizeBytes = 0;
+  const visit = (current: string, base: string): void => {
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      const rel = base ? `${base}/${entry.name}` : entry.name;
+      const full = join(current, entry.name);
+      if (entry.isDirectory()) {
+        visit(full, rel);
+      } else if (entry.isFile()) {
+        files.push(rel);
+        if (!withSizes) continue;
+        try {
+          sizeBytes += statSync(full).size;
+        } catch {
+          /* file vanished */
+        }
+      }
     }
-  }
-  return total;
+  };
+  visit(dir, "");
+  return { files, sizeBytes };
 }
 
+function walk(dir: string): string[] {
+  return walkInto(dir, false).files;
+}
+
+/**
+ * The file list is what the app uses. Sizes are not read here: one stat for
+ * every file made the list many times slower and nothing shows the number.
+ */
 export function modInfo(modPath: string): ModInfo {
   const content = contentRoot(modPath);
   const files = walk(content.root);
@@ -59,26 +71,51 @@ export function modInfo(modPath: string): ModInfo {
     path: modPath,
     files,
     plugins: files.filter((file) => !file.includes("/") && /\.(esm|esp|esl)$/i.test(file)),
-    sizeBytes: sizeOf(content.root, files),
     usesDataFolder: content.usesDataFolder,
   };
 }
 
-export function scanMods(modsDir: string): ModInfo[] {
+/**
+ * The mod list is read again only when a mod folder may have changed. The
+ * refresh button asks for a fresh read; a change in this app does the same.
+ */
+let modCache: { dir: string; at: number; generation: number; mods: ModInfo[] } | null = null;
+let modGeneration = 0;
+const MOD_CACHE_MS = 5000;
+
+/** Forget the mod list. Call it after any change to the mods folder. */
+export function invalidateModScan(): void {
+  modGeneration += 1;
+}
+
+export function scanMods(modsDir: string, fresh = false): ModInfo[] {
   if (!modsDir || !existsSync(modsDir)) return [];
+  const now = Date.now();
+  if (
+    !fresh &&
+    modCache &&
+    modCache.dir === modsDir &&
+    modCache.generation === modGeneration &&
+    now - modCache.at < MOD_CACHE_MS
+  ) {
+    return modCache.mods;
+  }
+
   const mods: ModInfo[] = [];
   for (const entry of readdirSync(modsDir, { withFileTypes: true })) {
     if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
     mods.push(modInfo(join(modsDir, entry.name)));
   }
-  return mods.sort((a, b) => a.name.localeCompare(b.name));
+  mods.sort((a, b) => a.name.localeCompare(b.name));
+  modCache = { dir: modsDir, at: now, generation: modGeneration, mods };
+  return mods;
 }
 
 /** Count and total size of the files in a folder. Used for the overwrite folder. */
 export function folderStats(dir: string): { files: number; sizeBytes: number } {
   if (!dir || !existsSync(dir)) return { files: 0, sizeBytes: 0 };
-  const files = walk(dir);
-  return { files: files.length, sizeBytes: sizeOf(dir, files) };
+  const { files, sizeBytes } = walkInto(dir, true);
+  return { files: files.length, sizeBytes };
 }
 
 /** Pick the folder inside the unpacked archive that holds the mod files. */
@@ -177,6 +214,7 @@ export function adoptFolder(
     renameSync(join(root, entry.name), join(target, entry.name));
   }
 
+  invalidateModScan();
   const info = modInfo(target);
   return { mod: info.name, files: info.files.length, plugins: info.plugins };
 }
@@ -205,6 +243,7 @@ export function installFiles(
     copyFileSync(from, dest);
   }
 
+  invalidateModScan();
   const info = modInfo(target);
   return { mod: info.name, files: info.files.length, plugins: info.plugins };
 }
@@ -261,12 +300,14 @@ export function installScriptExtender(
     renameSync(join(root, entry.name), join(target, entry.name));
   }
   rmSync(temp, { recursive: true, force: true });
+  invalidateModScan();
 
   return { mod: F4SE_NAME, loader: join(target, "f4se_loader.exe"), files: walk(target).length };
 }
 
 export function deleteMod(modPath: string): void {
   rmSync(modPath, { recursive: true, force: true });
+  invalidateModScan();
 }
 
 /** Every file path with the mods that provide it. Used for conflicts and for the VFS. */

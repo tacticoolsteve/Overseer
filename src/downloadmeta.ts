@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export type DownloadMeta = {
@@ -87,8 +87,29 @@ export function readName(fileName: string): DownloadMeta {
   return { title, version, source: "", nexusId, category: "" };
 }
 
+const META_CACHE_MAX = 2000;
+const metaCache = new Map<string, { stamp: string; value: DownloadMeta }>();
+
 export function readMeta(downloadsDir: string, fileName: string): DownloadMeta {
   const file = metaFile(downloadsDir, fileName);
+  // A sidecar file that is not there is cheap to miss, so cache that too.
+  let stamp = "-";
+  try {
+    const stat = statSync(file);
+    stamp = `${stat.mtimeMs}:${stat.size}`;
+  } catch {
+    stamp = "-";
+  }
+  const cached = metaCache.get(file);
+  if (cached && cached.stamp === stamp) return cached.value;
+
+  const value = computeMeta(fileName, file);
+  if (metaCache.size >= META_CACHE_MAX) metaCache.clear();
+  metaCache.set(file, { stamp, value });
+  return value;
+}
+
+function computeMeta(fileName: string, file: string): DownloadMeta {
   if (existsSync(file)) {
     try {
       const raw = JSON.parse(readFileSync(file, "utf8")) as Partial<DownloadMeta>;

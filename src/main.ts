@@ -16,6 +16,7 @@ import {
   pluginType,
   readPluginHeader,
   scanDataDir,
+  type DataScan,
   type OrderEntry,
   type PluginFile,
 } from "./plugins";
@@ -37,6 +38,7 @@ import {
   contentRoot,
   folderStats,
   installFiles,
+  invalidateModScan,
   modInfo,
   prepareArchive,
   scanMods,
@@ -290,8 +292,12 @@ function readTools() {
 }
 
 /** Every plugin file the game can see: the real Data folder plus the mod folders. */
-function pluginFiles(settings: ReturnType<typeof loadSettings>, mods: ModInfo[]) {
-  const scan = scanDataDir(settings.dataDir);
+function pluginFiles(
+  settings: ReturnType<typeof loadSettings>,
+  mods: ModInfo[],
+  known?: DataScan,
+) {
+  const scan = known ?? scanDataDir(settings.dataDir);
   const files = new Map<string, PluginFile>();
   for (const file of scan.plugins) files.set(file.name.toLowerCase(), file);
 
@@ -303,7 +309,8 @@ function pluginFiles(settings: ReturnType<typeof loadSettings>, mods: ModInfo[])
       const path = join(content.root, plugin.replace(/\//g, "\\"));
       if (existing && !isOfficial(plugin)) continue;
       try {
-        const header = readPluginHeader(path);
+        const stat = statSync(path);
+        const header = readPluginHeader(path, { mtimeMs: stat.mtimeMs, sizeBytes: stat.size });
         const type = pluginType(plugin);
         files.set(key, {
           name: plugin,
@@ -311,7 +318,7 @@ function pluginFiles(settings: ReturnType<typeof loadSettings>, mods: ModInfo[])
           light: header.light || type === "esl",
           isMaster: header.isMaster || type === "esm" || type === "esl",
           masters: header.masters,
-          sizeBytes: statSync(path).size,
+          sizeBytes: stat.size,
         });
       } catch {
         /* unreadable plugin: keep whatever we had */
@@ -321,16 +328,23 @@ function pluginFiles(settings: ReturnType<typeof loadSettings>, mods: ModInfo[])
   return { scan, files };
 }
 
-function modOfPlugin(name: string, mods: ModInfo[]): string {
-  const lower = name.toLowerCase();
-  const found = mods.find((mod) => mod.plugins.some((plugin) => plugin.toLowerCase() === lower));
-  return found?.name ?? "";
+/** plugin name (lowercase) → the mod that has it. Built once, not once per row. */
+function pluginOwners(mods: ModInfo[]): Map<string, string> {
+  const owners = new Map<string, string>();
+  for (const mod of mods) {
+    for (const plugin of mod.plugins) {
+      const key = plugin.toLowerCase();
+      if (!owners.has(key)) owners.set(key, mod.name);
+    }
+  }
+  return owners;
 }
 
 /** Keep the profile in step with the mods folder and the game files. */
 function reconcile(profile: Profile, mods: ModInfo[], gameFiles: Set<string>): boolean {
   let changed = false;
   const byName = new Map(mods.map((mod) => [mod.name, mod]));
+  const owners = pluginOwners(mods);
 
   // Mods that are gone from disk leave the profile.
   const kept = profile.mods.filter((entry) => byName.has(entry.name));
@@ -340,23 +354,26 @@ function reconcile(profile: Profile, mods: ModInfo[], gameFiles: Set<string>): b
   }
 
   // New folders in mods/ join the profile, off by default.
+  const listed = new Set(profile.mods.map((entry) => entry.name));
   for (const mod of mods) {
-    if (!profile.mods.some((entry) => entry.name === mod.name)) {
-      profile.mods.push({ name: mod.name, enabled: false });
-      changed = true;
-    }
+    if (listed.has(mod.name)) continue;
+    profile.mods.push({ name: mod.name, enabled: false });
+    listed.add(mod.name);
+    changed = true;
   }
 
   // An enabled mod always brings its plugins into the list.
+  const known = new Set(profile.plugins.map((entry) => entry.name.toLowerCase()));
   for (const entry of profile.mods) {
     if (!entry.enabled) continue;
     const mod = byName.get(entry.name);
     if (!mod) continue;
     for (const plugin of mod.plugins) {
-      if (!profile.plugins.some((one) => one.name.toLowerCase() === plugin.toLowerCase())) {
-        profile.plugins.push({ name: plugin, active: true });
-        changed = true;
-      }
+      const key = plugin.toLowerCase();
+      if (known.has(key)) continue;
+      profile.plugins.push({ name: plugin, active: true });
+      known.add(key);
+      changed = true;
     }
   }
 
@@ -364,18 +381,22 @@ function reconcile(profile: Profile, mods: ModInfo[], gameFiles: Set<string>): b
   const before = profile.plugins.length;
   profile.plugins = profile.plugins.filter((plugin) => {
     const key = plugin.name.toLowerCase();
-    if (gameFiles.has(key)) return true;
-    return mods.some((mod) => mod.plugins.some((one) => one.toLowerCase() === key));
+    return gameFiles.has(key) || owners.has(key);
   });
   if (profile.plugins.length !== before) changed = true;
 
   return changed;
 }
 
-function loadRootProfile(): { profile: Profile; mods: ModInfo[]; settings: ReturnType<typeof loadSettings> } {
+function loadRootProfile(fresh = false): {
+  profile: Profile;
+  mods: ModInfo[];
+  settings: ReturnType<typeof loadSettings>;
+  scan: DataScan;
+} {
   const root = appRoot();
   const settings = loadSettings(root);
-  const mods = scanMods(folders(root).mods);
+  const mods = scanMods(folders(root).mods, fresh);
   const scan = scanDataDir(settings.dataDir);
   const gameNames = scan.plugins
     .filter((plugin) => isOfficial(plugin.name) || !mods.some((mod) => mod.plugins.includes(plugin.name)))
@@ -386,20 +407,22 @@ function loadRootProfile(): { profile: Profile; mods: ModInfo[]; settings: Retur
   const profile = name ? loadProfile(root, name) : ensureProfile(root, base);
   const gameFiles = new Set(scan.plugins.map((plugin) => plugin.name.toLowerCase()));
   if (reconcile(profile, mods, gameFiles)) saveProfile(root, profile);
-  return { profile, mods, settings };
+  return { profile, mods, settings, scan };
 }
 
-function buildState() {
+function buildState(fresh = false) {
   const root = appRoot();
   backfillTags(root);
-  const { profile, mods, settings } = loadRootProfile();
+  const { profile, mods, settings, scan } = loadRootProfile(fresh);
   const checks = checkSettings(settings);
-  const { scan, files } = pluginFiles(settings, mods);
+  const { files } = pluginFiles(settings, mods, scan);
 
+  const byName = new Map(mods.map((mod) => [mod.name, mod]));
+  const owners = pluginOwners(mods);
   const enabled = profile.mods.filter((entry) => entry.enabled);
   const enabledMods = [...enabled]
     .reverse()
-    .map((entry) => mods.find((mod) => mod.name === entry.name))
+    .map((entry) => byName.get(entry.name))
     .filter((mod): mod is ModInfo => Boolean(mod));
   const conflictInfo = conflicts(enabledMods);
   const report = analyzeOrder(profile.plugins, files, scan.archives, { virtual: true });
@@ -414,7 +437,7 @@ function buildState() {
 
   const pluginRows = profile.plugins.map((entry) => {
     const file = files.get(entry.name.toLowerCase());
-    const owner = modOfPlugin(entry.name, mods);
+    const owner = owners.get(entry.name.toLowerCase()) ?? "";
     return {
       name: entry.name,
       active: entry.active,
@@ -436,14 +459,13 @@ function buildState() {
 
   const modRows = [
     ...profile.mods.map((entry, index) => {
-      const info = mods.find((mod) => mod.name === entry.name);
+      const info = byName.get(entry.name);
       return {
         name: entry.name,
         enabled: entry.enabled,
         priority: index + 1,
         onDisk: Boolean(info),
         files: info?.files.length ?? 0,
-        sizeBytes: info?.sizeBytes ?? 0,
         plugins: info?.plugins.length ?? 0,
         conflictCount: conflictInfo.perMod[entry.name] ?? 0,
         nexusId: tags[entry.name]?.nexusId ?? 0,
@@ -460,7 +482,6 @@ function buildState() {
         priority: 0,
         onDisk: true,
         files: mod.files.length,
-        sizeBytes: mod.sizeBytes,
         plugins: mod.plugins.length,
         conflictCount: 0,
         nexusId: tags[mod.name]?.nexusId ?? 0,
@@ -563,10 +584,12 @@ function finishInstall(root: string, result: { mod: string; plugins: string[] },
     // A new mod goes to the bottom, where it wins the load order.
     profile.mods.push({ name: result.mod, enabled: true });
     const info = modInfo(join(folders(root).mods, result.mod));
+    const known = new Set(profile.plugins.map((entry) => entry.name.toLowerCase()));
     for (const plugin of info.plugins) {
-      if (!profile.plugins.some((entry) => entry.name.toLowerCase() === plugin.toLowerCase())) {
-        profile.plugins.push({ name: plugin, active: true });
-      }
+      const key = plugin.toLowerCase();
+      if (known.has(key)) continue;
+      profile.plugins.push({ name: plugin, active: true });
+      known.add(key);
     }
   });
 }
@@ -717,7 +740,8 @@ function findProfileMod(profile: Profile, name: string): number {
 const STR = (value: unknown): string => String(value ?? "");
 
 function registerHandlers(): void {
-  handle("state", () => buildState());
+  // The refresh button reads every mod folder again, so it is never stale.
+  handle("state", () => buildState(true));
 
   handle("settings", (data) => {
     const root = appRoot();
@@ -910,6 +934,7 @@ function registerHandlers(): void {
     if (!existsSync(from)) throw new Error("That mod folder is gone.");
     if (existsSync(to)) throw new Error("A mod with that name is already there.");
     renameSync(from, to);
+    invalidateModScan();
 
     // The row keeps its place in the load order priority.
     const active = activeProfile(root);
@@ -947,6 +972,7 @@ function registerHandlers(): void {
     const path = join(folders(root).mods, name);
     // The folder can be gone already. The profile row still goes.
     if (name && existsSync(path)) await moveToRecycleBin(path);
+    invalidateModScan();
 
     // The archive is no longer installed, so its downloads row loses the badge.
     const installs = loadInstalls(root);
@@ -979,9 +1005,10 @@ function registerHandlers(): void {
     const name = STR(data.name);
     const active = Boolean(data.active);
     return saveAndBuild((profile, mods) => {
-      const key = name.toLowerCase();
-      const owned = mods.some((mod) => mod.plugins.some((plugin) => plugin.toLowerCase() === key));
-      if (!owned) throw new Error("Game files always stay on. You cannot turn them off.");
+      const owned = pluginOwners(mods);
+      if (!owned.has(name.toLowerCase())) {
+        throw new Error("Game files always stay on. You cannot turn them off.");
+      }
       const index = profile.plugins.findIndex((entry) => entry.name === name);
       if (index >= 0) profile.plugins[index] = { name: profile.plugins[index].name, active };
     });
@@ -1006,8 +1033,8 @@ function registerHandlers(): void {
     const names = Array.isArray(data.plugins) ? data.plugins.map(STR) : [];
     return saveAndBuild((profile, mods) => {
       const byName = new Map(profile.plugins.map((entry) => [entry.name, entry]));
-      const isGame = (name: string) =>
-        !mods.some((mod) => mod.plugins.some((plugin) => plugin.toLowerCase() === name.toLowerCase()));
+      const owned = pluginOwners(mods);
+      const isGame = (name: string) => !owned.has(name.toLowerCase());
       const movable = names
         .map((name) => byName.get(name))
         .filter((entry): entry is OrderEntry => Boolean(entry) && !isGame(entry.name));
@@ -1020,8 +1047,8 @@ function registerHandlers(): void {
 
   handle("plugins:loot", () => {
     const root = appRoot();
-    const { profile, mods, settings } = loadRootProfile();
-    const { files } = pluginFiles(settings, mods);
+    const { profile, mods, settings, scan } = loadRootProfile();
+    const { files } = pluginFiles(settings, mods, scan);
     const before = profile.plugins.map((entry) => entry.name).join("\n");
     profile.plugins = sortByMasters(profile.plugins, files);
     const after = profile.plugins.map((entry) => entry.name).join("\n");

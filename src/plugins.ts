@@ -80,12 +80,46 @@ function zstring(buffer: Buffer): string {
   return slice.toString("utf8").replace(/\0+$/g, "");
 }
 
+export type PluginHeader = { masters: string[]; isMaster: boolean; light: boolean };
+
+/**
+ * A plugin header changes only when the file changes. The answers are kept, so
+ * a screen refresh does not open the same plugin file again.
+ */
+const headerCache = new Map<string, { stamp: string; value: PluginHeader }>();
+const HEADER_CACHE_MAX = 5000;
+
+function stampOf(input: { mtimeMs: number; sizeBytes: number }): string {
+  return `${input.mtimeMs}:${input.sizeBytes}`;
+}
+
 /** Read masters and flags from the TES4 header record. Never reads the whole file. */
-export function readPluginHeader(file: string): {
-  masters: string[];
-  isMaster: boolean;
-  light: boolean;
-} {
+export function readPluginHeader(
+  file: string,
+  known?: { mtimeMs: number; sizeBytes: number },
+): PluginHeader {
+  let stamp = known ? stampOf(known) : "";
+  if (!stamp) {
+    try {
+      const stat = statSync(file);
+      stamp = `${stat.mtimeMs}:${stat.size}`;
+    } catch {
+      stamp = "";
+    }
+  }
+
+  const cached = headerCache.get(file);
+  if (cached && stamp && cached.stamp === stamp) return cached.value;
+
+  const value = readHeader(file);
+  if (stamp) {
+    if (headerCache.size >= HEADER_CACHE_MAX) headerCache.clear();
+    headerCache.set(file, { stamp, value });
+  }
+  return value;
+}
+
+function readHeader(file: string): PluginHeader {
   const fd = openSync(file, "r");
   try {
     const head = Buffer.alloc(24);
@@ -214,8 +248,9 @@ export function scanDataDir(dir: string): DataScan {
       sizeBytes: 0,
     };
     try {
-      base.sizeBytes = statSync(file).size;
-      const header = readPluginHeader(file);
+      const stat = statSync(file);
+      base.sizeBytes = stat.size;
+      const header = readPluginHeader(file, { mtimeMs: stat.mtimeMs, sizeBytes: stat.size });
       base.masters = header.masters;
       base.isMaster = header.isMaster || type === "esm" || type === "esl";
       base.light = header.light || type === "esl";

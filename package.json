@@ -1,6 +1,6 @@
 {
   "name": "vault-manager",
-  "version": "0.15.5",
+  "version": "0.15.6",
   "private": true,
   "description": "Fallout 4 mod manager with a virtual file system",
   "author": "Vault Manager",
@@ -9,6 +9,7 @@
     "build": "bun run scripts/build-main.mjs",
     "build:native": "bun run scripts/build-native.mjs",
     "start": "bun run build && electron .",
+    "bench": "bun run scripts/bench.ts",
     "dist": "bun run build:native && bun run build && electron-builder --win nsis --publish never",
     "manifest": "bun run scripts/make-update.mjs"
   },
