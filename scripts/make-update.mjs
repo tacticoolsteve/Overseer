@@ -30,7 +30,8 @@ for (const name of ["mods", "downloads", "profiles", "data", "logs", "overwrite"
 }
 
 mkdirSync(OUT, { recursive: true });
-const fileName = `Vault Manager ${version}.zip`;
+// No spaces: a release keeps this name as it is.
+const fileName = `Vault-Manager-${version}.zip`;
 const zip = join(OUT, fileName);
 rmSync(zip, { force: true });
 
@@ -48,7 +49,9 @@ hash.update(readFileSync(zip));
 const notesFile = join(ROOT, "updates", "notes.md");
 const notes = existsSync(notesFile) ? readFileSync(notesFile, "utf8").trim() : "";
 const arg = process.argv.find((one) => one.startsWith("--url="));
-const url = arg ? arg.slice("--url=".length).trim() : fileName;
+const url = arg
+  ? arg.slice("--url=".length).trim()
+  : `https://github.com/tacticoolsteve/vault-manager/releases/download/v${version}/${fileName}`;
 
 const manifest = {
   version,

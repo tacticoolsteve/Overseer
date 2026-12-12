@@ -109,8 +109,10 @@ function cleanUpdateLeftovers(root: string): void {
 
   try {
     const temp = app.getPath("temp");
-    for (const entry of readdirSync(temp)) {
-      if (/^VaultUpdater-\d+\.exe$/i.test(entry)) rmSync(join(temp, entry), { force: true });
+    for (const folder of [temp, root]) {
+      for (const entry of readdirSync(folder)) {
+        if (/^VaultUpdater-\d+\.exe$/i.test(entry)) rmSync(join(folder, entry), { force: true });
+      }
     }
   } catch {
     /* a locked copy goes on the next start */
@@ -208,7 +210,12 @@ function saveInstalls(root: string, value: Installs): void {
 
 function updateFeed(root: string): string {
   const chosen = (loadSettings(root).updateFeed ?? "").trim();
-  if (chosen) return chosen;
+  if (chosen) {
+    if (/^https?:\/\//i.test(chosen)) return chosen;
+    // A feed folder that is gone falls back to the online feed.
+    if (existsSync(join(chosen, "latest.json"))) return chosen;
+    return DEFAULT_FEED;
+  }
 
   // No source is set. Use a feed folder next to the app, if one is there.
   const beside = join(dirname(root), "VaultUpdates");

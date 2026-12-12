@@ -285,7 +285,7 @@ $("mod-list").addEventListener("click", async (event) => {
   const name = row.dataset.name;
   if (button.dataset.act === "delete") {
     const yes = await askConfirm(
-      "Delete this mod?",
+      "Delete This Mod?",
       `"${name}" and all of its files are removed from the mods folder. This cannot be undone.`,
     );
     if (!yes) return;

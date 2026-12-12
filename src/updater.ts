@@ -30,7 +30,7 @@ import { toolPath } from "./resources";
  * }
  */
 export const DEFAULT_FEED =
-  "https://raw.githubusercontent.com/tacticoolsteve/vault-manager/main/updates/latest.json";
+  "https://github.com/tacticoolsteve/vault-manager/releases/latest/download/latest.json";
 
 export type Manifest = {
   version: string;
@@ -291,12 +291,25 @@ export function runUpdater(options: {
 }): void {
   const exe = toolPath("VaultUpdater.exe");
   if (!existsSync(exe)) throw new Error("The updater file is missing from the app folder.");
+  if (!existsSync(options.zip)) throw new Error("The update file is missing. Download it again.");
 
   // Run a copy from the temp folder. A running file cannot be replaced, and the
   // update writes over the updater inside the app folder.
   const tempDir = app.getPath("temp");
-  const copy = join(tempDir, `VaultUpdater-${options.pid}.exe`);
-  copyFileSync(exe, copy);
+  let copy = "";
+  try {
+    mkdirSync(tempDir, { recursive: true });
+    copy = join(tempDir, `VaultUpdater-${options.pid}.exe`);
+    copyFileSync(exe, copy);
+  } catch {
+    copy = "";
+  }
+
+  if (!copy) {
+    // No temp folder. A copy next to the app works too, and the app removes it later.
+    copy = join(options.installDir, `VaultUpdater-${options.pid}.exe`);
+    copyFileSync(exe, copy);
+  }
 
   spawn(
     copy,
@@ -312,7 +325,7 @@ export function runUpdater(options: {
       "--log",
       options.log,
     ],
-    { detached: true, stdio: "ignore", windowsHide: true, cwd: tempDir },
+    { detached: true, stdio: "ignore", windowsHide: true, cwd: dirname(copy) },
   ).unref();
 }
 
