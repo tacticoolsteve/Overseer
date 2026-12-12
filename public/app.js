@@ -1022,7 +1022,7 @@ $("btn-save-settings").addEventListener("click", async () => {
 });
 
 $("btn-nexus-key").addEventListener("click", () =>
-  api("app:openUrl", { url: "https://www.nexusmods.com/users/myaccount?tab=api" }),
+  api("nexus:keyPage", {}).catch((error) => toast(error.message, true)),
 );
 
 $("btn-nexus-connect").addEventListener("click", async () => {

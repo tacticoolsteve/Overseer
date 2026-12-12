@@ -784,6 +784,11 @@ function registerHandlers(): void {
     };
   });
 
+  handle("nexus:keyPage", () => {
+    openNexusKey();
+    return { ok: true };
+  });
+
   handle("app:openUrl", (data) => {
     const url = STR(data.url);
     if (!/^https:\/\/(www\.)?nexusmods\.com\//i.test(url)) throw new Error("That link is not allowed.");
@@ -1340,6 +1345,91 @@ function openSplash(): void {
   setTimeout(() => {
     if (splash) splash.close();
   }, 15000);
+}
+
+// Find the personal API key on the Nexus account page and bring it into view.
+const KEY_SCROLL_JS = `(() => {
+  const inputs = [...document.querySelectorAll("input")];
+  const field = inputs.find((one) =>
+    /api.?key/i.test([one.name, one.id, one.placeholder].filter(Boolean).join(" ")),
+  );
+  if (field) {
+    field.scrollIntoView({ block: "center" });
+    field.focus();
+    return true;
+  }
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let node = walker.nextNode();
+  while (node) {
+    if (/personal api key/i.test(node.nodeValue ?? "") && node.parentElement) {
+      node.parentElement.scrollIntoView({ block: "center" });
+      return true;
+    }
+    node = walker.nextNode();
+  }
+  return false;
+})()`;
+
+let keyWindow: BrowserWindow | null = null;
+
+/** Open the Nexus account page, already scrolled to the personal API key. */
+function openNexusKey(): void {
+  if (keyWindow) {
+    if (keyWindow.isMinimized()) keyWindow.restore();
+    keyWindow.focus();
+    return;
+  }
+  const page = new BrowserWindow({
+    width: 1120,
+    height: 880,
+    minWidth: 820,
+    minHeight: 600,
+    backgroundColor: "#171512",
+    autoHideMenuBar: true,
+    title: "Nexus Mods - API key",
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  keyWindow = page;
+  page.on("closed", () => {
+    keyWindow = null;
+  });
+  page.once("ready-to-show", () => page.show());
+  // Keep the key window on the Nexus site. Other links go to the normal browser.
+  page.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\/(www\.)?nexusmods\.com\//i.test(url)) void shell.openExternal(url);
+    return { action: "deny" };
+  });
+  const jumpToKey = () => {
+    void page.webContents
+      .executeJavaScript(KEY_SCROLL_JS, true)
+      .then((found: boolean) => {
+        // The page may draw the key later, so try one more time.
+        if (!found) {
+          setTimeout(() => void page.webContents.executeJavaScript(KEY_SCROLL_JS, true).catch(() => {}), 1800);
+        }
+      })
+      .catch(() => {});
+  };
+  page.webContents.on("did-finish-load", jumpToKey);
+  page.webContents.on("did-navigate-in-page", jumpToKey);
+  // If the site will not load in the app, the normal browser gets the page.
+  page.webContents.on("did-fail-load", (_event, code, description, url, main) => {
+    if (!main || code === -3) return;
+    page.close();
+    void shell.openExternal(url).catch(() => {
+      void dialog.showMessageBox({
+        type: "warning",
+        title: "Nexus Mods",
+        message: "The page did not load.",
+        detail: description,
+      });
+    });
+  });
+  void page.loadURL("https://www.nexusmods.com/users/myaccount?tab=api");
 }
 
 /** True after the splash has been on the screen for long enough. */
