@@ -46,7 +46,8 @@ if (pack.status !== 0) {
 
 const hash = createHash("sha256");
 hash.update(readFileSync(zip));
-const notesFile = join(ROOT, "updates", "notes.md");
+// The app removes the "updates" folder at startup, so the notes live at the root.
+const notesFile = join(ROOT, "release-notes.md");
 const notes = existsSync(notesFile) ? readFileSync(notesFile, "utf8").trim() : "";
 const arg = process.argv.find((one) => one.startsWith("--url="));
 const url = arg

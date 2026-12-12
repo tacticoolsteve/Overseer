@@ -2021,64 +2021,108 @@ input:focus, select:focus {
   height: 28px;
 }
 
-/* A page drops in like a bulkhead panel, with a light sweep down it. */
+/* A page wakes like a Vault-Tec screen: a line in the middle opens out, one flicker, one scan roll. */
 .view {
   position: relative;
+  --boot-line: #eabf46;
+  --boot-scan: rgba(16, 36, 54, 0.13);
 }
 
 .view.is-on {
-  animation: view-drop 0.34s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  animation: view-boot 0.42s cubic-bezier(0.18, 0.86, 0.24, 1) both;
 }
 
+/* Thin dark lines roll down the page once and fade. No glow. */
 .view.is-on::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: 3;
   pointer-events: none;
-  background-image: linear-gradient(
+  background-image: repeating-linear-gradient(
     180deg,
-    rgba(255, 226, 138, 0) 0%,
-    rgba(255, 226, 138, 0.3) 42%,
-    rgba(255, 226, 138, 0.06) 58%,
-    rgba(255, 226, 138, 0) 74%
+    transparent 0,
+    transparent 5px,
+    var(--boot-scan) 6px,
+    transparent 7px
   );
-  background-repeat: no-repeat;
-  background-size: 100% 75%;
-  animation: view-sweep 0.45s ease-out both;
+  background-size: 100% 7px;
+  animation: view-scan 0.52s ease-out 0.12s both;
 }
 
-@keyframes view-drop {
-  from {
+/* One crisp read line crosses the page, like a scanner head. */
+.view.is-on::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--boot-line) 14%,
+    var(--boot-line) 86%,
+    transparent
+  );
+  animation: view-read 0.46s ease-in-out 0.1s both;
+}
+
+@keyframes view-boot {
+  0% {
     opacity: 0;
-    transform: translateY(-26px);
+    clip-path: inset(calc(50% - 1px) 0 calc(50% - 1px) 0);
   }
-  65% {
+  30% {
+    opacity: 1;
+    clip-path: inset(calc(50% - 1px) 0 calc(50% - 1px) 0);
+  }
+  72% {
+    clip-path: inset(0 0 0 0);
+  }
+  80% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes view-scan {
+  from {
+    background-position: 0 -7px;
+    opacity: 0;
+  }
+  18% {
     opacity: 1;
   }
   to {
-    opacity: 1;
-    transform: none;
+    background-position: 0 140%;
+    opacity: 0;
   }
 }
 
-@keyframes view-sweep {
+@keyframes view-read {
   from {
-    background-position: 0 -85%;
+    top: -2px;
     opacity: 0;
   }
-  20% {
+  12% {
     opacity: 1;
   }
   to {
-    background-position: 0 135%;
+    top: 100%;
     opacity: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .view.is-on,
-  .view.is-on::before {
+  .view.is-on::before,
+  .view.is-on::after {
     animation: none;
   }
 }
