@@ -75,7 +75,7 @@ import {
   runUpdater,
 } from "./updater";
 import { downloadNxm, parseNxm, registerProtocol } from "./nexus";
-import { ensureScriptExtender } from "./f4se";
+import { clearLoader, ensureScriptExtender } from "./f4se";
 import { folderName, readMeta } from "./downloadmeta";
 import { loadTags, resolveTags, resolveVersions, saveTags, setTag } from "./nexustags";
 
@@ -1431,12 +1431,15 @@ function registerHandlers(): void {
       executable: f4se.loader,
     });
     running = { pid: result.pid };
+    // The loader files leave the game folder when the game stops.
     child.on("exit", (code) => {
       running = null;
+      clearLoader(f4se.added);
       win?.webContents.send("launch:ended", { code });
     });
     child.on("error", () => {
       running = null;
+      clearLoader(f4se.added);
       win?.webContents.send("launch:ended", { code: -1 });
     });
     return {

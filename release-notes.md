@@ -1,3 +1,9 @@
+# 0.16.9
+
+## Script Extender
+- The game folder gets the loader and its dlls only while the game runs. They leave again when the game stops.
+- The mod holds the only real copy, the way a mod manager should.
+
 # 0.16.8
 
 ## Script Extender

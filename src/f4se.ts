@@ -27,6 +27,8 @@ type NexusFile = {
 export type F4seResult = {
   /** The loader to start. */
   loader: string;
+  /** The loader files this launch put in the game folder. */
+  added: string[];
   /** The mod that was added, if the app downloaded it. */
   installed: string;
   /** The build that was added, for example "0.7.9". */
@@ -55,16 +57,34 @@ function modWithLoader(mods: ModInfo[]): ModInfo | undefined {
   return mods.find((mod) => existsSync(join(mod.path, "f4se_loader.exe")));
 }
 
-/** The loader must be a real file in the game folder, so copy it there. */
-function placeLoader(modPath: string, gameDir: string): string {
+/**
+ * The game starts the loader, so it must sit beside Fallout4.exe for the run.
+ * The mod keeps the only real copy: the files go in before the launch and come
+ * out when the game ends, and an own copy in the game folder always wins.
+ */
+function placeLoader(modPath: string, gameDir: string): { loader: string; added: string[] } {
+  const added: string[] = [];
   for (const entry of readdirSync(modPath, { withFileTypes: true })) {
-    if (!entry.isFile()) continue;
-    if (!/^f4se.*\.(exe|dll)$/i.test(entry.name)) continue;
-    copyFileSync(join(modPath, entry.name), join(gameDir, entry.name));
+    if (!entry.isFile() || !/^f4se.*\.(exe|dll)$/i.test(entry.name)) continue;
+    const dest = join(gameDir, entry.name);
+    if (existsSync(dest)) continue;
+    copyFileSync(join(modPath, entry.name), dest);
+    added.push(dest);
   }
   const loader = join(gameDir, "f4se_loader.exe");
   if (!existsSync(loader)) throw new Error("The Script Extender has no f4se_loader.exe.");
-  return loader;
+  return { loader, added };
+}
+
+/** Take the loader files out again, so the game folder keeps no extra copy. */
+export function clearLoader(added: string[]): void {
+  for (const path of added) {
+    try {
+      rmSync(path, { force: true });
+    } catch {
+      /* a file the game still holds goes on the next launch */
+    }
+  }
 }
 
 async function apiGet<T>(path: string, key: string): Promise<T> {
@@ -150,12 +170,20 @@ export async function ensureScriptExtender(options: {
 
   const own = modWithLoader(mods);
   if (own) {
-    return { loader: placeLoader(own.path, gameDir), installed: "", version: "", archive: "", runtime: "" };
+    const placed = placeLoader(own.path, gameDir);
+    return {
+      loader: placed.loader,
+      added: placed.added,
+      installed: "",
+      version: "",
+      archive: "",
+      runtime: "",
+    };
   }
 
   const manual = join(gameDir, "f4se_loader.exe");
   if (existsSync(manual)) {
-    return { loader: manual, installed: "", version: "", archive: "", runtime: "" };
+    return { loader: manual, added: [], installed: "", version: "", archive: "", runtime: "" };
   }
 
   const key = options.apiKey.trim();
@@ -195,8 +223,10 @@ export async function ensureScriptExtender(options: {
       source: "nexus",
     });
 
+    const placed = placeLoader(join(folders(root).mods, info.mod), gameDir);
     return {
-      loader: placeLoader(join(folders(root).mods, info.mod), gameDir),
+      loader: placed.loader,
+      added: placed.added,
       installed: info.mod,
       version: file.mod_version,
       archive: basename(archive),
