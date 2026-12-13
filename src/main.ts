@@ -1416,7 +1416,7 @@ function registerHandlers(): void {
       },
     });
     pendingUpdate = { path: result.path, version: result.version };
-    return { version: result.version, reused: result.reused };
+    return { version: result.version, reused: result.reused, notes: result.notes };
   });
 
   handle("update:install", () => {

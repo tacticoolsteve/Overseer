@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isOfficial, sortOfficial } from "./gamefiles";
 import { pluginType, type OrderEntry } from "./plugins";
@@ -10,7 +10,6 @@ import { pluginType, type OrderEntry } from "./plugins";
  */
 
 const MASTERLIST_URL = "https://raw.githubusercontent.com/loot/fallout4/v0.26/masterlist.yaml";
-const FRESH_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type GroupDef = { name: string; after: string[] };
 
@@ -231,64 +230,65 @@ export function sortWithMasterlist(plugins: OrderEntry[], master: Masterlist): O
 
   const ranks = groupRanks(master.groups);
   const defaultRank = ranks.get("default") ?? 0;
-  const names = modPlugins.map((entry) => entry.name);
 
-  const nodes = modPlugins.map((entry, position) => {
-    const rule = ruleFor(entry.name, master.rules);
-    const rank = rule?.group ? ranks.get(rule.group.toLowerCase()) ?? defaultRank : defaultRank;
-    return {
-      entry,
-      key: entry.name.toLowerCase(),
-      rank,
-      position,
-      after: rule?.after ?? [],
-      req: rule?.req ?? [],
-    };
-  });
+  /** Order one list: groups first, then the `after` and `req` rules, then the old order. */
+  const schedule = (list: OrderEntry[]): OrderEntry[] => {
+    if (!list.length) return [];
+    const names = list.map((entry) => entry.name);
+    const nodes = list.map((entry, position) => {
+      const rule = ruleFor(entry.name, master.rules);
+      const rank = rule?.group ? ranks.get(rule.group.toLowerCase()) ?? defaultRank : defaultRank;
+      return {
+        entry,
+        key: entry.name.toLowerCase(),
+        rank,
+        position,
+        after: rule?.after ?? [],
+        req: rule?.req ?? [],
+      };
+    });
 
-  const byKey = new Map(nodes.map((node) => [node.key, node]));
-  const needs = new Map<string, Set<string>>();
-  for (const node of nodes) {
-    const set = new Set<string>();
-    for (const raw of [...node.req, ...node.after]) {
-      for (const name of resolvesTo(raw, names)) {
-        const key = name.toLowerCase();
-        if (key !== node.key && byKey.has(key)) set.add(key);
+    const byKey = new Map(nodes.map((node) => [node.key, node]));
+    const needs = new Map<string, Set<string>>();
+    for (const node of nodes) {
+      const set = new Set<string>();
+      for (const raw of [...node.req, ...node.after]) {
+        for (const name of resolvesTo(raw, names)) {
+          const key = name.toLowerCase();
+          if (key !== node.key && byKey.has(key)) set.add(key);
+        }
       }
+      needs.set(node.key, set);
     }
-    needs.set(node.key, set);
-  }
 
+    const remaining = new Set(nodes.map((node) => node.key));
+    const out: OrderEntry[] = [];
 
-  const remaining = new Set(nodes.map((node) => node.key));
-  const out: OrderEntry[] = [];
-
-  const pick = (): (typeof nodes)[number] | null => {
-    const ready = [...remaining]
-      .map((key) => byKey.get(key))
-      .filter((node): node is (typeof nodes)[number] => Boolean(node))
-      // A plugin may go next when none of its masters are still waiting.
-      .filter((node) => [...(needs.get(node.key) ?? [])].every((key) => !remaining.has(key)));
-    const pool = ready.length ? ready : [...remaining].map((key) => byKey.get(key)).filter(Boolean) as (typeof nodes)[number][];
-    if (!pool.length) return null;
-    // A master file (ESM, ESL) goes before every plugin file (ESP).
-    pool.sort(
-      (left, right) =>
-        kindRank(left.entry.name) - kindRank(right.entry.name) ||
-        left.rank - right.rank ||
-        left.position - right.position,
-    );
-    return pool[0] ?? null;
+    while (remaining.size) {
+      // A plugin may go next when none of the plugins it needs are still waiting.
+      const ready = [...remaining]
+        .map((key) => byKey.get(key))
+        .filter((node): node is (typeof nodes)[number] => Boolean(node))
+        .filter((node) => [...(needs.get(node.key) ?? [])].every((key) => !remaining.has(key)));
+      const pool = ready.length
+        ? ready
+        : ([...remaining].map((key) => byKey.get(key)).filter(Boolean) as (typeof nodes)[number][]);
+      if (!pool.length) break;
+      pool.sort((left, right) => left.rank - right.rank || left.position - right.position);
+      const next = pool[0];
+      if (!next) break;
+      remaining.delete(next.key);
+      out.push(next.entry);
+    }
+    return out;
   };
 
-  while (remaining.size) {
-    const next = pick();
-    if (!next) break;
-    remaining.delete(next.key);
-    out.push(next.entry);
-  }
+  // Every mod master file (ESM, ESL) goes above every mod plugin file (ESP).
+  // The masterlist orders each half.
+  const masters = modPlugins.filter((entry) => kindRank(entry.name) === 0);
+  const others = modPlugins.filter((entry) => kindRank(entry.name) > 0);
 
-  return [...gameFiles, ...out];
+  return [...gameFiles, ...schedule(masters), ...schedule(others)];
 }
 
 export function masterlistFile(root: string): string {
@@ -296,21 +296,17 @@ export function masterlistFile(root: string): string {
 }
 
 async function download(url: string): Promise<string> {
-  const reply = await fetch(url, { redirect: "follow" });
+  const reply = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(20000) });
   if (!reply.ok) throw new Error(`The masterlist download failed (${reply.status}).`);
   const text = await reply.text();
   if (!text.includes("plugins:")) throw new Error("The masterlist file looks wrong.");
   return text;
 }
 
-/** Read the masterlist, and fetch a new copy when the saved one is old. */
+/** Fetch the masterlist now, so every sort uses the newest copy. A saved copy is the fallback. */
 export async function loadMasterlist(root: string): Promise<{ text: string; fresh: boolean }> {
   const file = masterlistFile(root);
   const saved = existsSync(file);
-  let age = Number.POSITIVE_INFINITY;
-  if (saved) age = Date.now() - statSync(file).mtimeMs;
-
-  if (saved && age < FRESH_MS) return { text: readFileSync(file, "utf8"), fresh: false };
 
   try {
     const text = await download(MASTERLIST_URL);
@@ -332,7 +328,7 @@ export async function sortWithRules(root: string, plugins: OrderEntry[]): Promis
   return {
     order,
     note: fresh
-      ? `Sorted ${order.length} Plugins With A Fresh Masterlist.`
+      ? `Sorted ${order.length} Plugins With The Newest Masterlist.`
       : `Sorted ${order.length} Plugins With The Saved Masterlist.`,
   };
 }

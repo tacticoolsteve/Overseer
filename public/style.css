@@ -422,6 +422,12 @@ select:focus {
   overflow: auto;
   line-height: 1.6;
   margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(31, 42, 48, 0.18);
+}
+
+.update-notes[hidden] {
+  display: none;
 }
 
 .hint.ok {

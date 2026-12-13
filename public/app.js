@@ -544,7 +544,11 @@ document.addEventListener("keydown", (event) => {
 });
 document.addEventListener("scroll", closeContextMenu, true);
 document.addEventListener("contextmenu", (event) => {
-  if (!event.target.closest("#mod-list .row-item, #download-list li, #view-downloads, #mods-pane")) {
+  if (
+    !event.target.closest(
+      "#mod-list .row-item, #plugin-list .row-item, #download-list li, #view-downloads, #mods-pane, #plugins-pane",
+    )
+  ) {
     closeContextMenu();
   }
 });
@@ -652,6 +656,11 @@ async function setPluginsOn(names, active) {
   );
 }
 
+async function deleteSeparator(name) {
+  state.selected.mods.delete(name);
+  await run(api("mods:separatorDelete", { name }), "Separator Deleted.");
+}
+
 async function clearOverwrite() {
   const yes = await askConfirm("Clear Overwrite?", "", "Clear");
   if (!yes) return;
@@ -696,11 +705,14 @@ $("mod-list").addEventListener("contextmenu", (event) => {
   }
   const mod = row ? state.data.profile.mods.find((one) => one.name === row.dataset.name) : null;
   if (!mod) return;
-  // A separator has one menu item: its own name and colour.
+  // A separator has its name, colour and delete.
   if (isSeparator(mod)) {
     event.preventDefault();
     if (!state.selected.mods.has(mod.name)) pickRow("mods", mod.name);
-    showContextMenu(event, [{ label: "Edit Separator", action: () => openSeparator(mod) }]);
+    showContextMenu(event, [
+      { label: "Edit Separator", action: () => openSeparator(mod) },
+      { label: "Delete Separator", danger: true, action: () => void deleteSeparator(mod.name) },
+    ]);
     return;
   }
   event.preventDefault();
@@ -736,6 +748,29 @@ $("mod-list").addEventListener("contextmenu", (event) => {
         ),
     },
     { label: "Uninstall" + count, danger: true, action: () => void uninstallMods(names) },
+  ]);
+});
+
+// A right click on a plugin turns it on or off. A game file always stays on.
+$("plugin-list").addEventListener("contextmenu", (event) => {
+  const row = event.target.closest(".row-item");
+  const plugin = row ? state.data.profile.plugins.find((one) => one.name === row.dataset.name) : null;
+  if (!plugin) return;
+  event.preventDefault();
+  if (!state.selected.plugins.has(plugin.name) || event.ctrlKey || event.metaKey) {
+    pickRow("plugins", plugin.name, pickMode(event));
+  } else {
+    state.list = "plugins";
+    paintSelection("plugins");
+  }
+  const names = picked("plugins", plugin.name);
+  const count = names.length > 1 ? ` ${names.length} Plugins` : "";
+  showContextMenu(event, [
+    {
+      label: (plugin.active ? "Disable" : "Enable") + count,
+      disabled: plugin.locked,
+      action: () => void setPluginsOn(names, !plugin.active),
+    },
   ]);
 });
 
@@ -1632,6 +1667,19 @@ async function checkSavedNexusKey() {
 let updateInfo = null;
 let updateReady = false;
 
+/** The release notes from the update file, as plain lines. */
+function paintUpdateNotes(text) {
+  const box = $("update-notes");
+  if (!box) return;
+  const clean = String(text ?? "")
+    .replace(/^#+[^\n]*$/gm, "")
+    .replace(/^- /gm, "• ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  box.textContent = clean;
+  box.hidden = !clean;
+}
+
 function showUpdateChip(info) {
   const chip = $("update-chip");
   if (info?.ok && info.available) {
@@ -1686,6 +1734,7 @@ async function checkUpdates(busy = false) {
 async function openUpdateDialog() {
   // Always ask the server, so a fresh release shows without a restart.
   updateReady = false;
+  paintUpdateNotes("");
   $("update-download").hidden = true;
   $("update-install").hidden = true;
   $("update-dialog").showModal();
@@ -1709,6 +1758,7 @@ $("update-download").addEventListener("click", async () => {
     updateReady = true;
     progress.hidden = true;
     $("update-line").textContent = `Version ${result.version} Is Downloaded.`;
+    paintUpdateNotes(result.notes);
     $("update-download").hidden = true;
     $("update-install").hidden = false;
     $("update-install").disabled = false;
@@ -1716,6 +1766,7 @@ $("update-download").addEventListener("click", async () => {
     progress.hidden = true;
     $("update-line").textContent = error.message;
     $("update-line").classList.add("bad");
+    paintUpdateNotes("");
     $("update-download").disabled = false;
   }
 });

@@ -197,7 +197,7 @@ export async function downloadUpdate(options: {
   feed: string;
   destDir: string;
   onProgress?: Progress;
-}): Promise<{ path: string; version: string; reused: boolean }> {
+}): Promise<{ path: string; version: string; reused: boolean; notes: string }> {
   const manifest = await readManifest(options.feed);
   const asset = resolveAsset(options.feed, manifest.url);
   const name = downloadName(asset, manifest.version);
@@ -208,7 +208,7 @@ export async function downloadUpdate(options: {
   if (existsSync(file)) {
     const sizeOk = !manifest.sizeBytes || statSync(file).size === manifest.sizeBytes;
     if (sizeOk && (!manifest.sha256 || digestOf(file) === manifest.sha256)) {
-      return { path: file, version: manifest.version, reused: true };
+      return { path: file, version: manifest.version, reused: true, notes: manifest.notes };
     }
     rmSync(file, { force: true });
   }
@@ -260,7 +260,7 @@ export async function downloadUpdate(options: {
     throw new Error("The update file is not complete. Try the download again.");
   }
   options.onProgress?.(received, total || received);
-  return { path: file, version: manifest.version, reused: false };
+  return { path: file, version: manifest.version, reused: false, notes: manifest.notes };
 }
 
 export const USER_FOLDERS = [
