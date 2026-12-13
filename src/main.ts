@@ -59,6 +59,7 @@ import {
 } from "./profiles";
 import { startVfs, writePluginsTxt } from "./vfs";
 import { sortByMasters } from "./sort";
+import { sortWithRules } from "./loot";
 import { hasTool, toolPath, usvfsDll } from "./resources";
 import { isOfficial, orderPlugins } from "./gamefiles";
 import { spawn } from "node:child_process";
@@ -1050,15 +1051,31 @@ function registerHandlers(): void {
     });
   });
 
-  handle("plugins:loot", () => {
+  handle("plugins:loot", async () => {
     const root = appRoot();
     const { profile, mods, settings, scan } = loadRootProfile();
-    const { files } = pluginFiles(settings, mods, scan);
     const before = profile.plugins.map((entry) => entry.name).join("\n");
-    profile.plugins = sortByMasters(profile.plugins, files);
-    const after = profile.plugins.map((entry) => entry.name).join("\n");
-    if (after !== before) saveProfile(root, profile);
-    return { ...buildState(), sortLog: `sorted ${profile.plugins.length} plugins` };
+
+    let order: OrderEntry[] | null = null;
+    let note = "";
+    try {
+      const result = await sortWithRules(root, profile.plugins);
+      order = result.order;
+      note = result.note;
+    } catch (error) {
+      note = (error as Error).message;
+    }
+
+    // No masterlist: keep the order valid by putting the masters first.
+    if (!order) {
+      const { files } = pluginFiles(settings, mods, scan);
+      order = sortByMasters(profile.plugins, files);
+      note = `${note} The Built-In Sort Ran Instead.`.trim();
+    }
+
+    profile.plugins = order;
+    if (order.map((entry) => entry.name).join("\n") !== before) saveProfile(root, profile);
+    return { ...buildState(), sortLog: note };
   });
 
   handle("profile:activate", (data) => {

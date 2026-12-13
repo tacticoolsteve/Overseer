@@ -15,14 +15,14 @@
         <div class="title-left">
           <span class="brand">
             <span class="wordmark">VAULT-TEC</span>
-            <span class="tagline">Prepared for the future</span>
+            <span class="tagline">Prepared For The Future</span>
           </span>
           <span class="title-split"></span>
           <h1 id="page-title">Mods</h1>
         </div>
 
         <div class="title-tools">
-          <button class="pill update-pill" id="update-chip" hidden>Update ready</button>
+          <button class="pill update-pill" id="update-chip" hidden>Update Ready</button>
 
           <div class="profile" id="profile">
             <button class="profile-button" id="profile-button" aria-haspopup="listbox" aria-expanded="false">
@@ -101,7 +101,7 @@
                   <button class="btn tiny ghost" id="btn-refresh" title="Refresh (F5)" aria-label="Refresh">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7" /><path d="M20 4v5h-5" /></svg>
                   </button>
-                  <input id="mod-filter" type="search" placeholder="Search mods" autocomplete="off" />
+                  <input id="mod-filter" type="search" placeholder="Search Mods" autocomplete="off" />
                 </div>
               </div>
 
@@ -111,7 +111,7 @@
 
               <div class="pane-body">
                 <ul class="list mods" id="mod-list"></ul>
-                <p class="empty" id="mods-empty">No mods yet. Install a .zip, .7z or .rar archive.</p>
+                <p class="empty" id="mods-empty">No Mods Yet. Install A .zip, .7z Or .rar Archive.</p>
               </div>
 
             </aside>
@@ -120,7 +120,7 @@
               <div class="pane-head">
                 <h2>Load Order <span class="tally" id="plugins-count">0</span></h2>
                 <div class="pane-tools">
-                  <input id="plugin-filter" type="search" placeholder="Search plugins" autocomplete="off" />
+                  <input id="plugin-filter" type="search" placeholder="Search Plugins" autocomplete="off" />
                 </div>
               </div>
 
@@ -145,10 +145,11 @@
               <div class="card">
                 <div class="card-head">
                   <h2>Downloads</h2>
-                  <input id="download-filter" type="search" placeholder="Search downloads" autocomplete="off" />
+                  <button class="btn small primary" id="btn-install-all" hidden>Install All</button>
+                  <input id="download-filter" type="search" placeholder="Search Downloads" autocomplete="off" />
                 </div>
                 <ul class="downloads" id="download-list"></ul>
-                <p class="empty" id="downloads-empty">Put archives in the downloads folder, then press Install.</p>
+                <p class="empty" id="downloads-empty">Put Archives In The Downloads Folder, Then Press Install.</p>
               </div>
             </div>
           </section>
@@ -175,7 +176,7 @@
                 <label class="field">
                   <span>API Key</span>
                   <span class="row">
-                    <input id="set-nexus" type="password" spellcheck="false" placeholder="Paste your personal API key" />
+                    <input id="set-nexus" type="password" spellcheck="false" placeholder="Paste Your Personal API Key" />
                     <button class="btn small ghost" id="btn-nexus-key">Get Key</button>
                   </span>
                 </label>
@@ -210,7 +211,7 @@
     </dialog>
 
     <dialog id="ask-dialog" class="dialog">
-      <h2 id="ask-title">Are you sure?</h2>
+      <h2 id="ask-title">Are You Sure?</h2>
       <p class="hint ask-message" id="ask-message"></p>
       <div class="actions">
         <button class="btn ghost" id="ask-cancel">Cancel</button>
@@ -219,7 +220,7 @@
     </dialog>
 
     <dialog id="name-dialog" class="dialog">
-      <h2 id="name-title">New profile</h2>
+      <h2 id="name-title">New Profile</h2>
       <label class="field">
         <span>Name</span>
         <input id="name-input" type="text" spellcheck="false" />
@@ -232,19 +233,19 @@
 
     <dialog id="update-dialog" class="dialog">
       <h2>Update</h2>
-      <p class="hint" id="update-line">Checking for updates…</p>
+      <p class="hint" id="update-line">Checking For Updates…</p>
       <div class="progress" id="update-progress" hidden><span></span></div>
       <div class="actions">
         <button class="btn ghost" id="update-close">Close</button>
         <button class="btn" id="update-download" hidden>Download</button>
-        <button class="btn primary" id="update-install" hidden>Restart and Install</button>
+        <button class="btn primary" id="update-install" hidden>Restart And Install</button>
       </div>
     </dialog>
 
     <div class="drop-zone" id="drop-zone" hidden>
       <div class="drop-card">
-        <span class="drop-title">Release to install</span>
-        <span class="drop-note">Zip, 7z or RAR archives only.</span>
+        <span class="drop-title">Release To Install</span>
+        <span class="drop-note">Zip, 7z Or RAR Archives Only.</span>
       </div>
     </div>
 

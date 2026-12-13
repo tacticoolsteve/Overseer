@@ -89,12 +89,12 @@ function versionBadge(mod) {
   const known = Boolean(mod.latest);
   const state = mod.updatesOff ? "off" : !known ? "" : sameVersion(mod.version, mod.latest) ? "ok" : "old";
   const hint = mod.updatesOff
-    ? "Update checks are off for this mod"
+    ? "Update Checks Are Off For This Mod"
     : !known
-      ? "Not checked with Nexus yet"
+      ? "Not Checked With Nexus Yet"
       : state === "ok"
-        ? "This is the newest version on Nexus"
-        : `Nexus has ${mod.latest}`;
+        ? "This Is The Newest Version On Nexus"
+        : `Nexus Has ${mod.latest}`;
   return `<em class="badge ver ${state}" title="${escapeHtml(hint)}">${escapeHtml(mod.version)}</em>`;
 }
 
@@ -108,7 +108,7 @@ function renderMods() {
 
   const overwrite = data.overwrite ?? { files: 0 };
   const overwriteBusy = overwrite.files > 0;
-  const overwriteRow = `<li class="row-item overwrite${overwriteBusy ? " has-files" : ""}" data-name="__overwrite" title="${overwriteBusy ? "The game wrote files here" : "Empty"}">
+  const overwriteRow = `<li class="row-item overwrite${overwriteBusy ? " has-files" : ""}" data-name="__overwrite" title="${overwriteBusy ? "The Game Wrote Files Here" : "Empty"}">
       <span class="ov-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h6.2l1.8 2.3H21v10.7H3z" /></svg></span>
       <span class="prio">–</span>
       <span class="name">Overwrite</span>
@@ -118,10 +118,10 @@ function renderMods() {
 
   const rows = mods.map((mod) => {
     const badges = [];
-    if (mod.category) badges.push(`<em class="badge cat" title="Nexus category">${escapeHtml(mod.category)}</em>`);
+    if (mod.category) badges.push(`<em class="badge cat" title="Nexus Category">${escapeHtml(mod.category)}</em>`);
     badges.push(versionBadge(mod));
-    if (mod.conflictCount) badges.push(`<em class="badge warn" title="Files another mod also has">⚡ ${mod.conflictCount}</em>`);
-    if (!mod.onDisk) badges.push('<em class="badge warn">missing</em>');
+    if (mod.conflictCount) badges.push(`<em class="badge warn" title="Files Another Mod Also Has">⚡ ${mod.conflictCount}</em>`);
+    if (!mod.onDisk) badges.push('<em class="badge warn">Missing</em>');
     const picked = state.selected.mods.has(mod.name) ? " is-selected" : "";
     return `<li class="row-item ${mod.enabled ? "on" : "off"}${picked}" draggable="${filter ? "false" : "true"}" data-name="${escapeHtml(mod.name)}">
       <label class="tick"><input type="checkbox" data-act="toggle"${mod.enabled ? " checked" : ""} /></label>
@@ -129,7 +129,7 @@ function renderMods() {
       <span class="name" title="${escapeHtml(mod.name)}">${escapeHtml(mod.name)}</span>
       <span class="badges">${badges.join("")}</span>
       <span class="row-actions">
-        <button data-act="delete" class="danger" title="Delete the files">✕</button>
+        <button data-act="delete" class="danger" title="Delete The Files">✕</button>
       </span>
     </li>`;
   });
@@ -151,16 +151,16 @@ function renderPlugins() {
   const rows = plugins.map((plugin, index) => {
     const locked = Boolean(plugin.locked);
     const badges = [];
-    if (plugin.light) badges.push('<em class="badge light">light</em>');
+    if (plugin.light) badges.push('<em class="badge light">Light</em>');
     const found = problems.get(plugin.name.toLowerCase()) ?? [];
     const bad = found.filter((problem) => problem.level === "error").length;
     if (bad) badges.push(`<em class="badge warn" title="${escapeHtml(found[0].message)}">!</em>`);
-    if (plugin.missing) badges.push('<em class="badge warn">no file</em>');
+    if (plugin.missing) badges.push('<em class="badge warn">No File</em>');
     const mark = locked
-      ? `<span class="lock" title="Game file. It always stays on."><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2" /><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" /></svg></span>`
+      ? `<span class="lock" title="Game File. It Always Stays On."><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2" /><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" /></svg></span>`
       : `<label class="tick"><input type="checkbox" data-act="toggle"${plugin.active ? " checked" : ""} /></label>`;
     const picked = state.selected.plugins.has(plugin.name) ? " is-selected" : "";
-    return `<li class="row-item ${plugin.active ? "on" : "off"}${locked ? " locked" : ""}${picked}" draggable="${filter || locked ? "false" : "true"}" data-name="${escapeHtml(plugin.name)}"${locked ? ' title="Game file. It always stays on."' : ""}>
+    return `<li class="row-item ${plugin.active ? "on" : "off"}${locked ? " locked" : ""}${picked}" draggable="${filter || locked ? "false" : "true"}" data-name="${escapeHtml(plugin.name)}"${locked ? ' title="Game File. It Always Stays On."' : ""}>
       ${mark}
       <span class="prio">${index + 1}</span>
       <span class="name">${escapeHtml(plugin.name)}</span>
@@ -189,8 +189,8 @@ function renderDownloads() {
 
   $("downloads-empty").hidden = files.length > 0;
   $("downloads-empty").textContent = data.downloads.length
-    ? "No download matches your search."
-    : "Put archives in the downloads folder, then press Install.";
+    ? "No Download Matches Your Search."
+    : "Put Archives In The Downloads Folder, Then Press Install.";
   $("download-list").innerHTML = files
     .map((file) => {
       const installed = Boolean(file.installed);
@@ -205,11 +205,12 @@ function renderDownloads() {
         </span>
         <span class="spacer"></span>
         ${installed
-          ? '<span class="badge done">installed</span>'
+          ? '<span class="badge done">Installed</span>'
           : `<button class="btn tiny" data-install="${escapeHtml(file.name)}" data-title="${escapeHtml(file.title)}">Install</button>`}
       </li>`;
     })
     .join("");
+  refreshInstallAll();
 }
 
 function renderSettings() {
@@ -364,14 +365,14 @@ async function deleteMods(names) {
   const yes = await askConfirm(
     many ? `Delete ${names.length} Mods?` : "Delete This Mod?",
     many
-      ? `${names.length} mods go to the Recycle Bin. Their rows leave this profile.`
-      : `"${names[0]}" goes to the Recycle Bin. Its row leaves this profile.`,
+      ? `${names.length} Mods Go To The Recycle Bin. Their Rows Leave This Profile.`
+      : `"${names[0]}" Goes To The Recycle Bin. Its Row Leaves This Profile.`,
   );
   if (!yes) return;
   for (const name of names) state.selected.mods.delete(name);
   await run(
     callEach("mods:delete", names),
-    many ? `${names.length} mods are in the Recycle Bin.` : `${names[0]} is in the Recycle Bin.`,
+    many ? `${names.length} Mods Are In The Recycle Bin.` : `${names[0]} Is In The Recycle Bin.`,
   );
 }
 
@@ -381,14 +382,14 @@ async function deleteDownloads(names) {
   const yes = await askConfirm(
     many ? `Delete ${names.length} Archives?` : "Delete This Archive?",
     many
-      ? `${names.length} archives go to the Recycle Bin. Installed mods stay.`
-      : `"${names[0]}" goes to the Recycle Bin. A mod that is already installed stays.`,
+      ? `${names.length} Archives Go To The Recycle Bin. Installed Mods Stay.`
+      : `"${names[0]}" Goes To The Recycle Bin. A Mod That Is Already Installed Stays.`,
   );
   if (!yes) return;
   for (const name of names) state.selected.downloads.delete(name);
   await run(
     callEach("downloads:delete", names),
-    many ? `${names.length} archives are in the Recycle Bin.` : `${names[0]} is in the Recycle Bin.`,
+    many ? `${names.length} Archives Are In The Recycle Bin.` : `${names[0]} Is In The Recycle Bin.`,
   );
 }
 
@@ -397,7 +398,7 @@ async function setModsOn(names, enabled) {
   const many = names.length > 1;
   await run(
     callEach("mods:toggle", names, { enabled }),
-    many ? `${names.length} mods are ${enabled ? "on" : "off"}.` : "",
+    many ? `${names.length} Mods Are ${enabled ? "On" : "Off"}.` : "",
   );
 }
 
@@ -406,7 +407,7 @@ async function setPluginsOn(names, active) {
   const many = names.length > 1;
   await run(
     callEach("plugins:toggle", names, { active }),
-    many ? `${names.length} plugins are ${active ? "on" : "off"}.` : "",
+    many ? `${names.length} Plugins Are ${active ? "On" : "Off"}.` : "",
   );
 }
 
@@ -465,7 +466,7 @@ $("mod-list").addEventListener("contextmenu", (event) => {
       action: () =>
         run(
           api("mods:updatesOff", { name: mod.name, off: !mod.updatesOff }),
-          mod.updatesOff ? "Update checks are on." : "Update checks are off.",
+          mod.updatesOff ? "Update Checks Are On." : "Update Checks Are Off.",
         ),
     },
     { label: "Delete" + count, danger: true, action: () => void deleteMods(names) },
@@ -657,7 +658,7 @@ window.addEventListener("drop", async (event) => {
     .map((file) => window.vault.pathForFile(file))
     .filter((path) => Boolean(path) && ARCHIVE_NAME.test(path));
   if (!paths.length) {
-    toast("Drop a .zip, .7z or .rar archive.", true);
+    toast("Drop A .zip, .7z Or .rar Archive.", true);
     return;
   }
 
@@ -673,7 +674,7 @@ window.addEventListener("drop", async (event) => {
   }
   render();
   if (done) {
-    toast(`${done} ${done === 1 ? "archive" : "archives"} installed.`);
+    toast(`${done} ${done === 1 ? "Archive" : "Archives"} Installed.`);
     refreshTags();
   }
 });
@@ -723,7 +724,7 @@ function showFomod(payload) {
           </section>`,
         )
         .join("")
-    : '<p class="hint">This archive has no install options. Press Install to add all its files.</p>';
+    : '<p class="hint">This Archive Has No Install Options. Press Install To Add All Its Files.</p>';
 
   return new Promise((resolve) => {
     const finish = async (ok) => {
@@ -793,7 +794,7 @@ $("btn-install").addEventListener("click", async () => {
       if (await installOne(path)) done += 1;
     }
     if (done) {
-      toast(`${done} ${done === 1 ? "archive" : "archives"} installed.`);
+      toast(`${done} ${done === 1 ? "Archive" : "Archives"} Installed.`);
       refreshTags();
     }
   } catch (error) {
@@ -812,6 +813,60 @@ $("download-list").addEventListener("click", async (event) => {
   }
 });
 
+// ---------- install all ----------
+
+let installAllBusy = false;
+let installAllDone = 0;
+let installAllTotal = 0;
+
+/** Every archive in Downloads that is not installed yet. */
+function installAllTargets() {
+  return (state.data?.downloads ?? []).filter((file) => !file.installed);
+}
+
+function refreshInstallAll() {
+  const button = $("btn-install-all");
+  if (!button) return;
+  const count = installAllTargets().length;
+  button.hidden = count === 0 && !installAllBusy;
+  button.disabled = installAllBusy;
+  button.textContent = installAllBusy
+    ? `Installing ${Math.min(installAllDone + 1, installAllTotal)} Of ${installAllTotal}`
+    : "Install All";
+}
+
+$("btn-install-all").addEventListener("click", async () => {
+  if (installAllBusy) return;
+  const targets = installAllTargets();
+  if (!targets.length) return;
+
+  installAllBusy = true;
+  installAllDone = 0;
+  installAllTotal = targets.length;
+  refreshInstallAll();
+
+  for (const file of targets) {
+    toast(`Installing ${file.title}…`);
+    refreshInstallAll();
+    try {
+      // An archive with install options asks the user first, then carries on.
+      if (await installOne(file.name, file.title)) installAllDone += 1;
+    } catch (error) {
+      toast(`${file.title}: ${error.message}`, true);
+    }
+  }
+
+  installAllBusy = false;
+  render();
+  if (installAllDone) refreshTags();
+  toast(
+    installAllDone === installAllTotal
+      ? `${installAllTotal} ${installAllTotal === 1 ? "Archive" : "Archives"} Installed.`
+      : `${installAllDone} Of ${installAllTotal} Archives Installed.`,
+    installAllDone !== installAllTotal,
+  );
+});
+
 // ---------- load order tools ----------
 
 $("btn-loot").addEventListener("click", async () => {
@@ -819,12 +874,12 @@ $("btn-loot").addEventListener("click", async () => {
   button.disabled = true;
   const label = button.textContent;
   button.textContent = "Sorting…";
-  toast("Sorting the load order…");
+  toast("Sorting The Load Order…");
   try {
     const result = await api("plugins:loot");
     state.data = result;
     render();
-    toast(`Sorted ${result.profile.plugins.length} plugins.`);
+    toast(result.sortLog || `Sorted ${result.profile.plugins.length} Plugins.`);
   } catch (error) {
     toast(error.message, true);
   } finally {
@@ -845,7 +900,7 @@ $("btn-conflicts").addEventListener("click", () => {
           </li>`,
         )
         .join("")
-    : '<li class="hint">No file conflicts between the enabled mods.</li>';
+    : '<li class="hint">No File Conflicts Between The Enabled Mods.</li>';
   $("conflict-dialog").showModal();
 });
 
@@ -885,7 +940,7 @@ window.vault.onStateChanged(() => {
 });
 
 window.vault.onLaunchEnded(() => {
-  toast("The game has stopped.");
+  toast("The Game Has Stopped.");
   api("state")
     .then((data) => {
       state.data = data;
@@ -912,7 +967,7 @@ $("profile-list").addEventListener("click", (event) => {
   if (!item) return;
   setProfileMenu(false);
   if (item.dataset.profile === state.data.profile.name) return;
-  run(api("profile:activate", { name: item.dataset.profile }), `Profile ${item.dataset.profile} is on.`);
+  run(api("profile:activate", { name: item.dataset.profile }), `Profile ${item.dataset.profile} Is On.`);
 });
 
 document.addEventListener("click", (event) => {
@@ -943,20 +998,20 @@ $("name-ok").addEventListener("click", async () => {
   const value = $("name-input").value.trim();
   $("name-dialog").close();
   if (!value) return;
-  if (nameAction === "create") run(api("profile:create", { name: value }), `Profile ${value} created.`);
+  if (nameAction === "create") run(api("profile:create", { name: value }), `Profile ${value} Created.`);
   if (nameAction === "rename") {
     const target = renameTarget;
     renameTarget = "";
     const result = await run(api("mods:rename", { name: target, newName: value }));
-    if (result) toast(`Renamed to ${value}.`);
+    if (result) toast(`Renamed To ${value}.`);
   }
   if (nameAction === "delete") {
     const yes = await askConfirm(
       "Delete This Profile?",
-      `The profile "${value}" is removed. The mods stay on disk.`,
+      `The Profile "${value}" Is Removed. The Mods Stay On Disk.`,
     );
     if (!yes) return;
-    run(api("profile:delete", { name: value }), `Profile ${value} deleted.`);
+    run(api("profile:delete", { name: value }), `Profile ${value} Deleted.`);
   }
 });
 
@@ -1023,7 +1078,7 @@ $("btn-save-settings").addEventListener("click", async () => {
     const result = await api("settings", { gameDir: $("set-game").value });
     state.data = result;
     render();
-    toast(result.checks.ok ? "Game folder saved." : "Saved. Check the note.", !result.checks.ok);
+    toast(result.checks.ok ? "Game Folder Saved." : "Saved. Check The Note.", !result.checks.ok);
   } catch (error) {
     toast(error.message, true);
   }
@@ -1070,15 +1125,15 @@ function renderUpdate(info, busy = "") {
   line.classList.remove("ok", "bad");
   if (busy) line.textContent = busy;
   else if (!info?.ok) {
-    line.textContent = info?.error ?? "The update check failed.";
+    line.textContent = info?.error ?? "The Update Check Failed.";
     line.classList.add("bad");
   } else if (info.available) {
-    line.textContent = `Version ${info.version} is ready. You have ${info.currentVersion}.`;
+    line.textContent = `Version ${info.version} Is Ready. You Have ${info.currentVersion}.`;
   } else if (info.stale) {
-    line.textContent = `You have ${info.currentVersion}. The update file lists ${info.version}, so it has no newer version for you.`;
+    line.textContent = `You Have ${info.currentVersion}. The Update File Lists ${info.version}, So It Has No Newer Version For You.`;
     line.classList.add("bad");
   } else {
-    line.textContent = `You have the newest version (${info.currentVersion}).`;
+    line.textContent = `You Have The Newest Version (${info.currentVersion}).`;
     line.classList.add("ok");
   }
 
@@ -1094,7 +1149,7 @@ function renderUpdate(info, busy = "") {
 }
 
 async function checkUpdates(busy = false) {
-  if (busy) renderUpdate(null, "Checking for updates…");
+  if (busy) renderUpdate(null, "Checking For Updates…");
   try {
     const info = await api("update:check");
     renderUpdate(info);
@@ -1144,7 +1199,7 @@ $("update-download").addEventListener("click", async () => {
 
 window.vault.onNxmStart(() => {
   showView("downloads");
-  toast("Downloading from Nexus…");
+  toast("Downloading From Nexus…");
 });
 
 window.vault.onNxmProgress(({ percent }) => {
@@ -1156,7 +1211,7 @@ window.vault.onNxmDone(async ({ name }) => {
     state.data = await api("state");
     render();
     showView("downloads");
-    toast(`${name} is in Downloads. Press Install.`);
+    toast(`${name} Is In Downloads. Press Install.`);
   } catch (error) {
     toast(error.message, true);
   }
@@ -1174,7 +1229,7 @@ $("update-install").addEventListener("click", async () => {
   $("update-line").textContent = "Vault Manager Closes And The Update Installs.";
   try {
     await api("update:install");
-    toast("The update installs now. The app starts again when it is done.");
+    toast("The Update Installs Now. The App Starts Again When It Is Done.");
   } catch (error) {
     $("update-install").disabled = false;
     $("update-line").textContent = error.message;

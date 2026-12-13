@@ -1,0 +1,322 @@
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { officialRank } from "./gamefiles";
+import type { OrderEntry } from "./plugins";
+
+/**
+ * Sort a load order with LOOT's Fallout 4 masterlist.
+ * The masterlist file holds the groups and the rules for each plugin, so the
+ * app does not need LOOT itself.
+ */
+
+const MASTERLIST_URL = "https://raw.githubusercontent.com/loot/fallout4/v0.26/masterlist.yaml";
+const FRESH_MS = 7 * 24 * 60 * 60 * 1000;
+
+export type GroupDef = { name: string; after: string[] };
+
+export type Rule = {
+  name: string;
+  regex: RegExp | null;
+  group: string;
+  after: string[];
+  req: string[];
+};
+
+export type Masterlist = { groups: GroupDef[]; rules: Rule[] };
+
+function stripComment(value: string): string {
+  const cut = value.search(/\s#/);
+  return (cut >= 0 ? value.slice(0, cut) : value).trim();
+}
+
+/** Read one YAML value: drop quotes, keep the text. */
+function scalar(raw: string): string {
+  let value = stripComment(raw);
+  if (value.length >= 2) {
+    const first = value[0];
+    const last = value[value.length - 1];
+    if ((first === "'" && last === "'") || (first === '"' && last === '"')) {
+      value = value.slice(1, -1);
+      value = first === "'" ? value.replace(/''/g, "'") : value.replace(/\\"/g, '"');
+    }
+  }
+  return value.trim();
+}
+
+function inlineList(raw: string): string[] {
+  const text = stripComment(raw);
+  if (!text.startsWith("[") || !text.endsWith("]")) return [];
+  return text
+    .slice(1, -1)
+    .split(",")
+    .map((one) => scalar(one))
+    .filter(Boolean);
+}
+
+/** A group name may be an anchor (`*dlcGroup`) or plain text. */
+function groupName(raw: string, anchors: Map<string, string>): string {
+  const value = scalar(raw);
+  if (value.startsWith("*")) return anchors.get(value.slice(1).trim()) ?? "";
+  return value;
+}
+
+export function parseMasterlist(text: string): Masterlist {
+  const anchors = new Map<string, string>();
+  const groups: GroupDef[] = [];
+  const rules: Rule[] = [];
+  const lines = text.split(/\r?\n/);
+
+  let section = "";
+  let index = 0;
+
+  while (index < lines.length) {
+    const line = lines[index];
+    const trimmed = line.trim();
+
+    // The file has other top level sections; only these two matter.
+    if (/^[A-Za-z_]+:/.test(line)) {
+      section = line.slice(0, line.indexOf(":")).trim();
+      index += 1;
+      continue;
+    }
+
+    if (section === "groups" && /^\s*-\s+name:/.test(line)) {
+      const rest = line.replace(/^\s*-\s+name:/, "");
+      const anchor = rest.match(/^\s*&([A-Za-z0-9_]+)\s*(.*)$/);
+      const name = anchor ? scalar(anchor[2]) : scalar(rest);
+      if (anchor) anchors.set(anchor[1], name);
+
+      const group: GroupDef = { name, after: [] };
+      index += 1;
+      // `after: [ *one, *two ]` or a block list under it.
+      while (index < lines.length && /^\s{4,}\S/.test(lines[index]) && !/^\s*-\s+name:/.test(lines[index])) {
+        const field = lines[index];
+        const after = field.match(/^\s+after:\s*(.*)$/);
+        if (after) {
+          group.after = inlineList(after[1]).map((one) => groupName(one, anchors)).filter(Boolean);
+          index += 1;
+          while (index < lines.length && /^\s{6,}-\s+/.test(lines[index])) {
+            const item = groupName(lines[index].replace(/^\s*-\s+/, ""), anchors);
+            if (item) group.after.push(item);
+            index += 1;
+          }
+          continue;
+        }
+        index += 1;
+      }
+      groups.push(group);
+      continue;
+    }
+
+    if (section === "plugins" && /^\s{2}-\s+name:/.test(line)) {
+      const rule: Rule = { name: scalar(line.replace(/^\s*-\s+name:/, "")), regex: null, group: "", after: [], req: [] };
+      try {
+        rule.regex = new RegExp(`^(?:${rule.name})$`, "i");
+      } catch {
+        rule.regex = null;
+      }
+
+      index += 1;
+      while (index < lines.length) {
+        const field = lines[index];
+        if (/^\s{2}-\s+name:/.test(field) || /^[A-Za-z_]+:/.test(field)) break;
+        const group = field.match(/^\s+group:\s*(.*)$/);
+        if (group) {
+          rule.group = groupName(group[1], anchors);
+          index += 1;
+          continue;
+        }
+        const list = field.match(/^\s+(after|req):\s*(.*)$/);
+        if (list) {
+          const names = inlineList(list[2]).map((one) => scalar(one)).filter(Boolean);
+          index += 1;
+          while (index < lines.length && /^\s{6,}-\s+/.test(lines[index])) {
+            const item = scalar(lines[index].replace(/^\s*-\s+/, ""));
+            if (item) names.push(item);
+            index += 1;
+          }
+          if (list[1] === "after") rule.after.push(...names);
+          else rule.req.push(...names);
+          continue;
+        }
+        const more = field.match(/^\s+(after|req):\s*$/);
+        if (more) {
+          index += 1;
+          continue;
+        }
+        index += 1;
+      }
+      rules.push(rule);
+      continue;
+    }
+
+    index += 1;
+  }
+
+  return { groups, rules };
+}
+
+/** Rank each group so that a group comes after the groups it lists. */
+export function groupRanks(groups: GroupDef[]): Map<string, number> {
+  const defs = new Map(groups.map((group) => [group.name.toLowerCase(), group]));
+  const ranks = new Map<string, number>();
+
+  const rankOf = (name: string, seen: Set<string>): number => {
+    const key = name.toLowerCase();
+    const known = ranks.get(key);
+    if (known !== undefined) return known;
+    const def = defs.get(key);
+    if (!def || seen.has(key)) return 0;
+    seen.add(key);
+    let rank = 0;
+    for (const before of def.after) rank = Math.max(rank, rankOf(before, seen) + 1);
+    seen.delete(key);
+    ranks.set(key, rank);
+    return rank;
+  };
+
+  for (const group of groups) rankOf(group.name, new Set());
+  return ranks;
+}
+
+/** The rule that fits a plugin best: an exact name first, then the last pattern. */
+export function ruleFor(name: string, rules: Rule[]): Rule | null {
+  let best: Rule | null = null;
+  let bestScore = 0;
+  const lower = name.toLowerCase();
+  for (const rule of rules) {
+    if (!rule.regex || !rule.regex.test(name)) continue;
+    const score = rule.name.toLowerCase() === lower ? 2 : 1;
+    if (score >= bestScore) {
+      best = rule;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+function resolvesTo(raw: string, names: string[]): string[] {
+  const lower = raw.toLowerCase();
+  const exact = names.filter((one) => one.toLowerCase() === lower);
+  if (exact.length) return exact;
+  let test: RegExp | null = null;
+  try {
+    test = new RegExp(`^(?:${raw})$`, "i");
+  } catch {
+    return [];
+  }
+  return names.filter((one) => test?.test(one));
+}
+
+/**
+ * Put the plugins in masterlist order.
+ * Groups come first, then the `after` and `req` rules, then the old order.
+ */
+export function sortWithMasterlist(plugins: OrderEntry[], master: Masterlist): OrderEntry[] {
+  if (plugins.length < 2) return plugins;
+
+  // The base game files always come first, in the order the game gave them.
+  const gameFiles = plugins.filter((entry) => officialRank(entry.name) < 10);
+  const modPlugins = plugins.filter((entry) => officialRank(entry.name) >= 10);
+
+  const ranks = groupRanks(master.groups);
+  const defaultRank = ranks.get("default") ?? 0;
+  const names = modPlugins.map((entry) => entry.name);
+
+  const nodes = modPlugins.map((entry, position) => {
+    const rule = ruleFor(entry.name, master.rules);
+    const rank = rule?.group ? ranks.get(rule.group.toLowerCase()) ?? defaultRank : defaultRank;
+    return {
+      entry,
+      key: entry.name.toLowerCase(),
+      rank,
+      position,
+      after: rule?.after ?? [],
+      req: rule?.req ?? [],
+    };
+  });
+
+  const byKey = new Map(nodes.map((node) => [node.key, node]));
+  const needs = new Map<string, Set<string>>();
+  for (const node of nodes) {
+    const set = new Set<string>();
+    for (const raw of [...node.req, ...node.after]) {
+      for (const name of resolvesTo(raw, names)) {
+        const key = name.toLowerCase();
+        if (key !== node.key && byKey.has(key)) set.add(key);
+      }
+    }
+    needs.set(node.key, set);
+  }
+
+
+  const remaining = new Set(nodes.map((node) => node.key));
+  const out: OrderEntry[] = [];
+
+  const pick = (): (typeof nodes)[number] | null => {
+    const ready = [...remaining]
+      .map((key) => byKey.get(key))
+      .filter((node): node is (typeof nodes)[number] => Boolean(node))
+      // A plugin may go next when none of its masters are still waiting.
+      .filter((node) => [...(needs.get(node.key) ?? [])].every((key) => !remaining.has(key)));
+    const pool = ready.length ? ready : [...remaining].map((key) => byKey.get(key)).filter(Boolean) as (typeof nodes)[number][];
+    if (!pool.length) return null;
+    pool.sort((left, right) => left.rank - right.rank || left.position - right.position);
+    return pool[0] ?? null;
+  };
+
+  while (remaining.size) {
+    const next = pick();
+    if (!next) break;
+    remaining.delete(next.key);
+    out.push(next.entry);
+  }
+
+  return [...gameFiles, ...out];
+}
+
+export function masterlistFile(root: string): string {
+  return join(root, "data", "loot", "masterlist.yaml");
+}
+
+async function download(url: string): Promise<string> {
+  const reply = await fetch(url, { redirect: "follow" });
+  if (!reply.ok) throw new Error(`The masterlist download failed (${reply.status}).`);
+  const text = await reply.text();
+  if (!text.includes("plugins:")) throw new Error("The masterlist file looks wrong.");
+  return text;
+}
+
+/** Read the masterlist, and fetch a new copy when the saved one is old. */
+export async function loadMasterlist(root: string): Promise<{ text: string; fresh: boolean }> {
+  const file = masterlistFile(root);
+  const saved = existsSync(file);
+  let age = Number.POSITIVE_INFINITY;
+  if (saved) age = Date.now() - statSync(file).mtimeMs;
+
+  if (saved && age < FRESH_MS) return { text: readFileSync(file, "utf8"), fresh: false };
+
+  try {
+    const text = await download(MASTERLIST_URL);
+    mkdirSync(join(root, "data", "loot"), { recursive: true });
+    writeFileSync(file, text, "utf8");
+    return { text, fresh: true };
+  } catch (error) {
+    if (saved) return { text: readFileSync(file, "utf8"), fresh: false };
+    throw error;
+  }
+}
+
+/** Sort the load order with the masterlist. Throws when there is no masterlist at all. */
+export async function sortWithRules(root: string, plugins: OrderEntry[]): Promise<{ order: OrderEntry[]; note: string }> {
+  const { text, fresh } = await loadMasterlist(root);
+  const master = parseMasterlist(text);
+  if (!master.rules.length) throw new Error("The masterlist file is empty.");
+  const order = sortWithMasterlist(plugins, master);
+  return {
+    order,
+    note: fresh
+      ? `Sorted ${order.length} Plugins With A Fresh Masterlist.`
+      : `Sorted ${order.length} Plugins With The Saved Masterlist.`,
+  };
+}

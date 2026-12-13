@@ -1051,6 +1051,17 @@ main {
   width: 230px;
 }
 
+/* The Install All button sits next to the downloads search box. */
+#btn-install-all {
+  margin-left: auto;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+#btn-install-all + #download-filter {
+  margin-left: 8px;
+}
+
 .field {
   display: flex;
   flex-direction: column;
