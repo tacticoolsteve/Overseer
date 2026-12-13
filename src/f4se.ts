@@ -1,4 +1,12 @@
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { join, basename } from "node:path";
 import { spawnSync } from "node:child_process";
 import { Readable } from "node:stream";
@@ -62,13 +70,27 @@ function modWithLoader(mods: ModInfo[]): ModInfo | undefined {
  * The mod keeps the only real copy: the files go in before the launch and come
  * out when the game ends, and an own copy in the game folder always wins.
  */
+/** Two files with the same bytes. Used to spot a copy an earlier run left. */
+function sameFile(left: string, right: string): boolean {
+  try {
+    if (statSync(left).size !== statSync(right).size) return false;
+    return readFileSync(left).equals(readFileSync(right));
+  } catch {
+    return false;
+  }
+}
+
 function placeLoader(modPath: string, gameDir: string): { loader: string; added: string[] } {
   const added: string[] = [];
   for (const entry of readdirSync(modPath, { withFileTypes: true })) {
     if (!entry.isFile() || !/^f4se.*\.(exe|dll)$/i.test(entry.name)) continue;
     const dest = join(gameDir, entry.name);
-    if (existsSync(dest)) continue;
-    copyFileSync(join(modPath, entry.name), dest);
+    const from = join(modPath, entry.name);
+    const there = existsSync(dest);
+    // A copy with the same bytes is a leftover from an earlier run, and it goes
+    // with this one. A copy with other bytes is the user's, so it stays.
+    if (there && !sameFile(from, dest)) continue;
+    if (!there) copyFileSync(from, dest);
     added.push(dest);
   }
   const loader = join(gameDir, "f4se_loader.exe");
@@ -78,13 +100,20 @@ function placeLoader(modPath: string, gameDir: string): { loader: string; added:
 
 /** Take the loader files out again, so the game folder keeps no extra copy. */
 export function clearLoader(added: string[]): void {
-  for (const path of added) {
-    try {
-      rmSync(path, { force: true });
-    } catch {
-      /* a file the game still holds goes on the next launch */
+  if (!added.length) return;
+  // Windows can hold a file for a moment after the game closes, so try again.
+  const remove = (): void => {
+    for (const path of added) {
+      try {
+        rmSync(path, { force: true });
+      } catch {
+        /* a file the game still holds goes on the next try */
+      }
     }
-  }
+  };
+  remove();
+  setTimeout(remove, 1200);
+  setTimeout(remove, 3000);
 }
 
 async function apiGet<T>(path: string, key: string): Promise<T> {

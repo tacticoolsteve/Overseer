@@ -1,3 +1,9 @@
+# 0.16.11
+
+## Script Extender
+- A loader or dll that an older version left in the game folder now goes with the launch. The folder is clean when the game stops.
+- A copy with other bytes is yours, so it stays.
+
 # 0.16.10
 
 ## Script Extender
