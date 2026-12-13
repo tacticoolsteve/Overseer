@@ -300,6 +300,18 @@ function renderPlugins() {
     : "";
 }
 
+/** The tag a download row shows: Installed, Uninstalled or Downloaded. */
+function downloadTag(file) {
+  return file.state || (file.installed ? "installed" : "downloaded");
+}
+
+/** The names of the visible archives that carry one tag. */
+function downloadsWithTag(tag) {
+  return (state.data?.downloads ?? [])
+    .filter((one) => !one.hidden && downloadTag(one) === tag)
+    .map((one) => one.name);
+}
+
 function renderDownloads() {
   const data = state.data;
   const filter = state.downloadFilter.toLowerCase();
@@ -320,16 +332,17 @@ function renderDownloads() {
     ? `${hiddenCount} Hidden ${hiddenCount === 1 ? "File" : "Files"}`
     : "";
 
+  // A list that is empty only because every archive is hidden needs no note.
+  const allHidden =
+    data.downloads.length > 0 && !state.showHidden && data.downloads.every((file) => file.hidden);
   const empty = $("downloads-empty");
-  empty.hidden = files.length > 0;
+  empty.hidden = files.length > 0 || allHidden;
   empty.textContent = !data.downloads.length
     ? "Put Archives In The Downloads Folder, Then Double Click One To Install."
-    : hiddenCount && !state.showHidden
-      ? "Every Archive Here Is Hidden. Turn On Hidden Files To See Them."
-      : "No Download Matches Your Search.";
+    : "No Download Matches Your Search.";
   $("download-list").innerHTML = files
     .map((file) => {
-      const tag = file.state || (file.installed ? "installed" : "downloaded");
+      const tag = downloadTag(file);
       const label = tag === "installed" ? "Installed" : tag === "uninstalled" ? "Uninstalled" : "Downloaded";
       const meta = [];
       if (file.version) meta.push(`v${escapeHtml(file.version)}`);
@@ -571,7 +584,17 @@ $("view-downloads").addEventListener("contextmenu", (event) => {
   const all = state.data?.downloads ?? [];
   const toHide = all.filter((one) => !one.hidden).map((one) => one.name);
   const toShow = all.filter((one) => one.hidden).map((one) => one.name);
+  const installed = downloadsWithTag("installed");
+  const uninstalled = downloadsWithTag("uninstalled");
+  const downloaded = downloadsWithTag("downloaded");
   showContextMenu(event, [
+    { label: "Hide Installed", disabled: !installed.length, action: () => void setHidden(installed, true) },
+    {
+      label: "Hide Uninstalled",
+      disabled: !uninstalled.length,
+      action: () => void setHidden(uninstalled, true),
+    },
+    { label: "Hide Downloaded", disabled: !downloaded.length, action: () => void setHidden(downloaded, true) },
     { label: "Hide All", disabled: !toHide.length, action: () => void setHidden(toHide, true) },
     { label: "Un-Hide All", disabled: !toShow.length, action: () => void setHidden(toShow, false) },
   ]);
@@ -784,6 +807,9 @@ $("download-list").addEventListener("contextmenu", (event) => {
   const hidden = Boolean(file.hidden);
   const toHide = state.data.downloads.filter((one) => !one.hidden).map((one) => one.name);
   const toShow = state.data.downloads.filter((one) => one.hidden).map((one) => one.name);
+  const installed = downloadsWithTag("installed");
+  const uninstalled = downloadsWithTag("uninstalled");
+  const downloaded = downloadsWithTag("downloaded");
   showContextMenu(event, [
     { label: "Visit On Nexus Mods", action: () => visitNexus(file.nexusId, file.title) },
     { label: "Show In Folder", action: () => showInFolder("downloads", file.name) },
@@ -798,6 +824,13 @@ $("download-list").addEventListener("contextmenu", (event) => {
       ? { label: "Uninstall", danger: true, action: () => void uninstallMods([file.installed]) }
       : null,
     { label: hidden ? "Un-Hide" : "Hide", action: () => void setHidden([file.name], !hidden) },
+    { label: "Hide Installed", disabled: !installed.length, action: () => void setHidden(installed, true) },
+    {
+      label: "Hide Uninstalled",
+      disabled: !uninstalled.length,
+      action: () => void setHidden(uninstalled, true),
+    },
+    { label: "Hide Downloaded", disabled: !downloaded.length, action: () => void setHidden(downloaded, true) },
     { label: "Hide All", disabled: !toHide.length, action: () => void setHidden(toHide, true) },
     { label: "Un-Hide All", disabled: !toShow.length, action: () => void setHidden(toShow, false) },
     { label: "Delete", danger: true, action: () => void deleteDownloads([file.name]) },
@@ -1504,6 +1537,14 @@ $("mod-list").addEventListener("click", (event) => {
   run(api("mods:separatorCollapse", { name, collapsed: !entry?.collapsed }));
 });
 
+// A double click on a separator opens or closes it, the same as the arrow.
+$("mod-list").addEventListener("dblclick", (event) => {
+  const row = event.target.closest(".row-item[data-sep]");
+  if (!row || event.target.closest("[data-act='sep-toggle']")) return;
+  const forRow = (state.data?.profile?.mods ?? []).find((one) => one.name === row.dataset.name);
+  run(api("mods:separatorCollapse", { name: row.dataset.name, collapsed: !forRow?.collapsed }));
+});
+
 $("sep-name").addEventListener("input", paintSeparatorPreview);
 $("sep-cancel").addEventListener("click", () => {
   closePalette();
@@ -1667,17 +1708,56 @@ async function checkSavedNexusKey() {
 let updateInfo = null;
 let updateReady = false;
 
-/** The release notes from the update file, as plain lines. */
+/**
+ * The release notes from the update file. A "## Name" line starts a group,
+ * a "- " line is a bullet, and the "# version" line is left out.
+ */
 function paintUpdateNotes(text) {
   const box = $("update-notes");
   if (!box) return;
-  const clean = String(text ?? "")
-    .replace(/^#+[^\n]*$/gm, "")
-    .replace(/^- /gm, "• ")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-  box.textContent = clean;
-  box.hidden = !clean;
+  box.replaceChildren();
+  let list = null;
+  let shown = 0;
+  let versionSeen = false;
+  for (const raw of String(text ?? "").split(/\r?\n/)) {
+    const line = raw.trim();
+    // Only the newest release shows. The older sections are history.
+    if (line.startsWith("# ")) {
+      if (versionSeen) break;
+      versionSeen = true;
+      continue;
+    }
+    if (!line) continue;
+    if (line.startsWith("## ")) {
+      list = null;
+      const head = document.createElement("p");
+      head.className = "notes-head";
+      head.textContent = line.slice(3).trim();
+      box.append(head);
+      shown += 1;
+      continue;
+    }
+    if (/^[-*] /.test(line)) {
+      if (!list) {
+        list = document.createElement("ul");
+        list.className = "notes-list";
+        box.append(list);
+      }
+      const item = document.createElement("li");
+      item.textContent = line.slice(2).trim();
+      list.append(item);
+      shown += 1;
+      continue;
+    }
+    list = null;
+    const para = document.createElement("p");
+    para.className = "notes-text";
+    para.textContent = line;
+    box.append(para);
+    shown += 1;
+  }
+  box.hidden = shown === 0;
+  box.scrollTop = 0;
 }
 
 function showUpdateChip(info) {

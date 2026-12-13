@@ -416,18 +416,54 @@ select:focus {
   transition: width 0.15s linear;
 }
 
+/* The update notes: one small heading per group, then tight bullets. */
+#update-dialog {
+  width: 560px;
+}
+
 .update-notes {
-  white-space: pre-wrap;
-  max-height: 190px;
+  max-height: 280px;
   overflow: auto;
-  line-height: 1.6;
-  margin-top: 4px;
-  padding-top: 6px;
+  margin-top: 10px;
+  padding: 10px 6px 2px 0;
   border-top: 1px solid rgba(31, 42, 48, 0.18);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .update-notes[hidden] {
   display: none;
+}
+
+.update-notes .notes-head {
+  margin: 9px 0 4px;
+  color: #1d557c;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+}
+
+.update-notes .notes-head:first-child {
+  margin-top: 0;
+}
+
+.update-notes .notes-list {
+  margin: 0;
+  padding-left: 15px;
+}
+
+.update-notes .notes-list li {
+  margin: 0 0 4px;
+  padding-left: 1px;
+}
+
+.update-notes .notes-list li::marker {
+  color: #b08a2e;
+}
+
+.update-notes .notes-text {
+  margin: 0 0 4px;
 }
 
 .hint.ok {

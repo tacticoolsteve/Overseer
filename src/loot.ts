@@ -325,10 +325,5 @@ export async function sortWithRules(root: string, plugins: OrderEntry[]): Promis
   const master = parseMasterlist(text);
   if (!master.rules.length) throw new Error("The masterlist file is empty.");
   const order = sortWithMasterlist(plugins, master);
-  return {
-    order,
-    note: fresh
-              ? `Sorted ${order.length} Plugins With The Latest Masterlist.`
-      : `Sorted ${order.length} Plugins With The Saved Masterlist.`,
-  };
+  return { order, note: `Sorted ${order.length} Plugins.` };
 }
