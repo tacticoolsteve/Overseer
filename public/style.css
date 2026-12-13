@@ -225,6 +225,52 @@ svg {
   background: var(--line);
 }
 
+/* ---------- title bar shortcuts ---------- */
+
+/* The icon only. The name shows when the pointer rests on it. */
+.shortcut-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-app-region: no-drag;
+}
+
+.shortcut-bar[hidden] {
+  display: none;
+}
+
+.shortcut-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.shortcut-icon img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.shortcut-mark {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #d9e4ea;
+  border-radius: 3px;
+}
+
+.shortcut-icon:hover {
+  background: rgba(8, 30, 47, 0.42);
+  border-color: rgba(255, 210, 51, 0.5);
+}
+
 .title-tools {
   margin-left: auto;
   display: flex;

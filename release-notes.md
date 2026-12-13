@@ -1,3 +1,12 @@
+# 0.16.5
+
+## Title Bar
+- Right click the title bar and pick Create Shortcut. Then choose a program, such as BodySlide.
+- The bar shows the icon only. Hover to see the name. Right click an icon to open or remove it.
+
+## Conflicts
+- Files inside a fomod folder are installer data. They no longer count as conflicts.
+
 # 0.16.4
 
 ## Sort

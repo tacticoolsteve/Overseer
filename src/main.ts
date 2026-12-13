@@ -10,7 +10,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, isAbsolute, join } from "node:path";
+import { basename, dirname, extname, isAbsolute, join } from "node:path";
 import {
   analyzeOrder,
   pluginType,
@@ -245,6 +245,34 @@ function loadUninstalled(root: string): ArchiveLog {
 function saveUninstalled(root: string, value: ArchiveLog): void {
   mkdirSync(join(root, "data"), { recursive: true });
   writeFileSync(uninstalledFile(root), `${JSON.stringify(value, null, 2)}\n`, "utf8");
+}
+
+/** A program the user pinned to the title bar, with the icon read at add time. */
+type Shortcut = { path: string; name: string; icon: string };
+
+function shortcutsFile(root: string): string {
+  return join(root, "data", "shortcuts.json");
+}
+
+function loadShortcuts(root: string): Shortcut[] {
+  try {
+    const raw = JSON.parse(readFileSync(shortcutsFile(root), "utf8")) as Shortcut[];
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((one) => one && typeof one.path === "string" && one.path.trim())
+      .map((one) => ({
+        path: String(one.path),
+        name: String(one.name ?? "").trim() || basename(String(one.path), extname(String(one.path))),
+        icon: String(one.icon ?? ""),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function saveShortcuts(root: string, value: Shortcut[]): void {
+  mkdirSync(join(root, "data"), { recursive: true });
+  writeFileSync(shortcutsFile(root), `${JSON.stringify(value, null, 2)}\n`, "utf8");
 }
 
 /** Archives the user hid from the Downloads list. */
@@ -646,6 +674,7 @@ function buildState(fresh = false) {
       logs: folders(root).logs,
     },
     running: Boolean(running),
+    shortcuts: loadShortcuts(root),
   };
 }
 
@@ -987,6 +1016,52 @@ function registerHandlers(): void {
     const path = join(folders(root).downloads, file);
     if (!file || !existsSync(path)) throw new Error("That archive is gone.");
     return installFromArchive(root, path);
+  });
+
+  handle("shortcuts:add", async () => {
+    const root = appRoot();
+    const options: Electron.OpenDialogOptions = {
+      title: "Create Shortcut",
+      defaultPath: root,
+      properties: ["openFile"],
+      filters: [{ name: "Programs", extensions: ["exe"] }],
+    };
+    const picked = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+    if (picked.canceled || !picked.filePaths.length) return buildState();
+    const file = picked.filePaths[0];
+    const list = loadShortcuts(root);
+    if (!list.some((one) => one.path.toLowerCase() === file.toLowerCase())) {
+      let icon = "";
+      try {
+        icon = (await app.getFileIcon(file, { size: "normal" })).toDataURL();
+      } catch {
+        /* No icon: the title bar shows its own mark. */
+      }
+      list.push({ path: file, name: basename(file, extname(file)), icon });
+      saveShortcuts(root, list);
+    }
+    return buildState();
+  });
+
+  handle("shortcuts:remove", (data) => {
+    const root = appRoot();
+    const path = STR(data.path).toLowerCase();
+    saveShortcuts(
+      root,
+      loadShortcuts(root).filter((one) => one.path.toLowerCase() !== path),
+    );
+    return buildState();
+  });
+
+  handle("shortcuts:run", (data) => {
+    const path = STR(data.path);
+    if (!path || !existsSync(path)) throw new Error("That shortcut file is gone.");
+    try {
+      spawn(path, [], { cwd: dirname(path), detached: true, stdio: "ignore" }).unref();
+    } catch {
+      throw new Error("The shortcut did not start.");
+    }
+    return { ok: true };
   });
 
   handle("downloads:hidden", (data) => {

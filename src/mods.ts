@@ -340,6 +340,14 @@ export type ConflictInfo = {
 };
 
 /**
+ * A FOMOD folder is installer data. Many mods ship one, and the game reads it
+ * never, so a shared fomod/info.xml is not a conflict the user can act on.
+ */
+function installerFile(file: string): boolean {
+  return /^fomod\//i.test(file);
+}
+
+/**
  * enabledMods: lowest priority first. The last mod in the list wins a file.
  */
 export function conflicts(enabledMods: ModInfo[]): {
@@ -353,6 +361,7 @@ export function conflicts(enabledMods: ModInfo[]): {
   const owners = new Map<string, string[]>();
   for (const mod of enabledMods) {
     for (const file of mod.files) {
+      if (installerFile(file)) continue;
       const key = file.toLowerCase();
       const list = owners.get(key) ?? [];
       list.push(mod.name);

@@ -61,6 +61,7 @@ function render() {
   renderMods();
   renderPlugins();
   renderDownloads();
+  renderShortcuts();
   renderSettings();
   $("btn-launch").disabled = data.running;
 }
@@ -298,6 +299,21 @@ function renderPlugins() {
   $("plugins-foot").textContent = counts
     ? `${counts.activeFull} full / ${counts.fullLimit} · ${counts.activeLight} light / ${counts.lightLimit}`
     : "";
+}
+
+/** The pinned programs in the title bar: the icon only, the name on hover. */
+function renderShortcuts() {
+  const bar = $("shortcut-bar");
+  const list = state.data?.shortcuts ?? [];
+  bar.innerHTML = list
+    .map(
+      (one) =>
+        `<button type="button" class="shortcut-icon" data-path="${escapeHtml(one.path)}" title="${escapeHtml(one.name)}" aria-label="${escapeHtml(one.name)}">${
+          one.icon ? `<img src="${escapeHtml(one.icon)}" alt="" />` : '<span class="shortcut-mark"></span>'
+        }</button>`,
+    )
+    .join("");
+  bar.hidden = !list.length;
 }
 
 /** The tag a download row shows: Installed, Uninstalled or Downloaded. */
@@ -559,11 +575,39 @@ document.addEventListener("scroll", closeContextMenu, true);
 document.addEventListener("contextmenu", (event) => {
   if (
     !event.target.closest(
-      "#mod-list .row-item, #plugin-list .row-item, #download-list li, #view-downloads, #mods-pane, #plugins-pane",
+      "#mod-list .row-item, #plugin-list .row-item, #download-list li, #view-downloads, #mods-pane, #plugins-pane, #titlebar",
     )
   ) {
     closeContextMenu();
   }
+});
+
+// A right click on the title bar adds a shortcut. A right click on one removes it.
+$("titlebar").addEventListener("contextmenu", (event) => {
+  event.preventDefault();
+  const icon = event.target.closest(".shortcut-icon");
+  if (icon) {
+    showContextMenu(event, [
+      {
+        label: "Open Shortcut",
+        action: () =>
+          api("shortcuts:run", { path: icon.dataset.path }).catch((error) => toast(error.message, true)),
+      },
+      {
+        label: "Remove Shortcut",
+        danger: true,
+        action: () => run(api("shortcuts:remove", { path: icon.dataset.path }), "Shortcut Removed."),
+      },
+    ]);
+    return;
+  }
+  showContextMenu(event, [{ label: "Create Shortcut", action: () => run(api("shortcuts:add")) }]);
+});
+
+$("shortcut-bar").addEventListener("click", (event) => {
+  const icon = event.target.closest(".shortcut-icon");
+  if (!icon) return;
+  api("shortcuts:run", { path: icon.dataset.path }).catch((error) => toast(error.message, true));
 });
 
 // A right click on the empty part of Mods still gives the folder and separator actions.
