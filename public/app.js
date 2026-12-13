@@ -209,8 +209,13 @@ function renderDownloads() {
       const meta = [];
       if (file.version) meta.push(`v${escapeHtml(file.version)}`);
       meta.push(bytes(file.sizeBytes));
-      const picked = file.hidden ? ' class="is-hidden"' : "";
-      return `<li${picked} data-name="${escapeHtml(file.name)}" title="${escapeHtml(file.name)}">
+      const cls = [
+        file.hidden ? "is-hidden" : "",
+        state.selected.downloads.has(file.name) ? "is-selected" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      return `<li${cls ? ` class="${cls}"` : ""} data-name="${escapeHtml(file.name)}" title="${escapeHtml(file.name)}">
         <span class="dl-text">
           <span class="dl-title" title="${escapeHtml(file.name)}">${escapeHtml(file.title)}</span>
           <span class="dl-meta">${meta.join(" · ")}</span>
@@ -277,6 +282,16 @@ function pickMode(event) {
 
 function pickRow(kind, name, mode = "") {
   if (name === "__overwrite") return;
+  // Downloads take one pick at a time: no Shift range and no Ctrl group.
+  if (kind === "downloads") {
+    const alone = state.selected.downloads.size === 1 && state.selected.downloads.has(name);
+    state.list = "downloads";
+    state.selected.downloads.clear();
+    if (!alone) state.selected.downloads.add(name);
+    state.anchor = { kind, name };
+    paintSelection("downloads");
+    return;
+  }
   const set = state.selected[kind];
   state.list = kind;
   if (mode === "range" && state.anchor?.kind === kind) {
@@ -322,6 +337,7 @@ function setupSelection(listId, kind) {
 
 setupSelection("mod-list", "mods");
 setupSelection("plugin-list", "plugins");
+setupSelection("download-list", "downloads");
 
 // Hidden files show only when the toggle at the panel bottom is on.
 $("toggle-hidden").addEventListener("change", (event) => {
@@ -381,7 +397,20 @@ document.addEventListener("keydown", (event) => {
 });
 document.addEventListener("scroll", closeContextMenu, true);
 document.addEventListener("contextmenu", (event) => {
-  if (!event.target.closest("#mod-list .row-item, #download-list li")) closeContextMenu();
+  if (!event.target.closest("#mod-list .row-item, #download-list li, #view-downloads")) closeContextMenu();
+});
+
+// A right click on the empty part of Downloads still gives the hide actions.
+$("view-downloads").addEventListener("contextmenu", (event) => {
+  if (event.target.closest("#download-list li")) return;
+  event.preventDefault();
+  const all = state.data?.downloads ?? [];
+  const toHide = all.filter((one) => !one.hidden).map((one) => one.name);
+  const toShow = all.filter((one) => one.hidden).map((one) => one.name);
+  showContextMenu(event, [
+    { label: "Hide All", disabled: !toHide.length, action: () => void setHidden(toHide, true) },
+    { label: "Un-Hide All", disabled: !toShow.length, action: () => void setHidden(toShow, false) },
+  ]);
 });
 
 /** One call for each name. The last state wins. */
@@ -428,6 +457,7 @@ async function deleteDownloads(names) {
 
 async function setHidden(names, hidden) {
   if (!names.length) return;
+  for (const name of names) state.selected.downloads.delete(name);
   const one = names.length === 1;
   await run(
     callEach("downloads:hidden", names, { hidden }),
@@ -522,7 +552,8 @@ $("download-list").addEventListener("contextmenu", (event) => {
   const file = row ? state.data.downloads.find((one) => one.name === row.dataset.name) : null;
   if (!file) return;
   event.preventDefault();
-  // Downloads never take a row pick, so every action touches this one file.
+  // A right click picks this one file, and every action touches only it.
+  pickRow("downloads", file.name);
   const hidden = Boolean(file.hidden);
   const toHide = state.data.downloads.filter((one) => !one.hidden).map((one) => one.name);
   const toShow = state.data.downloads.filter((one) => one.hidden).map((one) => one.name);
@@ -1363,7 +1394,8 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Delete" && !typing) void deletePicked();
 
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a" && !typing) {
-    if (state.view === "settings") return;
+    // Downloads hold one pick, so there is no select all there.
+    if (state.view === "settings" || state.view === "downloads") return;
     event.preventDefault();
     const kind = state.list ?? "mods";
     const set = state.selected[kind];

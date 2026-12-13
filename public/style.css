@@ -2240,9 +2240,15 @@ input:focus, select:focus {
   border-color: #a88b4c;
 }
 
-/* No text or row pick in Downloads, and the Overwrite row never takes a pick. */
+/* No text pick in Downloads, and the Overwrite row never takes a pick. */
 #download-list,
 #download-list li,
 .row-item.overwrite {
   user-select: none;
+}
+
+/* The paper buttons carry a white line along the top edge for depth. On the
+   red button that line shows as a stray white stroke, so the red drops it. */
+.btn.danger {
+  box-shadow: none;
 }
