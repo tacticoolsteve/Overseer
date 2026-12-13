@@ -1,5 +1,8 @@
-# 0.15.15
+# 0.15.16
 
-- The Uninstall buttons are gone from the Mods rows and the Downloads rows. Uninstall is still in the right click menu on both pages.
-- The Refresh button and the Install All button now use the same button as Sort and Install Archive.
-- The Nexus Mods tab is the first tab in the left rail. It uses the real Nexus Mods logo, in the same colour as the other tabs.
+- The paper buttons no longer flash blue when you hover them. Refresh keeps its paper colour.
+- The Nexus Mods tab uses the real Nexus Mods logo, in its own colours.
+- Downloads is one panel. A Hidden Files switch sits at the bottom of it.
+- The Downloads right click menu has Hide, Hide All, Un-Hide and Un-Hide All. Hidden files stay hidden after a restart.
+- Downloads rows no longer take a click highlight. The Overwrite row no longer takes one either.
+- A saved API key no longer says Not Connected. The app checks the key at start and shows the account name.

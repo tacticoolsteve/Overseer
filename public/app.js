@@ -10,6 +10,7 @@ const state = {
   drag: null,
   list: "mods",
   anchor: null,
+  showHidden: false,
   selected: { mods: new Set(), plugins: new Set(), downloads: new Set() },
 };
 
@@ -179,16 +180,28 @@ function renderDownloads() {
   const filter = state.downloadFilter.toLowerCase();
   const files = data.downloads.filter(
     (file) =>
-      !filter ||
-      file.title.toLowerCase().includes(filter) ||
-      file.name.toLowerCase().includes(filter) ||
-      String(file.version ?? "").toLowerCase().includes(filter),
+      (state.showHidden || !file.hidden) &&
+      (!filter ||
+        file.title.toLowerCase().includes(filter) ||
+        file.name.toLowerCase().includes(filter) ||
+        String(file.version ?? "").toLowerCase().includes(filter)),
   );
 
-  $("downloads-empty").hidden = files.length > 0;
-  $("downloads-empty").textContent = data.downloads.length
-    ? "No Download Matches Your Search."
-    : "Put Archives In The Downloads Folder, Then Double Click One To Install.";
+  const hiddenCount = data.downloads.filter((file) => file.hidden).length;
+
+  $("downloads-count").textContent = String(files.length);
+  $("toggle-hidden").checked = state.showHidden;
+  $("downloads-foot").textContent = hiddenCount
+    ? `${hiddenCount} Hidden ${hiddenCount === 1 ? "File" : "Files"}`
+    : "";
+
+  const empty = $("downloads-empty");
+  empty.hidden = files.length > 0;
+  empty.textContent = !data.downloads.length
+    ? "Put Archives In The Downloads Folder, Then Double Click One To Install."
+    : hiddenCount && !state.showHidden
+      ? "Every Archive Here Is Hidden. Turn On Hidden Files To See Them."
+      : "No Download Matches Your Search.";
   $("download-list").innerHTML = files
     .map((file) => {
       const tag = file.state || (file.installed ? "installed" : "downloaded");
@@ -196,7 +209,7 @@ function renderDownloads() {
       const meta = [];
       if (file.version) meta.push(`v${escapeHtml(file.version)}`);
       meta.push(bytes(file.sizeBytes));
-      const picked = state.selected.downloads.has(file.name) ? " class=\"is-selected\"" : "";
+      const picked = file.hidden ? ' class="is-hidden"' : "";
       return `<li${picked} data-name="${escapeHtml(file.name)}" title="${escapeHtml(file.name)}">
         <span class="dl-text">
           <span class="dl-title" title="${escapeHtml(file.name)}">${escapeHtml(file.title)}</span>
@@ -210,11 +223,27 @@ function renderDownloads() {
   refreshInstallAll();
 }
 
+// The account name from the last good key check. A saved key counts as set up.
+let nexusWho = "";
+
+function paintNexusStatus() {
+  const status = $("nexus-status");
+  if (nexusWho) {
+    status.textContent = `Connected As ${nexusWho}.`;
+    status.className = "hint ok";
+    return;
+  }
+  const key = state.data?.settings?.nexusApiKey ?? "";
+  status.textContent = key ? "Key Saved. Press Connect To Check." : "Not Connected";
+  status.className = "hint";
+}
+
 function renderSettings() {
   const data = state.data;
   const settings = data.settings;
   if (document.activeElement?.id !== "set-game") $("set-game").value = settings.gameDir;
   if (document.activeElement?.id !== "set-nexus") $("set-nexus").value = settings.nexusApiKey;
+  paintNexusStatus();
   $("settings-note").textContent = data.checks.ok
     ? ""
     : data.checks.game.ok
@@ -247,6 +276,7 @@ function pickMode(event) {
 }
 
 function pickRow(kind, name, mode = "") {
+  if (name === "__overwrite") return;
   const set = state.selected[kind];
   state.list = kind;
   if (mode === "range" && state.anchor?.kind === kind) {
@@ -292,7 +322,12 @@ function setupSelection(listId, kind) {
 
 setupSelection("mod-list", "mods");
 setupSelection("plugin-list", "plugins");
-setupSelection("download-list", "downloads");
+
+// Hidden files show only when the toggle at the panel bottom is on.
+$("toggle-hidden").addEventListener("change", (event) => {
+  state.showHidden = event.target.checked;
+  renderDownloads();
+});
 
 // ---------- right click ----------
 
@@ -391,6 +426,17 @@ async function deleteDownloads(names) {
   );
 }
 
+async function setHidden(names, hidden) {
+  if (!names.length) return;
+  const one = names.length === 1;
+  await run(
+    callEach("downloads:hidden", names, { hidden }),
+    one
+      ? `1 Archive ${hidden ? "Hidden" : "Shown"}.`
+      : `${names.length} Archives ${hidden ? "Hidden" : "Shown"}.`,
+  );
+}
+
 async function setModsOn(names, enabled) {
   if (!names.length) return;
   const many = names.length > 1;
@@ -476,33 +522,27 @@ $("download-list").addEventListener("contextmenu", (event) => {
   const file = row ? state.data.downloads.find((one) => one.name === row.dataset.name) : null;
   if (!file) return;
   event.preventDefault();
-  if (!state.selected.downloads.has(file.name) || event.ctrlKey || event.metaKey) {
-    pickRow("downloads", file.name, pickMode(event));
-  } else {
-    state.list = "downloads";
-    paintSelection("downloads");
-  }
-  const names = picked("downloads", file.name);
-  const many = names.length > 1;
+  // Downloads never take a row pick, so every action touches this one file.
+  const hidden = Boolean(file.hidden);
+  const toHide = state.data.downloads.filter((one) => !one.hidden).map((one) => one.name);
+  const toShow = state.data.downloads.filter((one) => one.hidden).map((one) => one.name);
   showContextMenu(event, [
-    { label: "Visit On Nexus Mods", disabled: many, action: () => visitNexus(file.nexusId, file.title) },
-    { label: "Show In Folder", disabled: many, action: () => showInFolder("downloads", file.name) },
+    { label: "Visit On Nexus Mods", action: () => visitNexus(file.nexusId, file.title) },
+    { label: "Show In Folder", action: () => showInFolder("downloads", file.name) },
     {
       label: file.installed ? "Reinstall" : "Install",
-      disabled: many,
       action: () =>
         installOne(file.name, file.title)
           .then(() => refreshTags())
           .catch((error) => toast(error.message, true)),
     },
-    file.installed && !many
+    file.installed
       ? { label: "Uninstall", danger: true, action: () => void uninstallMods([file.installed]) }
       : null,
-    {
-      label: many ? `Delete ${names.length} Archives` : "Delete",
-      danger: true,
-      action: () => void deleteDownloads(names),
-    },
+    { label: hidden ? "Un-Hide" : "Hide", action: () => void setHidden([file.name], !hidden) },
+    { label: "Hide All", disabled: !toHide.length, action: () => void setHidden(toHide, true) },
+    { label: "Un-Hide All", disabled: !toShow.length, action: () => void setHidden(toShow, false) },
+    { label: "Delete", danger: true, action: () => void deleteDownloads([file.name]) },
   ]);
 });
 
@@ -1133,15 +1173,27 @@ $("btn-nexus-connect").addEventListener("click", async () => {
   status.textContent = "Checking…";
   try {
     const result = await api("nexus:check", { key: $("set-nexus").value.trim() });
+    nexusWho = `${result.name}${result.premium ? " · Premium" : ""}`;
     state.data = result.state;
     render();
-    status.textContent = `Connected as ${result.name}${result.premium ? " · Premium" : ""}.`;
-    status.className = "hint ok";
   } catch (error) {
     status.textContent = error.message;
     status.className = "hint bad";
   }
 });
+
+// A saved key is checked once, so the page shows the account and not "Not Connected".
+async function checkSavedNexusKey() {
+  if (nexusWho || !state.data?.settings?.nexusApiKey) return;
+  try {
+    const result = await api("nexus:check", { key: "" });
+    nexusWho = `${result.name}${result.premium ? " · Premium" : ""}`;
+    state.data = result.state;
+    render();
+  } catch {
+    // Stay on the saved key note.
+  }
+}
 
 // ---------- updates ----------
 
@@ -1330,6 +1382,7 @@ api("state")
     state.data = data;
     render();
     checkUpdates(false);
+    checkSavedNexusKey();
     refreshTags();
   })
   .catch((error) => toast(error.message, true));

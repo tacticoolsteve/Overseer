@@ -245,6 +245,25 @@ function saveUninstalled(root: string, value: ArchiveLog): void {
   writeFileSync(uninstalledFile(root), `${JSON.stringify(value, null, 2)}\n`, "utf8");
 }
 
+/** Archives the user hid from the Downloads list. */
+function hiddenFile(root: string): string {
+  return join(root, "data", "hidden.json");
+}
+
+function loadHidden(root: string): Set<string> {
+  try {
+    const raw = JSON.parse(readFileSync(hiddenFile(root), "utf8")) as string[];
+    return new Set(Array.isArray(raw) ? raw.map((one) => String(one)) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveHidden(root: string, value: Set<string>): void {
+  mkdirSync(join(root, "data"), { recursive: true });
+  writeFileSync(hiddenFile(root), `${JSON.stringify([...value].sort(), null, 2)}\n`, "utf8");
+}
+
 /**
  * Mods installed before the tags existed have no Nexus id. The archive name in
  * the downloads folder has one, so take it from there.
@@ -516,6 +535,7 @@ function buildState(fresh = false) {
   // A mod that is gone is not installed, even if an old record says so. Its
   // archive keeps the Uninstalled tag.
   const uninstalled = loadUninstalled(root);
+  const hidden = loadHidden(root);
   const onDisk = new Set(mods.map((mod) => mod.name));
   let pruned = false;
   let noted = false;
@@ -556,6 +576,7 @@ function buildState(fresh = false) {
         version: meta.version,
         installed,
         state: installed ? "installed" : last ? "uninstalled" : "downloaded",
+        hidden: hidden.has(file.name),
         nexusId: meta.nexusId || tags[installed]?.nexusId || tags[last]?.nexusId || 0,
       };
     }),
@@ -909,6 +930,17 @@ function registerHandlers(): void {
     return installFromArchive(root, path);
   });
 
+  handle("downloads:hidden", (data) => {
+    const root = appRoot();
+    const name = basename(STR(data.name).trim());
+    if (!name || name.startsWith(".")) throw new Error("There is no file to hide.");
+    const hidden = loadHidden(root);
+    if (data.hidden) hidden.add(name);
+    else hidden.delete(name);
+    saveHidden(root, hidden);
+    return buildState();
+  });
+
   handle("downloads:delete", async (data) => {
     const root = appRoot();
     const downloads = folders(root).downloads;
@@ -930,6 +962,8 @@ function registerHandlers(): void {
       delete uninstalled[name];
       saveUninstalled(root, uninstalled);
     }
+    const hidden = loadHidden(root);
+    if (hidden.delete(name)) saveHidden(root, hidden);
     return buildState();
   });
 

@@ -2069,12 +2069,14 @@ input:focus, select:focus {
 
 /* ---------- Nexus Mods tab ---------- */
 
-/* The real Nexus Mods badge, cut to the icon colour so it fits the rail. */
+/* The Nexus Mods badge, as the logo file draws it. The rail sets a stroke on
+   every icon, so the mark turns that off to keep the logo exact. */
 .nav-item .nexus-mark {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 16px;
-  margin: 1.5px;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  margin: 0 -1.5px;
+  stroke: none;
 }
 
 /* ---------- downloads tags ---------- */
@@ -2131,4 +2133,116 @@ input:focus, select:focus {
 .drag-ghost-row.more {
   background: transparent;
   color: #f8d15a;
+}
+
+/* ---------- paper buttons keep their paper on hover ---------- */
+
+/* A hover used to fade the cream paper over the blue pane head, which read as a
+   blue flash. The paper now changes at once, so only the border eases. */
+.btn {
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+
+.btn:hover {
+  background: linear-gradient(180deg, #f2e3c6, #dcc9a4);
+  border-color: #a88b4c;
+}
+
+.btn.ghost:hover {
+  background: #e8dcc4;
+}
+
+/* ---------- downloads panel ---------- */
+
+#view-downloads {
+  flex-direction: column;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+
+#view-downloads .pane {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+  min-height: 0;
+}
+
+#view-downloads .pane-head {
+  padding: 0 15px;
+  min-height: 56px;
+}
+
+#view-downloads .pane-body {
+  padding: 4px 0;
+}
+
+#downloads-foot {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Rows keep the paper look; a hidden archive reads pale. */
+.downloads li.is-hidden {
+  opacity: 0.5;
+}
+
+/* The toggle sits at the bottom of the panel. */
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: #4a6377;
+  cursor: pointer;
+}
+
+.toggle input {
+  appearance: none;
+  width: 0;
+  height: 0;
+  margin: 0;
+  opacity: 0;
+  position: absolute;
+}
+
+.toggle-track {
+  width: 32px;
+  height: 17px;
+  border-radius: 999px;
+  background: #cdbc9b;
+  border: 1px solid #b09a72;
+  position: relative;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.toggle-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #fffaf0;
+  box-shadow: 0 1px 2px rgba(31, 42, 48, 0.35);
+  transition: transform 0.12s;
+}
+
+.toggle input:checked + .toggle-track {
+  background: #2d6e9d;
+  border-color: #245b83;
+}
+
+.toggle input:checked + .toggle-track .toggle-knob {
+  transform: translateX(15px);
+}
+
+.toggle:hover .toggle-track {
+  border-color: #a88b4c;
+}
+
+/* No text or row pick in Downloads, and the Overwrite row never takes a pick. */
+#download-list,
+#download-list li,
+.row-item.overwrite {
+  user-select: none;
 }
