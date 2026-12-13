@@ -328,7 +328,7 @@ export async function sortWithRules(root: string, plugins: OrderEntry[]): Promis
   return {
     order,
     note: fresh
-      ? `Sorted ${order.length} Plugins With The Newest Masterlist.`
+              ? `Sorted ${order.length} Plugins With The Latest Masterlist.`
       : `Sorted ${order.length} Plugins With The Saved Masterlist.`,
   };
 }

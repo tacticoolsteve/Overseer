@@ -1,3 +1,11 @@
+# 0.16.3
+
+- Sort says it used the latest masterlist.
+- The update window says you have the latest version.
+- Hide All hides the archives that are there now. A download that comes later is never hidden.
+- The separator colour box no longer darkens the screen. The colour dropper reads the true colour of the separators behind it.
+- A row stays whole while you drag it, so you see the full card.
+
 # 0.16.2
 
 - Sort now gets the newest masterlist every time you press Sort. No internet? It uses the saved copy.

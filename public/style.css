@@ -720,8 +720,9 @@ main {
   background: var(--panel-2);
 }
 
+/* A dragged row stays whole, so the card reads the same as the one in front. */
 .row-item.dragging {
-  opacity: 0.45;
+  box-shadow: inset 0 0 0 1px var(--amber);
 }
 
 .row-item.drop-target {
@@ -1170,6 +1171,12 @@ main {
 
 .dialog::backdrop {
   background: rgba(3, 10, 18, 0.7);
+}
+
+/* No dark screen behind the separator box: the dropper must read the true
+   colour of a separator that sits behind it. */
+#sep-dialog::backdrop {
+  background: transparent;
 }
 
 .dialog .actions {
@@ -1821,6 +1828,9 @@ input:focus, select:focus {
 }
 .dialog::backdrop {
   background: rgba(11, 29, 43, .62);
+}
+#sep-dialog::backdrop {
+  background: transparent;
 }
 .dialog h2 {
   color: #1d557c;

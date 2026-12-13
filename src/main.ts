@@ -587,8 +587,23 @@ function buildState(fresh = false) {
     }
     pruned = true;
   }
-  if (pruned) saveInstalls(root, installs);
+    if (pruned) saveInstalls(root, installs);
   if (noted) saveUninstalled(root, uninstalled);
+
+  // A hidden name holds only while its archive is here. Hide All hides what is
+  // in the folder now, so a download that comes later always shows.
+  const archives = listDownloads(downloadsDir);
+  const here = new Set(archives.map((file) => file.name));
+  let hiddenPruned = false;
+  if (existsSync(downloadsDir)) {
+    for (const name of [...hidden]) {
+      if (here.has(name)) continue;
+      hidden.delete(name);
+      hiddenPruned = true;
+    }
+  }
+  if (hiddenPruned) saveHidden(root, hidden);
+
 
   return {
     version: app.getVersion(),
@@ -610,7 +625,7 @@ function buildState(fresh = false) {
       loses: conflictInfo.loses[OVERWRITE_NAME] ?? [],
     },
     conflicts: conflictInfo.list.slice(0, 2000),
-    downloads: listDownloads(downloadsDir).map((file) => {
+    downloads: archives.map((file) => {
       const meta = readMeta(downloadsDir, file.name);
       const installed = installs[file.name] ?? "";
       const last = uninstalled[file.name] ?? "";

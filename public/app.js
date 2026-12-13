@@ -1704,7 +1704,7 @@ function renderUpdate(info, busy = "") {
     line.textContent = `You Have ${info.currentVersion}. The Update File Lists ${info.version}, So It Has No Newer Version For You.`;
     line.classList.add("bad");
   } else {
-    line.textContent = `You Have The Newest Version (${info.currentVersion}).`;
+    line.textContent = `You Have The Latest Version (${info.currentVersion}).`;
     line.classList.add("ok");
   }
 
