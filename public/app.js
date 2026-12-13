@@ -128,9 +128,7 @@ function renderMods() {
       <span class="prio">${mod.priority || "–"}</span>
       <span class="name" title="${escapeHtml(mod.name)}">${escapeHtml(mod.name)}</span>
       <span class="badges">${badges.join("")}</span>
-      <span class="row-actions">
-        <button data-act="uninstall" class="wide" title="Take This Mod Out Of The Profile">Uninstall</button>
-      </span>
+      <span class="row-actions"></span>
     </li>`;
   });
 
@@ -206,9 +204,6 @@ function renderDownloads() {
         </span>
         <span class="spacer"></span>
         <em class="badge dlstate ${tag}">${label}</em>
-        ${tag === "installed"
-          ? `<button class="btn tiny ghost wide" data-uninstall="${escapeHtml(file.installed)}" title="Take ${escapeHtml(file.installed)} Out Of The Profile">Uninstall</button>`
-          : ""}
       </li>`;
     })
     .join("");
@@ -559,13 +554,6 @@ $("mod-list").addEventListener("change", (event) => {
   void setModsOn(picked("mods", row.dataset.name), event.target.checked);
 });
 
-$("mod-list").addEventListener("click", (event) => {
-  const button = event.target.closest("button[data-act]");
-  if (!button) return;
-  const row = button.closest(".row-item");
-  if (button.dataset.act === "uninstall") void uninstallMods(picked("mods", row.dataset.name));
-});
-
 $("plugin-list").addEventListener("change", (event) => {
   const row = event.target.closest(".row-item");
   if (!row || event.target.dataset.act !== "toggle") return;
@@ -839,12 +827,6 @@ $("btn-install").addEventListener("click", async () => {
   } catch (error) {
     toast(error.message, true);
   }
-});
-
-$("download-list").addEventListener("click", async (event) => {
-  const button = event.target.closest("button[data-uninstall]");
-  if (!button) return;
-  await uninstallMods([button.dataset.uninstall]);
 });
 
 // Double click installs an archive. The Install button is gone.

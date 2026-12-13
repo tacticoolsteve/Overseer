@@ -1011,15 +1011,6 @@ main {
   border-color: rgba(239, 107, 91, 0.6);
 }
 
-/* A button with a word in it, not one mark. */
-.row-actions button.wide,
-.btn.tiny.wide {
-  width: auto;
-  height: auto;
-  padding: 2px 7px;
-  font-size: 10px;
-  letter-spacing: 0.2px;
-}
 
 .empty {
   color: var(--muted);
@@ -1965,20 +1956,7 @@ input:focus, select:focus {
   min-width: 0;
 }
 
-/* The refresh button sits on the blue pane head, so it needs its own chip. */
-#btn-refresh {
-  color: #f8d15a;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.26);
-  border-radius: 6px;
-  padding: 6px 8px;
-}
-
-#btn-refresh:hover {
-  background: rgba(255, 255, 255, 0.22);
-  border-color: #f4d36d;
-}
-
+/* The refresh button uses the same paper button as Sort and Install Archive. */
 #btn-refresh svg {
   stroke-width: 2;
 }
@@ -2087,6 +2065,16 @@ input:focus, select:focus {
   background: #f7dfd5;
   border-color: #d99b8d;
   color: #a43e32;
+}
+
+/* ---------- Nexus Mods tab ---------- */
+
+/* The real Nexus Mods badge, cut to the icon colour so it fits the rail. */
+.nav-item .nexus-mark {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  margin: 1.5px;
 }
 
 /* ---------- downloads tags ---------- */
