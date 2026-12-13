@@ -114,7 +114,7 @@ function readableText(hex) {
   return bright > 0.62 ? "#1b1b1b" : "#ffffff";
 }
 
-/** Green on the mods that win over the picked mod. Red on the mods it wins. */
+/** Green on the mods the picked mod wins. Red on the mods that win over it. */
 function paintRelations() {
   const name = state.selected.mods.size === 1 ? [...state.selected.mods][0] : "";
   const entries = state.data?.profile?.mods ?? [];
@@ -126,9 +126,9 @@ function paintRelations() {
   );
   for (const row of document.querySelectorAll("#mod-list .row-item")) {
     const rowName = row.dataset.name;
-    // A row in "loses" wins the file over the picked row, so it reads green.
-    row.classList.toggle("wins-file", Boolean(name) && rowName !== name && loses.has(rowName));
-    row.classList.toggle("loses-file", Boolean(name) && rowName !== name && beats.has(rowName));
+    // Green on the mods the picked row wins the file from. Red on the mods that win it.
+    row.classList.toggle("wins-file", Boolean(name) && rowName !== name && beats.has(rowName));
+    row.classList.toggle("loses-file", Boolean(name) && rowName !== name && loses.has(rowName));
   }
 }
 

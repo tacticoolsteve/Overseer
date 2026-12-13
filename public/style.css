@@ -2418,7 +2418,7 @@ input:focus, select:focus {
   background: rgba(199, 91, 77, 0.1);
 }
 
-/* Green: this mod wins the file over the picked mod. Red: the picked mod wins it. */
+/* Green: the picked mod wins the file from this mod. Red: this mod wins it. */
 .row-item.wins-file {
   background: rgba(88, 140, 74, 0.2);
   border-color: rgba(88, 140, 74, 0.5);
