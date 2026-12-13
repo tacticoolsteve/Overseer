@@ -293,40 +293,48 @@ export function runUpdater(options: {
   if (!existsSync(exe)) throw new Error("The updater file is missing from the app folder.");
   if (!existsSync(options.zip)) throw new Error("The update file is missing. Download it again.");
 
-  // Run a copy from the temp folder. A running file cannot be replaced, and the
-  // update writes over the updater inside the app folder.
-  const tempDir = app.getPath("temp");
+  // Run a copy. A running file cannot be replaced, and the update writes over the
+  // updater inside the app folder. The app folder comes first: Windows Defender is
+  // quicker to block a new .exe in the temp folder. The app removes the copy later.
   let copy = "";
-  try {
-    mkdirSync(tempDir, { recursive: true });
-    copy = join(tempDir, `VaultUpdater-${options.pid}.exe`);
-    copyFileSync(exe, copy);
-  } catch {
-    copy = "";
+  for (const place of [join(options.installDir, "updates"), app.getPath("temp")]) {
+    try {
+      mkdirSync(place, { recursive: true });
+      const target = join(place, `VaultUpdater-${options.pid}.exe`);
+      copyFileSync(exe, target);
+      copy = target;
+      break;
+    } catch {
+      copy = "";
+    }
   }
 
   if (!copy) {
-    // No temp folder. A copy next to the app works too, and the app removes it later.
-    copy = join(options.installDir, `VaultUpdater-${options.pid}.exe`);
-    copyFileSync(exe, copy);
+    throw new Error("Windows Would Not Copy The Updater. Allow Vault Manager In Windows Security, Then Try Again.");
   }
 
-  spawn(
-    copy,
-    [
-      "--pid",
-      String(options.pid),
-      "--zip",
-      options.zip,
-      "--dir",
-      options.installDir,
-      "--exe",
-      options.relaunch,
-      "--log",
-      options.log,
-    ],
-    { detached: true, stdio: "ignore", windowsHide: true, cwd: dirname(copy) },
-  ).unref();
+  try {
+    spawn(
+      copy,
+      [
+        "--pid",
+        String(options.pid),
+        "--zip",
+        options.zip,
+        "--dir",
+        options.installDir,
+        "--exe",
+        options.relaunch,
+        "--log",
+        options.log,
+      ],
+      { detached: true, stdio: "ignore", windowsHide: true, cwd: dirname(copy) },
+    ).unref();
+  } catch {
+    // Windows Defender can block the file. The app stays open, so try again is safe.
+    rmSync(copy, { force: true });
+    throw new Error("Windows Stopped The Updater. Allow Vault Manager In Windows Security, Then Try Again.");
+  }
 }
 
 export function installDir(): string {

@@ -103,6 +103,49 @@ function isSeparator(mod) {
   return Boolean(mod?.separator);
 }
 
+/** A hex colour as hue (0..360), saturation (0..1) and value (0..1). */
+function hexToHsv(hex) {
+  const raw = String(hex ?? "").replace("#", "");
+  if (!/^[0-9a-f]{6}$/i.test(raw)) return { h: 205, s: 0.4, v: 0.5 };
+  const red = parseInt(raw.slice(0, 2), 16) / 255;
+  const green = parseInt(raw.slice(2, 4), 16) / 255;
+  const blue = parseInt(raw.slice(4, 6), 16) / 255;
+  const max = Math.max(red, green, blue);
+  const min = Math.min(red, green, blue);
+  const span = max - min;
+  let h = 0;
+  if (span) {
+    if (max === red) h = ((green - blue) / span + 6) % 6;
+    else if (max === green) h = (blue - red) / span + 2;
+    else h = (red - green) / span + 4;
+    h *= 60;
+  }
+  return { h, s: max ? span / max : 0, v: max };
+}
+
+/** Hue, saturation and value as a #rrggbb colour. */
+function hsvToHex(h, s, v) {
+  const hue = ((h % 360) + 360) % 360;
+  const sat = Math.max(0, Math.min(1, s));
+  const val = Math.max(0, Math.min(1, v));
+  const chroma = val * sat;
+  const part = chroma * (1 - Math.abs(((hue / 60) % 2) - 1));
+  const lift = val - chroma;
+  const bands = [
+    [chroma, part, 0],
+    [part, chroma, 0],
+    [0, chroma, part],
+    [0, part, chroma],
+    [part, 0, chroma],
+    [chroma, 0, part],
+  ];
+  const band = bands[Math.min(5, Math.floor(hue / 60))];
+  const hex = band
+    .map((one) => Math.round((one + lift) * 255).toString(16).padStart(2, "0"))
+    .join("");
+  return `#${hex}`;
+}
+
 /** Dark or white text for a separator, so the name always reads. */
 function readableText(hex) {
   const raw = String(hex ?? "").replace("#", "");
@@ -609,14 +652,8 @@ async function setPluginsOn(names, active) {
   );
 }
 
-async function clearOverwrite(count) {
-  const yes = await askConfirm(
-    "Clear Overwrite?",
-    count === 1
-      ? "1 File Goes To The Recycle Bin. The Game Writes A New One Next Time."
-      : `${count} Files Go To The Recycle Bin. The Game Writes New Ones Next Time.`,
-    "Clear",
-  );
+async function clearOverwrite() {
+  const yes = await askConfirm("Clear Overwrite?", "", "Clear");
   if (!yes) return;
   state.selected.mods.delete("__overwrite");
   await run(api("overwrite:clear"), "Overwrite Is Empty.");
@@ -652,7 +689,7 @@ $("mod-list").addEventListener("contextmenu", (event) => {
         label: "Clear Overwrite",
         danger: true,
         disabled: !count,
-        action: () => void clearOverwrite(count),
+        action: () => void clearOverwrite(),
       },
     ]);
     return;
@@ -740,6 +777,7 @@ function askConfirm(title, message, okLabel = "Delete") {
   const dialog = $("ask-dialog");
   $("ask-title").textContent = title;
   $("ask-message").textContent = message;
+  $("ask-message").hidden = !message;
   $("ask-ok").textContent = okLabel;
   return new Promise((resolve) => {
     askDone = (value) => {
@@ -1262,10 +1300,9 @@ let sepColor = "#3b5f7a";
 
 /** Colours that sit well on the Mods panel. */
 const SEP_COLORS = [
-  "#1f2a30", "#263f52", "#1d557c", "#3b5f7a", "#4a7a96", "#7aa5bb",
-  "#22364a", "#2f5d3a", "#4d7a3c", "#6a9c54", "#8aa86a", "#b7c78a",
-  "#5a4632", "#7b5a3a", "#a9814e", "#c9a227", "#e0c78a", "#f0dcae",
-  "#5a2f2f", "#8a3b34", "#b94e3f", "#c75b4d", "#d98b7a", "#e9c3b8",
+  "#1f2a30", "#263f52", "#2c6a8c", "#3b5f7a", "#4a7a96", "#b9d2df",
+  "#2f5d3a", "#4d7a3c", "#6a9c54", "#8aa86a", "#b7c78a", "#e9e2c4",
+  "#a9814e", "#c9a227", "#e0c78a", "#b94e3f", "#c75b4d", "#a86c9c",
 ];
 
 function paintSeparatorPreview() {
@@ -1276,9 +1313,24 @@ function paintSeparatorPreview() {
   box.textContent = $("sep-name").value.trim() || "Separator";
 }
 
-function setSeparatorColor(hex, keepHex = false) {
+// The hue stays put when the colour goes to black or grey.
+let sepHue = 205;
+
+function paintWheel() {
+  const hsv = hexToHsv(sepColor);
+  if (hsv.s > 0.001 && hsv.v > 0.001) sepHue = hsv.h;
+  $("sep-shade").style.background = `linear-gradient(to top, #000, rgba(0, 0, 0, 0)), linear-gradient(to right, #fff, hsl(${Math.round(sepHue)}, 100%, 50%))`;
+  const knob = $("sep-knob");
+  knob.style.left = `${hsv.s * 100}%`;
+  knob.style.top = `${(1 - hsv.v) * 100}%`;
+  knob.style.background = sepColor;
+  $("sep-hue-knob").style.top = `${(sepHue / 360) * 100}%`;
+}
+
+function setSeparatorColor(hex, keepHex = false, keepWheel = false) {
   sepColor = hex;
   if (!keepHex) $("sep-hex").value = hex.toUpperCase();
+  if (!keepWheel) paintWheel();
   paintSeparatorPreview();
 }
 
@@ -1288,7 +1340,7 @@ function closePalette() {
 }
 
 function buildPalette() {
-  const palette = $("sep-palette");
+  const palette = $("sep-chips");
   palette.innerHTML = SEP_COLORS.map(
     (hex) =>
       `<button type="button" class="sep-chip" data-color="${hex}" title="${hex.toUpperCase()}" aria-label="${hex.toUpperCase()}"></button>`,
@@ -1304,6 +1356,8 @@ function openSeparator(entry, before = "") {
   $("sep-name").value = entry?.name ?? "";
   sepColor = /^#[0-9a-f]{6}$/i.test(entry?.color ?? "") ? entry.color : "#3b5f7a";
   $("sep-hex").value = sepColor.toUpperCase();
+  sepHue = hexToHsv(sepColor).h || 205;
+  paintWheel();
   closePalette();
   paintSeparatorPreview();
   $("sep-dialog").showModal();
@@ -1326,6 +1380,66 @@ $("sep-swatch").addEventListener("click", () => {
   palette.hidden = !palette.hidden;
 });
 
+// The dropper reads one colour from anywhere on the screen.
+$("sep-drop").addEventListener("click", async () => {
+  if (!window.EyeDropper) return;
+  try {
+    const picked = await new window.EyeDropper().open();
+    if (picked?.sRGBHex) setSeparatorColor(picked.sRGBHex.toLowerCase());
+  } catch {
+    /* Escape was pressed. The colour stays as it was. */
+  }
+});
+
+// Slide in the shade square to pick the shade, slide the bar to pick the hue.
+function pickShade(event) {
+  const box = $("sep-shade");
+  const rect = box.getBoundingClientRect();
+  const x = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+  const y = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
+  setSeparatorColor(hsvToHex(sepHue, x, 1 - y), false, true);
+  paintWheel();
+}
+
+function pickHue(event) {
+  const bar = $("sep-hue-bar");
+  const rect = bar.getBoundingClientRect();
+  const y = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
+  sepHue = y * 360;
+  const hsv = hexToHsv(sepColor);
+  setSeparatorColor(hsvToHex(sepHue, hsv.s, hsv.v), false, true);
+  paintWheel();
+}
+
+let wheelDrag = "";
+
+for (const [id, pick] of [
+  ["sep-shade", pickShade],
+  ["sep-hue-bar", pickHue],
+]) {
+  $(id).addEventListener("pointerdown", (event) => {
+    wheelDrag = id;
+    try {
+      $(id).setPointerCapture(event.pointerId);
+    } catch {
+      /* the press still counts without a capture */
+    }
+    pick(event);
+  });
+}
+
+// The drag goes on outside the box until the button is let go.
+window.addEventListener("pointermove", (event) => {
+  if (!wheelDrag) return;
+  (wheelDrag === "sep-shade" ? pickShade : pickHue)(event);
+});
+
+for (const type of ["pointerup", "pointercancel"]) {
+  window.addEventListener(type, () => {
+    wheelDrag = "";
+  });
+}
+
 $("sep-palette").addEventListener("click", (event) => {
   const chip = event.target.closest(".sep-chip");
   if (!chip) return;
@@ -1337,7 +1451,7 @@ document.addEventListener(
   "click",
   (event) => {
     if ($("sep-palette").hidden) return;
-    if (event.target.closest("#sep-palette, #sep-swatch")) return;
+    if (event.target.closest("#sep-palette, #sep-swatch, #sep-drop")) return;
     closePalette();
   },
   true,

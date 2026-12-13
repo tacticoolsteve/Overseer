@@ -1171,6 +1171,10 @@ main {
   margin-top: 16px;
 }
 
+.ask-message[hidden] {
+  display: none;
+}
+
 .ask-message {
   font-size: 13px;
   color: var(--text-2);
@@ -2358,10 +2362,94 @@ input:focus, select:focus {
   text-transform: uppercase;
 }
 
-.sep-palette {
+.sep-drop {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(31, 42, 48, 0.4);
+  border-radius: 6px;
+  background: #e7d7ba;
+  color: #2f3a40;
+  cursor: pointer;
+}
+
+.sep-drop:hover {
+  background: #ffd233;
+}
+
+.sep-drop svg {
+  width: 15px;
+  height: 15px;
+}
+
+.sep-chips {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: 4px;
+}
+
+/* The shade square and the hue bar, like a colour picker. */
+.sep-wheel {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(31, 42, 48, 0.18);
+}
+
+.sep-shade {
+  position: relative;
+  flex: 1 1 auto;
+  height: 96px;
+  border: 1px solid rgba(31, 42, 48, 0.35);
+  border-radius: 6px;
+  background: linear-gradient(to top, #000, rgba(0, 0, 0, 0)),
+    linear-gradient(to right, #fff, hsl(205, 100%, 50%));
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.sep-hue {
+  position: relative;
+  flex: 0 0 14px;
+  width: 14px;
+  height: 96px;
+  border: 1px solid rgba(31, 42, 48, 0.35);
+  border-radius: 6px;
+  background: linear-gradient(to bottom, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000);
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.sep-knob {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+.sep-hue-knob {
+  position: absolute;
+  left: 50%;
+  width: 14px;
+  height: 8px;
+  margin: -4px 0 0 -7px;
+  border: 2px solid #ffffff;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+.sep-palette {
+  display: block;
+  width: 224px;
   margin-top: 8px;
   padding: 8px;
   border: 1px solid #b7a37c;

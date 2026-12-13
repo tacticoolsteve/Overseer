@@ -1,14 +1,28 @@
-import type { OrderEntry, PluginFile } from "./plugins";
+import { pluginType, type OrderEntry, type PluginFile } from "./plugins";
+
+/** 0 for a master file (ESM, ESL), 1 for a plugin file (ESP). */
+function kindRank(name: string): number {
+  return pluginType(name) === "esp" ? 1 : 0;
+}
 
 /**
- * Put every plugin after its master files.
- * The list keeps its own order where no master link says otherwise.
+ * Put every plugin after its master files, with the master files first.
+ * The list keeps its own order where nothing else says otherwise.
  */
 export function sortByMasters(
   plugins: OrderEntry[],
   files: Map<string, PluginFile>,
 ): OrderEntry[] {
-  const byKey = new Map(plugins.map((entry) => [entry.name.toLowerCase(), entry]));
+  // Master files go above plugin files. Inside one kind the list keeps its order.
+  const ordered = plugins
+    .map((entry, position) => ({ entry, position }))
+    .sort(
+      (left, right) =>
+        kindRank(left.entry.name) - kindRank(right.entry.name) || left.position - right.position,
+    )
+    .map((one) => one.entry);
+
+  const byKey = new Map(ordered.map((entry) => [entry.name.toLowerCase(), entry]));
   const done = new Set<string>();
   const out: OrderEntry[] = [];
 
@@ -25,6 +39,6 @@ export function sortByMasters(
     out.push(entry);
   };
 
-  for (const entry of plugins) visit(entry.name.toLowerCase(), 0);
+  for (const entry of ordered) visit(entry.name.toLowerCase(), 0);
   return out;
 }

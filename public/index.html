@@ -257,10 +257,24 @@
         <span>Colour</span>
         <div class="row sep-colour">
           <button type="button" class="sep-swatch" id="sep-swatch" title="Pick A Colour" aria-label="Pick A Colour"></button>
+          <button type="button" class="sep-drop" id="sep-drop" title="Pick A Colour On The Screen" aria-label="Pick A Colour On The Screen">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 21l1.2-3.6 8.5-8.5 2.4 2.4-8.5 8.5L3 21z" fill="currentColor" />
+              <path d="M15.4 4.6l1.6-1.6a1.6 1.6 0 012.3 0l1.7 1.7a1.6 1.6 0 010 2.3l-1.6 1.6-4-4z" fill="currentColor" />
+            </svg>
+          </button>
           <input id="sep-hex" type="text" spellcheck="false" maxlength="7" placeholder="#3B5F7A" aria-label="Colour Code" />
           <span class="sep-preview" id="sep-preview">Separator</span>
         </div>
-        <div class="sep-palette" id="sep-palette" hidden></div>
+        <div class="sep-palette" id="sep-palette" hidden>
+          <div class="sep-chips" id="sep-chips"></div>
+          <div class="sep-wheel">
+            <div class="sep-shade" id="sep-shade"><span class="sep-knob" id="sep-knob"></span></div>
+            <div class="sep-hue" id="sep-hue-bar" title="Hue" aria-label="Hue" role="slider">
+              <span class="sep-hue-knob" id="sep-hue-knob"></span>
+            </div>
+          </div>
+        </div>
       </div>
       <div class="actions">
         <button class="btn ghost" id="sep-cancel">Cancel</button>

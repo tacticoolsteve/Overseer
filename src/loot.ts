@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { officialRank } from "./gamefiles";
-import type { OrderEntry } from "./plugins";
+import { isOfficial, sortOfficial } from "./gamefiles";
+import { pluginType, type OrderEntry } from "./plugins";
 
 /**
  * Sort a load order with LOOT's Fallout 4 masterlist.
@@ -208,6 +208,11 @@ function resolvesTo(raw: string, names: string[]): string[] {
   return names.filter((one) => test?.test(one));
 }
 
+/** 0 for a master file (ESM, ESL), 1 for a plugin file (ESP). */
+export function kindRank(name: string): number {
+  return pluginType(name) === "esp" ? 1 : 0;
+}
+
 /**
  * Put the plugins in masterlist order.
  * Groups come first, then the `after` and `req` rules, then the old order.
@@ -215,9 +220,14 @@ function resolvesTo(raw: string, names: string[]): string[] {
 export function sortWithMasterlist(plugins: OrderEntry[], master: Masterlist): OrderEntry[] {
   if (plugins.length < 2) return plugins;
 
-  // The base game files always come first, in the order the game gave them.
-  const gameFiles = plugins.filter((entry) => officialRank(entry.name) < 10);
-  const modPlugins = plugins.filter((entry) => officialRank(entry.name) >= 10);
+  // Every official file comes first, in the order the game loads them. Then the
+  // mod masters, then the mod plugins that are not masters.
+  const official = plugins.filter((entry) => isOfficial(entry.name));
+  const byName = new Map(official.map((entry) => [entry.name, entry]));
+  const gameFiles = sortOfficial(official.map((entry) => entry.name))
+    .map((name) => byName.get(name))
+    .filter((entry): entry is OrderEntry => Boolean(entry));
+  const modPlugins = plugins.filter((entry) => !byName.has(entry.name));
 
   const ranks = groupRanks(master.groups);
   const defaultRank = ranks.get("default") ?? 0;
@@ -261,7 +271,13 @@ export function sortWithMasterlist(plugins: OrderEntry[], master: Masterlist): O
       .filter((node) => [...(needs.get(node.key) ?? [])].every((key) => !remaining.has(key)));
     const pool = ready.length ? ready : [...remaining].map((key) => byKey.get(key)).filter(Boolean) as (typeof nodes)[number][];
     if (!pool.length) return null;
-    pool.sort((left, right) => left.rank - right.rank || left.position - right.position);
+    // A master file (ESM, ESL) goes before every plugin file (ESP).
+    pool.sort(
+      (left, right) =>
+        kindRank(left.entry.name) - kindRank(right.entry.name) ||
+        left.rank - right.rank ||
+        left.position - right.position,
+    );
     return pool[0] ?? null;
   };
 

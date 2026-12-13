@@ -1255,7 +1255,9 @@ function registerHandlers(): void {
     // No masterlist: keep the order valid by putting the masters first.
     if (!order) {
       const { files } = pluginFiles(settings, mods, scan);
-      order = sortByMasters(profile.plugins, files);
+      const game = profile.plugins.filter((entry) => isOfficial(entry.name));
+      const rest = profile.plugins.filter((entry) => !isOfficial(entry.name));
+      order = [...sortByMasters(game, files), ...sortByMasters(rest, files)];
       note = `${note} The Built-In Sort Ran Instead.`.trim();
     }
 
