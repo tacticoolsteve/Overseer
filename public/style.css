@@ -170,6 +170,7 @@ svg {
 /* ---------- title bar ---------- */
 
 .titlebar {
+  position: relative;
   flex: 0 0 auto;
   height: 56px;
   display: flex;
@@ -1314,6 +1315,8 @@ main {
 
 .context-menu {
   position: fixed;
+  /* A menu near the top edge must take the pointer, not the window drag area. */
+  -webkit-app-region: no-drag;
   min-width: 168px;
   padding: 4px;
   display: flex;
@@ -1499,6 +1502,19 @@ body {
 }
 
 /* Header: blue enamel Vault-Tec fascia */
+/* The top of the bar is the window caption. A shade of its own shows the edge,
+   and it still blends with the blue below. */
+.titlebar::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 10px;
+  background: linear-gradient(180deg, rgba(7, 28, 43, 0.34), rgba(7, 28, 43, 0));
+  pointer-events: none;
+}
+
 .titlebar {
   height: 66px;
   padding-left: 22px;

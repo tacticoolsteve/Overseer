@@ -1,3 +1,10 @@
+# 0.16.7
+
+## Title Bar
+- The top edge of the bar has a shade of its own, so the window edge reads as one piece.
+- A right click on Profile or Launch Game no longer opens the bar menu.
+- The menu no longer flickers when it opens near the top edge.
+
 # 0.16.6
 
 ## Title Bar
