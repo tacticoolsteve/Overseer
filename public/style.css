@@ -1011,6 +1011,16 @@ main {
   border-color: rgba(239, 107, 91, 0.6);
 }
 
+/* A button with a word in it, not one mark. */
+.row-actions button.wide,
+.btn.tiny.wide {
+  width: auto;
+  height: auto;
+  padding: 2px 7px;
+  font-size: 10px;
+  letter-spacing: 0.2px;
+}
+
 .empty {
   color: var(--muted);
   font-size: 12px;
@@ -1047,13 +1057,13 @@ main {
 }
 
 .card-head input {
-  margin-left: auto;
+  margin-left: 0;
   width: 230px;
 }
 
-/* The Install All button sits next to the downloads search box. */
+/* The Install All button sits next to the downloads search box. The spacer
+   holds the search box on the right when the button is gone. */
 #btn-install-all {
-  margin-left: auto;
   flex: 0 0 auto;
   white-space: nowrap;
 }
@@ -2077,4 +2087,60 @@ input:focus, select:focus {
   background: #f7dfd5;
   border-color: #d99b8d;
   color: #a43e32;
+}
+
+/* ---------- downloads tags ---------- */
+
+.badge.dlstate.installed {
+  background: #dcebdd;
+  border-color: #a9c7a8;
+  color: #39704a;
+}
+
+.badge.dlstate.downloaded {
+  background: #dce8ed;
+  border-color: #b7cbd5;
+  color: #315c75;
+}
+
+.badge.dlstate.uninstalled {
+  background: #f7dfd5;
+  border-color: #d99b8d;
+  color: #a43e32;
+}
+
+/* ---------- dragging many rows ---------- */
+
+/* The picture that follows the cursor shows every row that moves. */
+.drag-ghost {
+  position: fixed;
+  top: -1000px;
+  left: -1000px;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 190px;
+  max-width: 300px;
+  padding: 6px;
+  border-radius: 7px;
+  background: #1b4c70;
+  border: 1px solid var(--amber);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+}
+
+.drag-ghost-row {
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #f7ecd4;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.drag-ghost-row.more {
+  background: transparent;
+  color: #f8d15a;
 }

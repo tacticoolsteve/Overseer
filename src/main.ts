@@ -224,6 +224,27 @@ function saveInstalls(root: string, value: Installs): void {
   writeFileSync(installsFile(root), `${JSON.stringify(value, null, 2)}\n`, "utf8");
 }
 
+/** Archive name to the mod it came from, for archives whose mod is gone. */
+type ArchiveLog = Record<string, string>;
+
+function uninstalledFile(root: string): string {
+  return join(root, "data", "uninstalled.json");
+}
+
+function loadUninstalled(root: string): ArchiveLog {
+  try {
+    const raw = JSON.parse(readFileSync(uninstalledFile(root), "utf8")) as ArchiveLog;
+    return raw && typeof raw === "object" ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveUninstalled(root: string, value: ArchiveLog): void {
+  mkdirSync(join(root, "data"), { recursive: true });
+  writeFileSync(uninstalledFile(root), `${JSON.stringify(value, null, 2)}\n`, "utf8");
+}
+
 /**
  * Mods installed before the tags existed have no Nexus id. The archive name in
  * the downloads folder has one, so take it from there.
@@ -492,15 +513,23 @@ function buildState(fresh = false) {
       })),
   ];
 
-  // A mod that is gone is not installed, even if an old record says so.
+  // A mod that is gone is not installed, even if an old record says so. Its
+  // archive keeps the Uninstalled tag.
+  const uninstalled = loadUninstalled(root);
   const onDisk = new Set(mods.map((mod) => mod.name));
   let pruned = false;
+  let noted = false;
   for (const [file, mod] of Object.entries(installs)) {
     if (onDisk.has(mod)) continue;
     delete installs[file];
+    if (uninstalled[file] !== mod) {
+      uninstalled[file] = mod;
+      noted = true;
+    }
     pruned = true;
   }
   if (pruned) saveInstalls(root, installs);
+  if (noted) saveUninstalled(root, uninstalled);
 
   return {
     version: app.getVersion(),
@@ -520,12 +549,14 @@ function buildState(fresh = false) {
     downloads: listDownloads(downloadsDir).map((file) => {
       const meta = readMeta(downloadsDir, file.name);
       const installed = installs[file.name] ?? "";
+      const last = uninstalled[file.name] ?? "";
       return {
         ...file,
         title: meta.title,
         version: meta.version,
         installed,
-        nexusId: meta.nexusId || tags[installed]?.nexusId || 0,
+        state: installed ? "installed" : last ? "uninstalled" : "downloaded",
+        nexusId: meta.nexusId || tags[installed]?.nexusId || tags[last]?.nexusId || 0,
       };
     }),
     folders: {
@@ -566,6 +597,13 @@ function finishInstall(root: string, result: { mod: string; plugins: string[] },
     const installs = loadInstalls(root);
     installs[basename(archivePath)] = result.mod;
     saveInstalls(root, installs);
+
+    // The archive is installed again, so it is no longer "Uninstalled".
+    const uninstalled = loadUninstalled(root);
+    if (uninstalled[basename(archivePath)]) {
+      delete uninstalled[basename(archivePath)];
+      saveUninstalled(root, uninstalled);
+    }
   }
 
   if (meta) {
@@ -887,6 +925,11 @@ function registerHandlers(): void {
       delete installs[name];
       saveInstalls(root, installs);
     }
+    const uninstalled = loadUninstalled(root);
+    if (uninstalled[name]) {
+      delete uninstalled[name];
+      saveUninstalled(root, uninstalled);
+    }
     return buildState();
   });
 
@@ -980,15 +1023,20 @@ function registerHandlers(): void {
     if (name && existsSync(path)) await moveToRecycleBin(path);
     invalidateModScan();
 
-    // The archive is no longer installed, so its downloads row loses the badge.
+    // The archive stays in Downloads and reads "Uninstalled" from now on.
     const installs = loadInstalls(root);
+    const uninstalled = loadUninstalled(root);
     let changed = false;
     for (const [file, mod] of Object.entries(installs)) {
       if (mod !== name) continue;
       delete installs[file];
+      uninstalled[file] = mod;
       changed = true;
     }
-    if (changed) saveInstalls(root, installs);
+    if (changed) {
+      saveInstalls(root, installs);
+      saveUninstalled(root, uninstalled);
+    }
 
     return saveAndBuild((profile) => {
       profile.mods = profile.mods.filter((entry) => entry.name !== name);

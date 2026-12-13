@@ -85,6 +85,28 @@
               </svg>
               <span>Settings</span>
             </button>
+            <button class="nav-item" id="nav-nexus" title="Open The Fallout 4 Page On Nexus Mods">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <g transform="rotate(45 12 12)">
+                  <path d="M12 12V5.4" />
+                  <path d="m9.8 7.6 2.2-2.2 2.2 2.2" />
+                </g>
+                <g transform="rotate(135 12 12)">
+                  <path d="M12 12V5.4" />
+                  <path d="m9.8 7.6 2.2-2.2 2.2 2.2" />
+                </g>
+                <g transform="rotate(225 12 12)">
+                  <path d="M12 12V5.4" />
+                  <path d="m9.8 7.6 2.2-2.2 2.2 2.2" />
+                </g>
+                <g transform="rotate(315 12 12)">
+                  <path d="M12 12V5.4" />
+                  <path d="m9.8 7.6 2.2-2.2 2.2 2.2" />
+                </g>
+              </svg>
+              <span>Nexus Mods</span>
+            </button>
           </nav>
 
           <div class="rail-bottom">
@@ -98,7 +120,7 @@
               <div class="pane-head">
                 <h2>Installed Mods <span class="tally" id="mods-count">0</span></h2>
                 <div class="pane-tools">
-                  <button class="btn tiny ghost" id="btn-refresh" title="Refresh (F5)" aria-label="Refresh">
+                  <button class="btn small ghost" id="btn-refresh" title="Refresh (F5)" aria-label="Refresh">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7" /><path d="M20 4v5h-5" /></svg>
                   </button>
                   <input id="mod-filter" type="search" placeholder="Search Mods" autocomplete="off" />
@@ -145,11 +167,12 @@
               <div class="card">
                 <div class="card-head">
                   <h2>Downloads</h2>
-                  <button class="btn small primary" id="btn-install-all" hidden>Install All</button>
+                  <span class="spacer"></span>
+                  <button class="btn small ghost" id="btn-install-all" hidden>Install All</button>
                   <input id="download-filter" type="search" placeholder="Search Downloads" autocomplete="off" />
                 </div>
                 <ul class="downloads" id="download-list"></ul>
-                <p class="empty" id="downloads-empty">Put Archives In The Downloads Folder, Then Press Install.</p>
+                <p class="empty" id="downloads-empty">Put Archives In The Downloads Folder, Then Double Click One To Install.</p>
               </div>
             </div>
           </section>

@@ -129,7 +129,7 @@ function renderMods() {
       <span class="name" title="${escapeHtml(mod.name)}">${escapeHtml(mod.name)}</span>
       <span class="badges">${badges.join("")}</span>
       <span class="row-actions">
-        <button data-act="delete" class="danger" title="Delete The Files">✕</button>
+        <button data-act="uninstall" class="wide" title="Take This Mod Out Of The Profile">Uninstall</button>
       </span>
     </li>`;
   });
@@ -190,23 +190,25 @@ function renderDownloads() {
   $("downloads-empty").hidden = files.length > 0;
   $("downloads-empty").textContent = data.downloads.length
     ? "No Download Matches Your Search."
-    : "Put Archives In The Downloads Folder, Then Press Install.";
+    : "Put Archives In The Downloads Folder, Then Double Click One To Install.";
   $("download-list").innerHTML = files
     .map((file) => {
-      const installed = Boolean(file.installed);
+      const tag = file.state || (file.installed ? "installed" : "downloaded");
+      const label = tag === "installed" ? "Installed" : tag === "uninstalled" ? "Uninstalled" : "Downloaded";
       const meta = [];
       if (file.version) meta.push(`v${escapeHtml(file.version)}`);
       meta.push(bytes(file.sizeBytes));
       const picked = state.selected.downloads.has(file.name) ? " class=\"is-selected\"" : "";
-      return `<li${picked} data-name="${escapeHtml(file.name)}">
+      return `<li${picked} data-name="${escapeHtml(file.name)}" title="${escapeHtml(file.name)}">
         <span class="dl-text">
           <span class="dl-title" title="${escapeHtml(file.name)}">${escapeHtml(file.title)}</span>
           <span class="dl-meta">${meta.join(" · ")}</span>
         </span>
         <span class="spacer"></span>
-        ${installed
-          ? '<span class="badge done">Installed</span>'
-          : `<button class="btn tiny" data-install="${escapeHtml(file.name)}" data-title="${escapeHtml(file.title)}">Install</button>`}
+        <em class="badge dlstate ${tag}">${label}</em>
+        ${tag === "installed"
+          ? `<button class="btn tiny ghost wide" data-uninstall="${escapeHtml(file.installed)}" title="Take ${escapeHtml(file.installed)} Out Of The Profile">Uninstall</button>`
+          : ""}
       </li>`;
     })
     .join("");
@@ -359,20 +361,21 @@ async function callEach(channel, names, extra = {}) {
   return last;
 }
 
-async function deleteMods(names) {
+async function uninstallMods(names) {
   if (!names.length) return;
   const many = names.length > 1;
   const yes = await askConfirm(
-    many ? `Delete ${names.length} Mods?` : "Delete This Mod?",
+    many ? `Uninstall ${names.length} Mods?` : "Uninstall This Mod?",
     many
-      ? `${names.length} Mods Go To The Recycle Bin. Their Rows Leave This Profile.`
-      : `"${names[0]}" Goes To The Recycle Bin. Its Row Leaves This Profile.`,
+      ? `${names.length} Mods Leave Your Profile. Their Files Go To The Recycle Bin. The Archives Stay In Downloads.`
+      : `"${names[0]}" Leaves Your Profile. Its Files Go To The Recycle Bin. The Archive Stays In Downloads.`,
+    "Uninstall",
   );
   if (!yes) return;
   for (const name of names) state.selected.mods.delete(name);
   await run(
     callEach("mods:delete", names),
-    many ? `${names.length} Mods Are In The Recycle Bin.` : `${names[0]} Is In The Recycle Bin.`,
+    many ? `${names.length} Mods Are Uninstalled.` : `${names[0]} Is Uninstalled.`,
   );
 }
 
@@ -450,7 +453,7 @@ $("mod-list").addEventListener("contextmenu", (event) => {
   const many = names.length > 1;
   const count = many ? ` ${names.length} Mods` : "";
   showContextMenu(event, [
-    { label: "Visit On Nexus", disabled: many, action: () => visitNexus(mod.nexusId, mod.name) },
+    { label: "Visit On Nexus Mods", disabled: many, action: () => visitNexus(mod.nexusId, mod.name) },
     { label: "Show In Folder", disabled: many, action: () => showInFolder("mods", mod.name) },
     mod.archive && !many
       ? { label: "Reinstall", action: () => reinstallMod(mod.name) }
@@ -469,7 +472,7 @@ $("mod-list").addEventListener("contextmenu", (event) => {
           mod.updatesOff ? "Update Checks Are On." : "Update Checks Are Off.",
         ),
     },
-    { label: "Delete" + count, danger: true, action: () => void deleteMods(names) },
+    { label: "Uninstall" + count, danger: true, action: () => void uninstallMods(names) },
   ]);
 });
 
@@ -487,7 +490,7 @@ $("download-list").addEventListener("contextmenu", (event) => {
   const names = picked("downloads", file.name);
   const many = names.length > 1;
   showContextMenu(event, [
-    { label: "Visit On Nexus", disabled: many, action: () => visitNexus(file.nexusId, file.title) },
+    { label: "Visit On Nexus Mods", disabled: many, action: () => visitNexus(file.nexusId, file.title) },
     { label: "Show In Folder", disabled: many, action: () => showInFolder("downloads", file.name) },
     {
       label: file.installed ? "Reinstall" : "Install",
@@ -497,6 +500,9 @@ $("download-list").addEventListener("contextmenu", (event) => {
           .then(() => refreshTags())
           .catch((error) => toast(error.message, true)),
     },
+    file.installed && !many
+      ? { label: "Uninstall", danger: true, action: () => void uninstallMods([file.installed]) }
+      : null,
     {
       label: many ? `Delete ${names.length} Archives` : "Delete",
       danger: true,
@@ -557,7 +563,7 @@ $("mod-list").addEventListener("click", (event) => {
   const button = event.target.closest("button[data-act]");
   if (!button) return;
   const row = button.closest(".row-item");
-  if (button.dataset.act === "delete") void deleteMods(picked("mods", row.dataset.name));
+  if (button.dataset.act === "uninstall") void uninstallMods(picked("mods", row.dataset.name));
 });
 
 $("plugin-list").addEventListener("change", (event) => {
@@ -568,14 +574,48 @@ $("plugin-list").addEventListener("change", (event) => {
 
 // ---------- drag and drop ----------
 
+/** The rows that move with this drag: the whole selection, or just this row. */
+function dragNames(kind, row) {
+  const set = state.selected[kind];
+  if (!set.has(row.dataset.name) || set.size < 2) return [row.dataset.name];
+  return listRows(kind)
+    .map((one) => one.dataset.name)
+    .filter((name) => name && name !== "__overwrite" && set.has(name));
+}
+
+/** A picture of every row in the drag. Null when one row moves alone. */
+function dragGhost(kind, row) {
+  const names = dragNames(kind, row);
+  if (names.length < 2) return null;
+  const shown = names.slice(0, 6);
+  const box = document.createElement("div");
+  box.className = "drag-ghost";
+  box.innerHTML =
+    shown.map((name) => `<span class="drag-ghost-row">${escapeHtml(name)}</span>`).join("") +
+    (names.length > shown.length
+      ? `<span class="drag-ghost-row more">And ${names.length - shown.length} More</span>`
+      : "");
+  document.body.appendChild(box);
+  return box;
+}
+
 function setupDrag(listId, channel, kind) {
   const list = $(listId);
   list.addEventListener("dragstart", (event) => {
     const row = event.target.closest(".row-item");
     if (!row) return;
     state.drag = row.dataset.name;
-    row.classList.add("dragging");
     event.dataTransfer.effectAllowed = "move";
+    // A dragged row inside a selection carries the whole group, and shows it.
+    const moving = new Set(dragNames(kind, row));
+    for (const one of list.querySelectorAll(".row-item")) {
+      if (moving.has(one.dataset.name)) one.classList.add("dragging");
+    }
+    const ghost = dragGhost(kind, row);
+    if (ghost) {
+      event.dataTransfer.setDragImage(ghost, 14, 14);
+      setTimeout(() => ghost.remove(), 0);
+    }
   });
   list.addEventListener("dragend", () => {
     state.drag = null;
@@ -598,8 +638,7 @@ function setupDrag(listId, channel, kind) {
       .filter((name) => name !== "__overwrite");
     // A dragged row that sits in the selection takes the whole group with it.
     const set = state.selected[kind];
-    const moving = set.has(state.drag) ? rows.filter((name) => set.has(name)) : [state.drag];
-    const rest = rows.filter((name) => !moving.includes(name));
+    const moving = set.has(state.drag) ? rows.filter((name) => set.has(name)) : [state.drag];    const rest = rows.filter((name) => !moving.includes(name));
     const to = rest.indexOf(target.dataset.name);
     if (to < 0) return;
     rest.splice(to, 0, ...moving);
@@ -803,10 +842,20 @@ $("btn-install").addEventListener("click", async () => {
 });
 
 $("download-list").addEventListener("click", async (event) => {
-  const button = event.target.closest("button[data-install]");
+  const button = event.target.closest("button[data-uninstall]");
   if (!button) return;
+  await uninstallMods([button.dataset.uninstall]);
+});
+
+// Double click installs an archive. The Install button is gone.
+$("download-list").addEventListener("dblclick", async (event) => {
+  if (event.target.closest("button")) return;
+  const row = event.target.closest("li[data-name]");
+  if (!row) return;
+  const file = state.data?.downloads.find((one) => one.name === row.dataset.name);
+  if (!file || file.state === "installed") return;
   try {
-    await installOne(button.dataset.install, button.dataset.title);
+    await installOne(file.name, file.title);
     refreshTags();
   } catch (error) {
     toast(error.message, true);
@@ -821,7 +870,7 @@ let installAllTotal = 0;
 
 /** Every archive in Downloads that is not installed yet. */
 function installAllTargets() {
-  return (state.data?.downloads ?? []).filter((file) => !file.installed);
+  return (state.data?.downloads ?? []).filter((file) => file.state !== "installed" && !file.installed);
 }
 
 function refreshInstallAll() {
@@ -1039,8 +1088,16 @@ function showView(name) {
 }
 
 document.querySelectorAll(".nav-item").forEach((tab) => {
+  if (!tab.dataset.view) return;
   tab.addEventListener("click", () => showView(tab.dataset.view));
 });
+
+// The Nexus Mods tab opens the Fallout 4 page in the browser.
+$("nav-nexus").addEventListener("click", () =>
+  api("app:openUrl", { url: "https://www.nexusmods.com/fallout4" }).catch((error) =>
+    toast(error.message, true),
+  ),
+);
 
 // ---------- filters ----------
 
@@ -1211,7 +1268,7 @@ window.vault.onNxmDone(async ({ name }) => {
     state.data = await api("state");
     render();
     showView("downloads");
-    toast(`${name} Is In Downloads. Press Install.`);
+    toast(`${name} Is In Downloads. Double Click It To Install.`);
   } catch (error) {
     toast(error.message, true);
   }
@@ -1249,7 +1306,7 @@ function focusSearch() {
 
 async function deletePicked() {
   if (document.querySelector("dialog[open]")) return;
-  if (state.view === "mods") await deleteMods([...state.selected.mods]);
+  if (state.view === "mods") await uninstallMods([...state.selected.mods]);
   if (state.view === "downloads") await deleteDownloads([...state.selected.downloads]);
 }
 
