@@ -697,7 +697,12 @@ function saveAndBuild(mutate: (profile: Profile, mods: ModInfo[], root: string) 
 }
 
 /** Add a finished install to the profile, the archive map and the tags. */
-function finishInstall(root: string, result: { mod: string; plugins: string[] }, archivePath: string) {
+function finishInstall(
+  root: string,
+  result: { mod: string; plugins: string[] },
+  archivePath: string,
+  replaceRow = false,
+) {
   const downloads = folders(root).downloads;
   const fromDownloads = dirname(archivePath).toLowerCase() === downloads.toLowerCase();
   const meta = fromDownloads ? readMeta(downloads, basename(archivePath)) : null;
@@ -728,9 +733,15 @@ function finishInstall(root: string, result: { mod: string; plugins: string[] },
   }
 
   return saveAndBuild((profile) => {
-    profile.mods = profile.mods.filter((entry) => entry.name !== result.mod);
-    // A new mod goes to the bottom, where it wins the load order.
-    profile.mods.push({ name: result.mod, enabled: true });
+    // A reinstall keeps the row where it was, with its on or off state. A new
+    // mod goes to the bottom, where it wins the load order.
+    const at = profile.mods.findIndex((entry) => !entry.separator && entry.name === result.mod);
+    if (replaceRow && at >= 0) {
+      profile.mods[at] = { ...profile.mods[at], name: result.mod };
+    } else {
+      if (at >= 0) profile.mods.splice(at, 1);
+      profile.mods.push({ name: result.mod, enabled: true });
+    }
     const info = modInfo(join(folders(root).mods, result.mod));
     const known = new Set(profile.plugins.map((entry) => entry.name.toLowerCase()));
     for (const plugin of info.plugins) {
@@ -779,7 +790,7 @@ function installFromArchive(root: string, path: string, overrideName = "") {
       prepared.wanted,
       Boolean(previous),
     );
-    return finishInstall(root, result, path);
+    return finishInstall(root, result, path, Boolean(previous));
   } finally {
     rmSync(prepared.staging, { recursive: true, force: true });
   }
@@ -983,7 +994,7 @@ function registerHandlers(): void {
     const archive = STR(data.archive).trim();
     const archivePath =
       archive && isAbsolute(archive) ? archive : join(folders(root).downloads, basename(archive || wanted));
-    return finishInstall(root, result, archivePath);
+    return finishInstall(root, result, archivePath, Boolean(data.replace));
   });
 
   handle("mods:updatesOff", async (data) => {
@@ -1586,6 +1597,16 @@ function createWindow(show = true): BrowserWindow {
   });
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   const self = win;
+  // A right click on the title bar opens the app menu, not the Windows window menu.
+  self.on("system-context-menu", (event) => {
+    event.preventDefault();
+    const point = screen.getCursorScreenPoint();
+    const box = self.getContentBounds();
+    self.webContents.send("titlebar:menu", {
+      x: Math.round(point.x - box.x),
+      y: Math.round(point.y - box.y),
+    });
+  });
   win.once("ready-to-show", () => {
     if (!show) return;
     // The app window waits, so the splash has the screen to itself.

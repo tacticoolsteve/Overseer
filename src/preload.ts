@@ -17,6 +17,10 @@ contextBridge.exposeInMainWorld("vault", {
     if (!reply?.ok) return "";
     return String(reply.data ?? "");
   },
+  /** A right click on the title bar. Main sends the pointer place in the page. */
+  onTitlebarMenu: (handler: (place: { x: number; y: number }) => void) => {
+    ipcRenderer.on("titlebar:menu", (_event, place: { x: number; y: number }) => handler(place));
+  },
   onStateChanged: (handler: () => void) => {
     ipcRenderer.on("state:changed", () => handler());
   },

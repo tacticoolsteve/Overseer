@@ -1,3 +1,12 @@
+# 0.16.6
+
+## Title Bar
+- A right click on the title bar opens the Vault Manager menu, not the Windows window menu.
+
+## Mods
+- Reinstall keeps the mod in its place in the list, and keeps it on or off as it was.
+- An install leaves the fomod folder out. That folder is for the installer, and the game never reads it.
+
 # 0.16.5
 
 ## Title Bar

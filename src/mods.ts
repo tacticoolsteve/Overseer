@@ -208,6 +208,16 @@ export function prepareArchive(
   return { staging, root, wanted };
 }
 
+/**
+ * A fomod folder is only for the installer. The game never reads it, so the
+ * install drops it and the mod folder holds game files alone.
+ */
+function dropFomod(modPath: string): void {
+  for (const dir of [modPath, join(modPath, "Data")]) {
+    rmSync(join(dir, "fomod"), { recursive: true, force: true });
+  }
+}
+
 /** Move a prepared folder into the mods folder under its own name. */
 export function adoptFolder(
   modsDir: string,
@@ -222,6 +232,7 @@ export function adoptFolder(
   for (const entry of readdirSync(root, { withFileTypes: true })) {
     renameSync(join(root, entry.name), join(target, entry.name));
   }
+  dropFomod(target);
 
   invalidateModScan();
   const info = modInfo(target);
@@ -251,6 +262,7 @@ export function installFiles(
     mkdirSync(dirname(dest), { recursive: true });
     copyFileSync(from, dest);
   }
+  dropFomod(target);
 
   invalidateModScan();
   const info = modInfo(target);

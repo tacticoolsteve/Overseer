@@ -604,6 +604,14 @@ $("titlebar").addEventListener("contextmenu", (event) => {
   showContextMenu(event, [{ label: "Create Shortcut", action: () => run(api("shortcuts:add")) }]);
 });
 
+// Windows sends its own window menu for a title bar right click. Main blocks it
+// and sends the place, so the bar menu opens here.
+window.vault.onTitlebarMenu?.(({ x, y }) => {
+  showContextMenu({ clientX: x, clientY: y }, [
+    { label: "Create Shortcut", action: () => run(api("shortcuts:add")) },
+  ]);
+});
+
 $("shortcut-bar").addEventListener("click", (event) => {
   const icon = event.target.closest(".shortcut-icon");
   if (!icon) return;
