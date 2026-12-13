@@ -1,6 +1,6 @@
-# 0.15.10
+# 0.15.11
 
-- Get Key now opens the Nexus Mods account page in a window inside the app.
-- The page moves to your personal API key and puts the cursor in the key box.
-- Log in one time in that window. It keeps you logged in.
-- If the page does not load in the app, it opens in your normal browser.
+- The page slide no longer draws a gold bar with dark ends. That bar was the black line you saw.
+- A page now slides in from the side of the rail where it lives: down from the top, up from the bottom.
+- Mods to Downloads moves down. Settings to Downloads moves up.
+- The slide takes 0.34 s and slows into place, with no scaling.

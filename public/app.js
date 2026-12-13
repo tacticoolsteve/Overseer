@@ -964,14 +964,22 @@ $("name-ok").addEventListener("click", async () => {
 
 const VIEW_TITLES = { mods: "Mods", downloads: "Downloads", settings: "Settings" };
 
+// The rail order. A page below slides down, a page above slides up.
+const VIEW_ORDER = ["mods", "downloads", "settings"];
+
 function showView(name) {
+  const from = VIEW_ORDER.indexOf(state.view);
+  const to = VIEW_ORDER.indexOf(name);
   state.view = name;
   document.querySelectorAll(".nav-item").forEach((one) =>
     one.classList.toggle("is-on", one.dataset.view === name),
   );
-  document.querySelectorAll(".view").forEach((view) =>
-    view.classList.toggle("is-on", view.id === `view-${name}`),
-  );
+  document.querySelectorAll(".view").forEach((view) => {
+    const on = view.id === `view-${name}`;
+    view.classList.toggle("is-on", on);
+    view.classList.remove("enter-bottom");
+    if (on && from >= 0 && to >= 0 && to < from) view.classList.add("enter-bottom");
+  });
   $("page-title").textContent = VIEW_TITLES[name] ?? "Mods";
 }
 

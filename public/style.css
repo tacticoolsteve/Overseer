@@ -2023,65 +2023,40 @@ input:focus, select:focus {
   height: 28px;
 }
 
-/* A page comes in clean: a short lift and fade, then one gold line crosses it. */
-.view {
-  position: relative;
-  --boot-line: #e0b23c;
-}
-
+/* A page slides in from the side of the rail where it lives. */
 .view.is-on {
-  animation: view-in 0.26s cubic-bezier(0.2, 0.8, 0.25, 1) both;
-  transform-origin: 50% 0;
+  animation: view-in-top 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* One crisp gold line crosses the page, like a scanner head. */
-.view.is-on::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 2px;
-  z-index: 4;
-  pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    var(--boot-line) 12%,
-    var(--boot-line) 88%,
-    transparent
-  );
-  animation: view-line 0.4s ease-in-out both;
+/* A page higher in the rail comes in from below. */
+.view.is-on.enter-bottom {
+  animation-name: view-in-bottom;
 }
 
-@keyframes view-in {
+@keyframes view-in-top {
   from {
     opacity: 0;
-    transform: translateY(-8px) scale(0.995);
+    transform: translateY(-26px);
   }
   to {
     opacity: 1;
-    transform: none;
+    transform: translateY(0);
   }
 }
 
-@keyframes view-line {
+@keyframes view-in-bottom {
   from {
-    top: 0;
     opacity: 0;
-  }
-  14% {
-    opacity: 1;
+    transform: translateY(26px);
   }
   to {
-    top: 100%;
-    opacity: 0;
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .view.is-on,
-  .view.is-on::after {
+  .view.is-on {
     animation: none;
   }
 }
