@@ -1125,12 +1125,12 @@ $("update-download").addEventListener("click", async () => {
   bar.style.width = "0%";
   $("update-download").disabled = true;
   $("update-line").classList.remove("ok", "bad");
-  $("update-line").textContent = "Downloading the update…";
+  $("update-line").textContent = "Downloading The Update";
   try {
     const result = await api("update:download");
     updateReady = true;
     progress.hidden = true;
-    $("update-line").textContent = `Version ${result.version} is downloaded.`;
+    $("update-line").textContent = `Version ${result.version} Is Downloaded.`;
     $("update-download").hidden = true;
     $("update-install").hidden = false;
     $("update-install").disabled = false;
@@ -1171,7 +1171,7 @@ window.vault.onUpdateProgress(({ percent }) => {
 $("update-install").addEventListener("click", async () => {
   $("update-install").disabled = true;
   $("update-line").classList.remove("ok", "bad");
-  $("update-line").textContent = "Vault Manager closes and the update installs.";
+  $("update-line").textContent = "Vault Manager Closes And The Update Installs.";
   try {
     await api("update:install");
     toast("The update installs now. The app starts again when it is done.");
