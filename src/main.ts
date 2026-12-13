@@ -36,8 +36,10 @@ import {
   adoptFolder,
   conflicts,
   contentRoot,
+  folderFiles,
   folderStats,
   installFiles,
+  OVERWRITE_NAME,
   invalidateModScan,
   modInfo,
   prepareArchive,
@@ -385,10 +387,9 @@ function pluginOwners(mods: ModInfo[]): Map<string, string> {
 function reconcile(profile: Profile, mods: ModInfo[], gameFiles: Set<string>): boolean {
   let changed = false;
   const byName = new Map(mods.map((mod) => [mod.name, mod]));
-  const owners = pluginOwners(mods);
 
-  // Mods that are gone from disk leave the profile.
-  const kept = profile.mods.filter((entry) => byName.has(entry.name));
+  // Mods that are gone from disk leave the profile. A separator always stays.
+  const kept = profile.mods.filter((entry) => entry.separator || byName.has(entry.name));
   if (kept.length !== profile.mods.length) {
     profile.mods = kept;
     changed = true;
@@ -418,11 +419,15 @@ function reconcile(profile: Profile, mods: ModInfo[], gameFiles: Set<string>): b
     }
   }
 
-  // Plugins that no mod and no game file provides leave the list.
+  // A plugin of a mod that is off leaves the list. A game file always stays.
+  const enabledNames = new Set(
+    profile.mods.filter((entry) => !entry.separator && entry.enabled).map((entry) => entry.name),
+  );
+  const enabledOwners = pluginOwners(mods.filter((mod) => enabledNames.has(mod.name)));
   const before = profile.plugins.length;
   profile.plugins = profile.plugins.filter((plugin) => {
     const key = plugin.name.toLowerCase();
-    return gameFiles.has(key) || owners.has(key);
+    return gameFiles.has(key) || enabledOwners.has(key);
   });
   if (profile.plugins.length !== before) changed = true;
 
@@ -460,12 +465,22 @@ function buildState(fresh = false) {
 
   const byName = new Map(mods.map((mod) => [mod.name, mod]));
   const owners = pluginOwners(mods);
-  const enabled = profile.mods.filter((entry) => entry.enabled);
+  const enabled = profile.mods.filter((entry) => !entry.separator && entry.enabled);
   const enabledMods = [...enabled]
     .reverse()
     .map((entry) => byName.get(entry.name))
     .filter((mod): mod is ModInfo => Boolean(mod));
-  const conflictInfo = conflicts(enabledMods);
+  // The overwrite folder wins every file it shares with a mod.
+  const overwriteDir = folders(root).overwrite;
+  const overwriteFiles = folderFiles(overwriteDir);
+  const overwriteMod: ModInfo = {
+    name: OVERWRITE_NAME,
+    path: overwriteDir,
+    files: overwriteFiles,
+    plugins: [],
+    usesDataFolder: false,
+  };
+  const conflictInfo = conflicts(overwriteFiles.length ? [...enabledMods, overwriteMod] : enabledMods);
   const report = analyzeOrder(profile.plugins, files, scan.archives, { virtual: true });
 
   const downloadsDir = folders(root).downloads;
@@ -498,13 +513,34 @@ function buildState(fresh = false) {
     updatesOff: Boolean(tags[name]?.noUpdate),
   });
 
+  const relation = (name: string) => ({
+    beats: conflictInfo.beats[name] ?? [],
+    loses: conflictInfo.loses[name] ?? [],
+  });
+
+  let priority = 0;
   const modRows = [
-    ...profile.mods.map((entry, index) => {
+    ...profile.mods.map((entry) => {
+      // A separator holds a place and a colour, and nothing else.
+      if (entry.separator) {
+        return {
+          name: entry.name,
+          separator: true,
+          color: entry.color ?? "",
+          enabled: false,
+          priority: 0,
+          files: 0,
+          plugins: 0,
+          beats: [],
+          loses: [],
+        };
+      }
+      priority += 1;
       const info = byName.get(entry.name);
       return {
         name: entry.name,
         enabled: entry.enabled,
-        priority: index + 1,
+        priority,
         onDisk: Boolean(info),
         files: info?.files.length ?? 0,
         plugins: info?.plugins.length ?? 0,
@@ -512,6 +548,7 @@ function buildState(fresh = false) {
         nexusId: tags[entry.name]?.nexusId ?? 0,
         category: tags[entry.name]?.category ?? "",
         archive: archiveOf.get(entry.name) ?? "",
+        ...relation(entry.name),
         ...versionOf(entry.name),
       };
     }),
@@ -528,6 +565,7 @@ function buildState(fresh = false) {
         nexusId: tags[mod.name]?.nexusId ?? 0,
         category: tags[mod.name]?.category ?? "",
         archive: archiveOf.get(mod.name) ?? "",
+        ...relation(mod.name),
         ...versionOf(mod.name),
       })),
   ];
@@ -564,7 +602,12 @@ function buildState(fresh = false) {
       plugins: pluginRows,
     },
     report,
-    overwrite: { ...folderStats(folders(root).overwrite), path: folders(root).overwrite },
+    overwrite: {
+      ...folderStats(overwriteDir),
+      path: overwriteDir,
+      beats: conflictInfo.beats[OVERWRITE_NAME] ?? [],
+      loses: conflictInfo.loses[OVERWRITE_NAME] ?? [],
+    },
     conflicts: conflictInfo.list.slice(0, 2000),
     downloads: listDownloads(downloadsDir).map((file) => {
       const meta = readMeta(downloadsDir, file.name);
@@ -981,6 +1024,8 @@ function registerHandlers(): void {
     const enabled = Boolean(data.enabled);
     return saveAndBuild((profile, mods) => {
       const index = findProfileMod(profile, name);
+      // A separator is a label. It has no on and off state.
+      if (index >= 0 && profile.mods[index].separator) return;
       if (index < 0) profile.mods.unshift({ name, enabled } as ModEntry);
       else profile.mods[index] = { name, enabled };
       const mod = mods.find((entry) => entry.name === name);
@@ -1075,6 +1120,54 @@ function registerHandlers(): void {
     return saveAndBuild((profile) => {
       profile.mods = profile.mods.filter((entry) => entry.name !== name);
     });
+  });
+
+  /** Make a separator, or change the name and colour of one. */
+  handle("mods:separator", (data) => {
+    const original = STR(data.original).trim();
+    const name = STR(data.name)
+      .replace(/[|\r\n]/g, "-")
+      .trim()
+      .slice(0, 80);
+    const color = /^#[0-9a-f]{6}$/i.test(STR(data.color)) ? STR(data.color) : "#3b5f7a";
+    const before = STR(data.before);
+    if (!name) throw new Error("Type a name first.");
+
+    return saveAndBuild((profile) => {
+      const existing = original
+        ? profile.mods.find((entry) => entry.separator && entry.name === original)
+        : undefined;
+      if (existing) {
+        existing.name = name;
+        existing.color = color;
+        return;
+      }
+      const taken = profile.mods.some((entry) => entry.name.toLowerCase() === name.toLowerCase());
+      if (taken) throw new Error("That name is already in the list.");
+      const entry: ModEntry = { name, enabled: false, separator: true, color };
+      const at = before ? profile.mods.findIndex((one) => one.name === before) : -1;
+      if (at >= 0) profile.mods.splice(at, 0, entry);
+      else profile.mods.push(entry);
+    });
+  });
+
+  handle("mods:separatorDelete", (data) => {
+    const name = STR(data.name);
+    return saveAndBuild((profile) => {
+      profile.mods = profile.mods.filter((entry) => !(entry.separator && entry.name === name));
+    });
+  });
+
+  /** Empty the overwrite folder. Its files go to the Recycle Bin. */
+  handle("overwrite:clear", async () => {
+    const root = appRoot();
+    const dir = folders(root).overwrite;
+    if (!existsSync(dir)) return buildState();
+    if (readdirSync(dir).length) {
+      await moveToRecycleBin(dir);
+      mkdirSync(dir, { recursive: true });
+    }
+    return buildState();
   });
 
   handle("mods:orders", (data) => {

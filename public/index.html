@@ -109,7 +109,7 @@
 
         <main>
           <section id="view-mods" class="view is-on split">
-            <aside class="pane">
+            <aside class="pane" id="mods-pane">
               <div class="pane-head">
                 <h2>Installed Mods <span class="tally" id="mods-count">0</span></h2>
                 <div class="pane-tools">
@@ -244,6 +244,25 @@
       <div class="actions">
         <button class="btn ghost" id="ask-cancel">Cancel</button>
         <button class="btn danger" id="ask-ok">Delete</button>
+      </div>
+    </dialog>
+
+    <dialog id="sep-dialog" class="dialog">
+      <h2 id="sep-title">New Separator</h2>
+      <label class="field">
+        <span>Name</span>
+        <input id="sep-name" type="text" spellcheck="false" placeholder="For Example: Textures" />
+      </label>
+      <label class="field">
+        <span>Colour</span>
+        <span class="row">
+          <input id="sep-color" type="color" value="#3b5f7a" />
+          <span class="sep-preview" id="sep-preview">Separator</span>
+        </span>
+      </label>
+      <div class="actions">
+        <button class="btn ghost" id="sep-cancel">Cancel</button>
+        <button class="btn primary" id="sep-ok">Save</button>
       </div>
     </dialog>
 

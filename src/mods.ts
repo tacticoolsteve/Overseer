@@ -118,6 +118,15 @@ export function folderStats(dir: string): { files: number; sizeBytes: number } {
   return { files: files.length, sizeBytes };
 }
 
+/** Every file path under a folder. Used to read the overwrite folder as a mod. */
+export function folderFiles(dir: string): string[] {
+  if (!dir || !existsSync(dir)) return [];
+  return walk(dir);
+}
+
+/** The name the app gives the overwrite folder when it sits in a conflict list. */
+export const OVERWRITE_NAME = "__overwrite";
+
 /** Pick the folder inside the unpacked archive that holds the mod files. */
 function findArchiveRoot(dir: string, files: string[]): string {
   const tops = new Set(files.map((file) => file.split("/")[0]));
@@ -336,6 +345,10 @@ export type ConflictInfo = {
 export function conflicts(enabledMods: ModInfo[]): {
   list: ConflictInfo[];
   perMod: Record<string, number>;
+  /** Beats: the mods whose same file this mod wins. */
+  beats: Record<string, string[]>;
+  /** Loses: the mods that win a file this mod also has. */
+  loses: Record<string, string[]>;
 } {
   const owners = new Map<string, string[]>();
   for (const mod of enabledMods) {
@@ -349,17 +362,25 @@ export function conflicts(enabledMods: ModInfo[]): {
 
   const list: ConflictInfo[] = [];
   const perMod: Record<string, number> = {};
+  const beats: Record<string, string[]> = {};
+  const loses: Record<string, string[]> = {};
   for (const [key, mods] of owners) {
     if (mods.length < 2) continue;
     const winner = mods[mods.length - 1];
     list.push({ path: key, mods, winner });
+    const wins = (beats[winner] ??= []);
     for (const mod of mods) {
       if (mod === winner) continue;
       perMod[mod] = (perMod[mod] ?? 0) + 1;
+      if (!wins.includes(mod)) wins.push(mod);
+      const beaten = (loses[mod] ??= []);
+      if (!beaten.includes(winner)) beaten.push(winner);
     }
   }
   list.sort((a, b) => a.path.localeCompare(b.path));
-  return { list, perMod };
+  for (const name of Object.keys(beats)) beats[name].sort((a, b) => a.localeCompare(b));
+  for (const name of Object.keys(loses)) loses[name].sort((a, b) => a.localeCompare(b));
+  return { list, perMod, beats, loses };
 }
 
 export function modFolder(modsDir: string, name: string): string {

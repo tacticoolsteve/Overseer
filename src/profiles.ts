@@ -3,7 +3,16 @@ import { join } from "node:path";
 import type { OrderEntry } from "./plugins";
 import { folders } from "./instance";
 
-export type ModEntry = { name: string; enabled: boolean };
+/** A row in the mod list: a mod, or a separator that holds a place and a colour. */
+export type ModEntry = {
+  name: string;
+  enabled: boolean;
+  separator?: boolean;
+  color?: string;
+};
+
+/** A separator line in modlist.txt: "#sep|Name|#RRGGBB". A comment for other tools. */
+const SEP_PREFIX = "#sep|";
 export type Profile = { name: string; mods: ModEntry[]; plugins: OrderEntry[] };
 
 export function cleanName(name: string): string {
@@ -34,6 +43,14 @@ function readModlist(file: string): ModEntry[] {
   const seen = new Set<string>();
   for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
     const text = line.trim();
+    if (text.startsWith(SEP_PREFIX)) {
+      const [, name, color] = text.split("|");
+      const clean = (name ?? "").trim();
+      if (!clean || seen.has(clean.toLowerCase())) continue;
+      seen.add(clean.toLowerCase());
+      out.push({ name: clean, enabled: false, separator: true, color: color ?? "" });
+      continue;
+    }
     if (!text || text.startsWith("#")) continue;
     const enabled = text.startsWith("+");
     const name = (enabled || text.startsWith("-") ? text.slice(1) : text).trim();
@@ -47,7 +64,11 @@ function readModlist(file: string): ModEntry[] {
 }
 
 function writeModlist(file: string, mods: ModEntry[]): void {
-  const lines = mods.map((mod) => `${mod.enabled ? "+" : "-"}${mod.name}`);
+  const lines = mods.map((mod) =>
+    mod.separator
+      ? `${SEP_PREFIX}${mod.name}|${mod.color ?? ""}`
+      : `${mod.enabled ? "+" : "-"}${mod.name}`,
+  );
   writeFileSync(file, lines.join("\r\n") + (lines.length ? "\r\n" : ""), "utf8");
 }
 

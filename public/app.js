@@ -99,29 +99,87 @@ function versionBadge(mod) {
   return `<em class="badge ver ${state}" title="${escapeHtml(hint)}">${escapeHtml(mod.version)}</em>`;
 }
 
+function isSeparator(mod) {
+  return Boolean(mod?.separator);
+}
+
+/** Dark or white text for a separator, so the name always reads. */
+function readableText(hex) {
+  const raw = String(hex ?? "").replace("#", "");
+  if (!/^[0-9a-f]{6}$/i.test(raw)) return "#ffffff";
+  const red = parseInt(raw.slice(0, 2), 16);
+  const green = parseInt(raw.slice(2, 4), 16);
+  const blue = parseInt(raw.slice(4, 6), 16);
+  const bright = (0.299 * red + 0.587 * green + 0.114 * blue) / 255;
+  return bright > 0.62 ? "#1b1b1b" : "#ffffff";
+}
+
+/** Green on the mods a picked mod wins. Red on the mods that win it. */
+function paintRelations() {
+  const name = state.selected.mods.size === 1 ? [...state.selected.mods][0] : "";
+  const entries = state.data?.profile?.mods ?? [];
+  const beats = new Set(
+    name === "__overwrite" ? (state.data?.overwrite?.beats ?? []) : (entries.find((one) => one.name === name)?.beats ?? []),
+  );
+  const loses = new Set(
+    name === "__overwrite" ? (state.data?.overwrite?.loses ?? []) : (entries.find((one) => one.name === name)?.loses ?? []),
+  );
+  for (const row of document.querySelectorAll("#mod-list .row-item")) {
+    const rowName = row.dataset.name;
+    row.classList.toggle("is-beats", Boolean(name) && rowName !== name && beats.has(rowName));
+    row.classList.toggle("is-loses", Boolean(name) && rowName !== name && loses.has(rowName));
+  }
+}
+
+function conflictBadges(mod) {
+  const badges = [];
+  const wins = mod.beats?.length ?? 0;
+  const lost = mod.loses?.length ?? 0;
+  if (wins) {
+    badges.push(
+      `<em class="badge plus" title="This Mod Wins ${wins} Shared ${wins === 1 ? "File" : "Files"} Against Other Mods">+${wins}</em>`,
+    );
+  }
+  if (lost) {
+    badges.push(
+      `<em class="badge minus" title="${lost} Files Of This Mod Are Overwritten By Other Mods">-${lost}</em>`,
+    );
+  }
+  return badges;
+}
+
 function renderMods() {
   const data = state.data;
   const filter = state.modFilter.toLowerCase();
-  const mods = data.profile.mods.filter((mod) => !filter || mod.name.toLowerCase().includes(filter));
+  const mods = data.profile.mods.filter((mod) =>
+    isSeparator(mod) ? !filter : !filter || mod.name.toLowerCase().includes(filter),
+  );
 
   $("mods-count").textContent = String(data.profile.mods.length);
   $("mods-empty").hidden = data.profile.mods.length > 0;
 
   const overwrite = data.overwrite ?? { files: 0 };
   const overwriteBusy = overwrite.files > 0;
-  const overwriteRow = `<li class="row-item overwrite${overwriteBusy ? " has-files" : ""}" data-name="__overwrite" title="${overwriteBusy ? "The Game Wrote Files Here" : "Empty"}">
+  const overwritePicked = state.selected.mods.has("__overwrite") ? " is-selected" : "";
+  const overwriteRow = `<li class="row-item overwrite${overwriteBusy ? " has-files" : ""}${overwritePicked}" data-name="__overwrite" title="${overwriteBusy ? "The Game Wrote Files Here" : "Empty"}">
       <span class="ov-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h6.2l1.8 2.3H21v10.7H3z" /></svg></span>
       <span class="prio">–</span>
       <span class="name">Overwrite</span>
-      <span class="badges"></span>
+      <span class="badges">${conflictBadges(overwrite).join("")}</span>
       <span class="row-actions"></span>
     </li>`;
 
   const rows = mods.map((mod) => {
+    if (mod.separator) {
+      const picked = state.selected.mods.has(mod.name) ? " is-selected" : "";
+      return `<li class="row-item sep${picked}" draggable="${filter ? "false" : "true"}" data-name="${escapeHtml(mod.name)}" data-sep="1" data-sep-color="${escapeHtml(mod.color || "#3b5f7a")}" title="Separator">
+        <span class="sep-name">${escapeHtml(mod.name)}</span>
+      </li>`;
+    }
     const badges = [];
     if (mod.category) badges.push(`<em class="badge cat" title="Nexus Category">${escapeHtml(mod.category)}</em>`);
     badges.push(versionBadge(mod));
-    if (mod.conflictCount) badges.push(`<em class="badge warn" title="Files Another Mod Also Has">⚡ ${mod.conflictCount}</em>`);
+    badges.push(...conflictBadges(mod));
     if (!mod.onDisk) badges.push('<em class="badge warn">Missing</em>');
     const picked = state.selected.mods.has(mod.name) ? " is-selected" : "";
     return `<li class="row-item ${mod.enabled ? "on" : "off"}${picked}" draggable="${filter ? "false" : "true"}" data-name="${escapeHtml(mod.name)}">
@@ -135,6 +193,14 @@ function renderMods() {
 
   // The last row that has a file wins, so Overwrite sits at the bottom.
   $("mod-list").innerHTML = [...rows, overwriteRow].join("");
+
+  // Colours come from the data, and a style attribute is blocked by the page rules.
+  for (const row of document.querySelectorAll("#mod-list .row-item[data-sep]")) {
+    const color = row.dataset.sepColor || "#3b5f7a";
+    row.style.setProperty("--sep", color);
+    row.style.setProperty("--sep-text", readableText(color));
+  }
+  paintRelations();
 }
 
 function renderPlugins() {
@@ -271,6 +337,7 @@ function listRows(kind) {
 function paintSelection(kind) {
   const set = state.selected[kind];
   for (const row of listRows(kind)) row.classList.toggle("is-selected", set.has(row.dataset.name));
+  if (kind === "mods") paintRelations();
 }
 
 /** A plain click picks one row, Ctrl adds or drops one row, Shift picks a range. */
@@ -281,7 +348,8 @@ function pickMode(event) {
 }
 
 function pickRow(kind, name, mode = "") {
-  if (name === "__overwrite") return;
+  // The overwrite row takes a pick only while it holds files.
+  if (name === "__overwrite" && !(state.data?.overwrite?.files > 0)) return;
   // Downloads take one pick at a time: no Shift range and no Ctrl group.
   if (kind === "downloads") {
     const alone = state.selected.downloads.size === 1 && state.selected.downloads.has(name);
@@ -397,7 +465,20 @@ document.addEventListener("keydown", (event) => {
 });
 document.addEventListener("scroll", closeContextMenu, true);
 document.addEventListener("contextmenu", (event) => {
-  if (!event.target.closest("#mod-list .row-item, #download-list li, #view-downloads")) closeContextMenu();
+  if (!event.target.closest("#mod-list .row-item, #download-list li, #view-downloads, #mods-pane")) {
+    closeContextMenu();
+  }
+});
+
+// A right click on the empty part of Mods still gives the folder and separator actions.
+$("mods-pane").addEventListener("contextmenu", (event) => {
+  if (event.target.closest("#mod-list .row-item")) return;
+  event.preventDefault();
+  showContextMenu(event, [
+    { label: "Install Archive", action: () => $("btn-install").click() },
+    { label: "Open Mods Folder", action: () => api("modules:reveal", { which: "mods" }) },
+    { label: "Create Separator", action: () => openSeparator(null) },
+  ]);
 });
 
 // A right click on the empty part of Downloads still gives the hide actions.
@@ -421,6 +502,11 @@ async function callEach(channel, names, extra = {}) {
 }
 
 async function uninstallMods(names) {
+  // A separator and the overwrite row are not mod folders.
+  const entries = state.data?.profile?.mods ?? [];
+  names = names.filter(
+    (name) => name !== "__overwrite" && !entries.find((one) => one.name === name)?.separator,
+  );
   if (!names.length) return;
   const many = names.length > 1;
   const yes = await askConfirm(
@@ -468,11 +554,13 @@ async function setHidden(names, hidden) {
 }
 
 async function setModsOn(names, enabled) {
+  const entries = state.data?.profile?.mods ?? [];
+  names = names.filter((name) => !entries.find((one) => one.name === name)?.separator);
   if (!names.length) return;
   const many = names.length > 1;
   await run(
     callEach("mods:toggle", names, { enabled }),
-    many ? `${names.length} Mods Are ${enabled ? "On" : "Off"}.` : "",
+    many ? `${names.length} Mods Are ${enabled ? "Enabled" : "Disabled"}.` : "",
   );
 }
 
@@ -481,8 +569,21 @@ async function setPluginsOn(names, active) {
   const many = names.length > 1;
   await run(
     callEach("plugins:toggle", names, { active }),
-    many ? `${names.length} Plugins Are ${active ? "On" : "Off"}.` : "",
+    many ? `${names.length} Plugins Are ${active ? "Enabled" : "Disabled"}.` : "",
   );
+}
+
+async function clearOverwrite(count) {
+  const yes = await askConfirm(
+    "Clear Overwrite?",
+    count === 1
+      ? "1 File Goes To The Recycle Bin. The Game Writes A New One Next Time."
+      : `${count} Files Go To The Recycle Bin. The Game Writes New Ones Next Time.`,
+    "Clear",
+  );
+  if (!yes) return;
+  state.selected.mods.delete("__overwrite");
+  await run(api("overwrite:clear"), "Overwrite Is Empty.");
 }
 
 function refreshAll() {
@@ -501,17 +602,34 @@ function refreshTags() {
     .catch(() => {});
 }
 
+
+
 $("mod-list").addEventListener("contextmenu", (event) => {
   const row = event.target.closest(".row-item");
   if (row?.dataset.name === "__overwrite") {
     event.preventDefault();
+    const count = state.data.overwrite?.files ?? 0;
+    if (count) pickRow("mods", "__overwrite");
     showContextMenu(event, [
       { label: "Open In Folder", action: () => api("modules:reveal", { which: "overwrite" }) },
+      {
+        label: "Clear Overwrite",
+        danger: true,
+        disabled: !count,
+        action: () => void clearOverwrite(count),
+      },
     ]);
     return;
   }
   const mod = row ? state.data.profile.mods.find((one) => one.name === row.dataset.name) : null;
   if (!mod) return;
+  // A separator has one menu item: its own name and colour.
+  if (isSeparator(mod)) {
+    event.preventDefault();
+    if (!state.selected.mods.has(mod.name)) pickRow("mods", mod.name);
+    showContextMenu(event, [{ label: "Edit Separator", action: () => openSeparator(mod) }]);
+    return;
+  }
   event.preventDefault();
   // A right click inside the selection keeps the whole selection.
   if (!state.selected.mods.has(mod.name) || event.ctrlKey || event.metaKey) {
@@ -531,9 +649,10 @@ $("mod-list").addEventListener("contextmenu", (event) => {
       : null,
     { label: "Rename", disabled: many, action: () => askName("Rename This Mod", mod.name, "rename", mod.name) },
     {
-      label: (mod.enabled ? "Turn Off" : "Turn On") + count,
+      label: (mod.enabled ? "Disable" : "Enable") + count,
       action: () => void setModsOn(names, !mod.enabled),
     },
+    { label: "Create Separator", action: () => openSeparator(null, mod.name) },
     {
       label: mod.updatesOff ? "Enable Updates" : "Disable Updates",
       disabled: many,
@@ -1092,6 +1211,48 @@ function askName(title, value, action, target = "") {
   $("name-dialog").showModal();
 }
 
+// ---------- separators ----------
+
+let sepTarget = { original: "", before: "" };
+
+function paintSeparatorPreview() {
+  const box = $("sep-preview");
+  const color = $("sep-color").value || "#3b5f7a";
+  box.style.background = color;
+  box.style.color = readableText(color);
+  box.textContent = $("sep-name").value.trim() || "Separator";
+}
+
+function openSeparator(entry, before = "") {
+  sepTarget = { original: entry?.name ?? "", before };
+  $("sep-title").textContent = entry ? "Edit Separator" : "New Separator";
+  $("sep-name").value = entry?.name ?? "";
+  $("sep-color").value = entry?.color || "#3b5f7a";
+  paintSeparatorPreview();
+  $("sep-dialog").showModal();
+  $("sep-name").focus();
+  $("sep-name").select();
+}
+
+$("sep-name").addEventListener("input", paintSeparatorPreview);
+$("sep-color").addEventListener("input", paintSeparatorPreview);
+$("sep-cancel").addEventListener("click", () => $("sep-dialog").close());
+$("sep-dialog").addEventListener("cancel", (event) => {
+  event.preventDefault();
+  $("sep-dialog").close();
+});
+
+$("sep-ok").addEventListener("click", async () => {
+  const name = $("sep-name").value.trim();
+  if (!name) {
+    toast("Type A Name First.", true);
+    return;
+  }
+  const { original, before } = sepTarget;
+  $("sep-dialog").close();
+  await run(api("mods:separator", { original, name, color: $("sep-color").value, before }));
+});
+
 $("profile-new").addEventListener("click", () => askName("New Profile", "", "create"));
 $("profile-delete").addEventListener("click", () => askName("Delete This Profile", state.data.profile.name, "delete"));
 $("name-cancel").addEventListener("click", () => $("name-dialog").close());
@@ -1371,7 +1532,17 @@ function focusSearch() {
 
 async function deletePicked() {
   if (document.querySelector("dialog[open]")) return;
-  if (state.view === "mods") await uninstallMods([...state.selected.mods]);
+  if (state.view === "mods") {
+    const chosen = [...state.selected.mods];
+    const entries = state.data?.profile?.mods ?? [];
+    const seps = chosen.filter((name) => entries.find((one) => one.name === name)?.separator);
+    const mods = chosen.filter((name) => !seps.includes(name) && name !== "__overwrite");
+    for (const name of seps) {
+      state.selected.mods.delete(name);
+      await run(api("mods:separatorDelete", { name }), `${name} Separator Removed.`);
+    }
+    if (mods.length) await uninstallMods(mods);
+  }
   if (state.view === "downloads") await deleteDownloads([...state.selected.downloads]);
 }
 
