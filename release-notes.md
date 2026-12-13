@@ -1,3 +1,8 @@
+# 0.16.10
+
+## Script Extender
+- Install or Reinstall of a Script Extender archive now keeps the loader, its dlls, the plugins and the scripts. Before, only the scripts folder arrived, and the launch had to fix it.
+
 # 0.16.9
 
 ## Script Extender

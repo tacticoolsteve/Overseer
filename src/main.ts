@@ -41,6 +41,7 @@ import {
   installFiles,
   OVERWRITE_NAME,
   invalidateModScan,
+  installScriptExtender,
   modInfo,
   prepareArchive,
   scanMods,
@@ -766,6 +767,21 @@ function installFromArchive(root: string, path: string, overrideName = "") {
 
   const wanted = overrideName.trim() || previous || folderName(meta.title);
   const prepared = prepareArchive(path, folders(root).mods, wanted || undefined);
+
+  // A Script Extender archive keeps the loader beside its Data folder. Only the
+  // Script Extender install reads both halves, so it goes through that one.
+  if (
+    existsSync(join(prepared.root, "f4se_loader.exe")) ||
+    existsSync(join(dirname(prepared.root), "f4se_loader.exe"))
+  ) {
+    try {
+      const result = installScriptExtender(path, folders(root).mods);
+      return finishInstall(root, { mod: result.mod, plugins: [] }, path, Boolean(previous));
+    } finally {
+      rmSync(prepared.staging, { recursive: true, force: true });
+    }
+  }
+
   const plan = planFromArchive(prepared.root);
 
   // An archive with install options asks the user first. The staging folder waits.
