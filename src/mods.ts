@@ -315,10 +315,26 @@ export function installScriptExtender(
   const target = join(modsDir, F4SE_NAME);
   rmSync(target, { recursive: true, force: true });
   mkdirSync(target, { recursive: true });
+
+  // The archive keeps its game files in Data and the loader beside it. The mod
+  // folder holds one flat set, so the app counts every file and the VFS maps it
+  // into Data. The loader and its dlls also go to the game folder at launch.
+  const data = join(root, "Data");
+  if (existsSync(data)) {
+    for (const entry of readdirSync(data, { withFileTypes: true })) {
+      const dest = join(target, entry.name);
+      if (existsSync(dest)) continue;
+      renameSync(join(data, entry.name), dest);
+    }
+    rmSync(data, { recursive: true, force: true });
+  }
+
   for (const entry of readdirSync(root, { withFileTypes: true })) {
     // The source code is large and the game does not need it.
     if (entry.isDirectory() && /^src$/i.test(entry.name)) continue;
-    renameSync(join(root, entry.name), join(target, entry.name));
+    const dest = join(target, entry.name);
+    if (existsSync(dest)) continue;
+    renameSync(join(root, entry.name), dest);
   }
   rmSync(temp, { recursive: true, force: true });
   invalidateModScan();

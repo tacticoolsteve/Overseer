@@ -584,8 +584,8 @@ document.addEventListener("contextmenu", (event) => {
 
 // A right click on the title bar adds a shortcut. A right click on one removes it.
 $("titlebar").addEventListener("contextmenu", (event) => {
-  // The profile and the launch button keep their own menus for later.
-  if (event.target.closest("#profile, #btn-launch")) return;
+  // The profile, the launch button and the window buttons keep their own menus.
+  if (event.target.closest("#profile, #btn-launch, .win-controls")) return;
   event.preventDefault();
   const icon = event.target.closest(".shortcut-icon");
   if (icon) {

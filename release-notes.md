@@ -1,3 +1,13 @@
+# 0.16.8
+
+## Script Extender
+- The Script Extender mod now holds every file: the loader, its dlls, the F4SE plugins and the scripts. Before, the app showed the scripts only.
+- To repair an old install, remove the Script Extender mod and the copied f4se files from the game folder, then press Launch Game.
+
+## Title Bar
+- The shade at the top of the bar is gone.
+- A right click on Minimize, Maximize or Close now does nothing.
+
 # 0.16.7
 
 ## Title Bar
