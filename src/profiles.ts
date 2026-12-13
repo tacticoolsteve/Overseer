@@ -9,9 +9,10 @@ export type ModEntry = {
   enabled: boolean;
   separator?: boolean;
   color?: string;
+  collapsed?: boolean;
 };
 
-/** A separator line in modlist.txt: "#sep|Name|#RRGGBB". A comment for other tools. */
+/** A separator line in modlist.txt: "#sep|Name|#RRGGBB|1" for a closed one. A comment for other tools. */
 const SEP_PREFIX = "#sep|";
 export type Profile = { name: string; mods: ModEntry[]; plugins: OrderEntry[] };
 
@@ -44,11 +45,17 @@ function readModlist(file: string): ModEntry[] {
   for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
     const text = line.trim();
     if (text.startsWith(SEP_PREFIX)) {
-      const [, name, color] = text.split("|");
+      const [, name, color, collapsed] = text.split("|");
       const clean = (name ?? "").trim();
       if (!clean || seen.has(clean.toLowerCase())) continue;
       seen.add(clean.toLowerCase());
-      out.push({ name: clean, enabled: false, separator: true, color: color ?? "" });
+      out.push({
+        name: clean,
+        enabled: false,
+        separator: true,
+        color: color ?? "",
+        collapsed: collapsed === "1",
+      });
       continue;
     }
     if (!text || text.startsWith("#")) continue;
@@ -66,7 +73,7 @@ function readModlist(file: string): ModEntry[] {
 function writeModlist(file: string, mods: ModEntry[]): void {
   const lines = mods.map((mod) =>
     mod.separator
-      ? `${SEP_PREFIX}${mod.name}|${mod.color ?? ""}`
+      ? `${SEP_PREFIX}${mod.name}|${mod.color ?? ""}${mod.collapsed ? "|1" : ""}`
       : `${mod.enabled ? "+" : "-"}${mod.name}`,
   );
   writeFileSync(file, lines.join("\r\n") + (lines.length ? "\r\n" : ""), "utf8");

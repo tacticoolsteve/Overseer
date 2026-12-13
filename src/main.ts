@@ -527,6 +527,7 @@ function buildState(fresh = false) {
           name: entry.name,
           separator: true,
           color: entry.color ?? "",
+          collapsed: Boolean(entry.collapsed),
           enabled: false,
           priority: 0,
           files: 0,
@@ -1148,6 +1149,16 @@ function registerHandlers(): void {
       const at = before ? profile.mods.findIndex((one) => one.name === before) : -1;
       if (at >= 0) profile.mods.splice(at, 0, entry);
       else profile.mods.push(entry);
+    });
+  });
+
+  /** Close a separator to hide the mods under it, or open it again. */
+  handle("mods:separatorCollapse", (data) => {
+    const name = STR(data.name);
+    const collapsed = Boolean(data.collapsed);
+    return saveAndBuild((profile) => {
+      const entry = profile.mods.find((one) => one.separator && one.name === name);
+      if (entry) entry.collapsed = collapsed;
     });
   });
 

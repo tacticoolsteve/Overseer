@@ -114,7 +114,7 @@ function readableText(hex) {
   return bright > 0.62 ? "#1b1b1b" : "#ffffff";
 }
 
-/** Green on the mods a picked mod wins. Red on the mods that win it. */
+/** Green on the mods that win over the picked mod. Red on the mods it wins. */
 function paintRelations() {
   const name = state.selected.mods.size === 1 ? [...state.selected.mods][0] : "";
   const entries = state.data?.profile?.mods ?? [];
@@ -126,8 +126,9 @@ function paintRelations() {
   );
   for (const row of document.querySelectorAll("#mod-list .row-item")) {
     const rowName = row.dataset.name;
-    row.classList.toggle("is-beats", Boolean(name) && rowName !== name && beats.has(rowName));
-    row.classList.toggle("is-loses", Boolean(name) && rowName !== name && loses.has(rowName));
+    // A row in "loses" wins the file over the picked row, so it reads green.
+    row.classList.toggle("wins-file", Boolean(name) && rowName !== name && loses.has(rowName));
+    row.classList.toggle("loses-file", Boolean(name) && rowName !== name && beats.has(rowName));
   }
 }
 
@@ -169,27 +170,42 @@ function renderMods() {
       <span class="row-actions"></span>
     </li>`;
 
-  const rows = mods.map((mod) => {
+  // A closed separator hides the mods below it, up to the next separator.
+  const rows = [];
+  let hidden = false;
+  for (const mod of mods) {
     if (mod.separator) {
       const picked = state.selected.mods.has(mod.name) ? " is-selected" : "";
-      return `<li class="row-item sep${picked}" draggable="${filter ? "false" : "true"}" data-name="${escapeHtml(mod.name)}" data-sep="1" data-sep-color="${escapeHtml(mod.color || "#3b5f7a")}" title="Separator">
+      const closed = !filter && Boolean(mod.collapsed);
+      hidden = closed;
+      let count = 0;
+      if (closed) {
+        const rest = mods.slice(mods.indexOf(mod) + 1);
+        const stop = rest.findIndex((one) => isSeparator(one));
+        count = stop < 0 ? rest.length : stop;
+      }
+      rows.push(`<li class="row-item sep${picked}${closed ? " is-closed" : ""}" draggable="${filter ? "false" : "true"}" data-name="${escapeHtml(mod.name)}" data-sep="1" data-sep-color="${escapeHtml(mod.color || "#3b5f7a")}" title="Separator">
+        <button type="button" class="sep-arrow" data-act="sep-toggle" title="${closed ? "Expand" : "Minimise"}" aria-label="${closed ? "Expand" : "Minimise"}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${closed ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"}" /></svg></button>
         <span class="sep-name">${escapeHtml(mod.name)}</span>
-      </li>`;
+        ${closed && count ? `<span class="sep-count">${count} ${count === 1 ? "Mod" : "Mods"}</span>` : ""}
+      </li>`);
+      continue;
     }
+    if (hidden) continue;
     const badges = [];
     if (mod.category) badges.push(`<em class="badge cat" title="Nexus Category">${escapeHtml(mod.category)}</em>`);
     badges.push(versionBadge(mod));
     badges.push(...conflictBadges(mod));
     if (!mod.onDisk) badges.push('<em class="badge warn">Missing</em>');
     const picked = state.selected.mods.has(mod.name) ? " is-selected" : "";
-    return `<li class="row-item ${mod.enabled ? "on" : "off"}${picked}" draggable="${filter ? "false" : "true"}" data-name="${escapeHtml(mod.name)}">
+    rows.push(`<li class="row-item ${mod.enabled ? "on" : "off"}${picked}" draggable="${filter ? "false" : "true"}" data-name="${escapeHtml(mod.name)}">
       <label class="tick"><input type="checkbox" data-act="toggle"${mod.enabled ? " checked" : ""} /></label>
       <span class="prio">${mod.priority || "–"}</span>
       <span class="name" title="${escapeHtml(mod.name)}">${escapeHtml(mod.name)}</span>
       <span class="badges">${badges.join("")}</span>
       <span class="row-actions"></span>
-    </li>`;
-  });
+    </li>`);
+  }
 
   // The last row that has a file wins, so Overwrite sits at the bottom.
   $("mod-list").innerHTML = [...rows, overwriteRow].join("");
@@ -406,6 +422,26 @@ function setupSelection(listId, kind) {
 setupSelection("mod-list", "mods");
 setupSelection("plugin-list", "plugins");
 setupSelection("download-list", "downloads");
+
+/** A click on empty space drops the pick, and the conflict colours go with it. */
+function clearPicks(kind) {
+  const set = state.selected[kind];
+  if (!set.size) return;
+  set.clear();
+  state.anchor = null;
+  paintSelection(kind);
+}
+
+for (const [id, kind] of [
+  ["mods-pane", "mods"],
+  ["plugins-pane", "plugins"],
+  ["view-downloads", "downloads"],
+]) {
+  $(id).addEventListener("click", (event) => {
+    if (event.target.closest(".row-item, li, button, input, label, a, select")) return;
+    clearPicks(kind);
+  });
+}
 
 // Hidden files show only when the toggle at the panel bottom is on.
 $("toggle-hidden").addEventListener("change", (event) => {
@@ -814,18 +850,26 @@ function setupDrag(listId, channel, kind) {
     const rows = [...list.querySelectorAll(".row-item")]
       .map((row) => row.dataset.name)
       .filter((name) => name !== "__overwrite");
+    // The whole list moves, so rows hidden under a closed separator keep their place.
+    const all = (kind === "mods" ? state.data.profile.mods : state.data.profile.plugins)
+      .map((one) => one.name)
+      .filter((name) => name !== "__overwrite");
     // A dragged row that sits in the selection takes the whole group with it.
     const set = state.selected[kind];
-    const moving = set.has(state.drag) ? rows.filter((name) => set.has(name)) : [state.drag];    const rest = rows.filter((name) => !moving.includes(name));
-    const to = rest.indexOf(target.dataset.name);
-    if (to < 0) return;
-    rest.splice(to, 0, ...moving);
-    const all = (kind === "mods" ? state.data.profile.mods : state.data.profile.plugins).map(
-      (one) => one.name,
-    );
-    const tail = all.filter((name) => !rest.includes(name));
-    const order = [...rest, ...tail];
-    run(api(channel, channel === "mods:orders" ? { mods: order } : { plugins: order }));
+    const moving = set.has(state.drag) ? all.filter((name) => set.has(name)) : [state.drag];
+    const rest = all.filter((name) => !moving.includes(name));
+    // A drop on the lower half of a row puts the move after that row. Overwrite means the end.
+    const box = target.getBoundingClientRect();
+    const after = event.clientY > box.top + box.height / 2;
+    let at;
+    if (target.dataset.name === "__overwrite") at = rest.length;
+    else {
+      const index = rest.indexOf(target.dataset.name);
+      if (index < 0) return;
+      at = index + (after ? 1 : 0);
+    }
+    rest.splice(at, 0, ...moving);
+    run(api(channel, channel === "mods:orders" ? { mods: rest } : { plugins: rest }));
   });
 }
 
@@ -1214,32 +1258,113 @@ function askName(title, value, action, target = "") {
 // ---------- separators ----------
 
 let sepTarget = { original: "", before: "" };
+let sepColor = "#3b5f7a";
+
+/** Colours that sit well on the Mods panel. */
+const SEP_COLORS = [
+  "#1f2a30", "#263f52", "#1d557c", "#3b5f7a", "#4a7a96", "#7aa5bb",
+  "#22364a", "#2f5d3a", "#4d7a3c", "#6a9c54", "#8aa86a", "#b7c78a",
+  "#5a4632", "#7b5a3a", "#a9814e", "#c9a227", "#e0c78a", "#f0dcae",
+  "#5a2f2f", "#8a3b34", "#b94e3f", "#c75b4d", "#d98b7a", "#e9c3b8",
+];
 
 function paintSeparatorPreview() {
   const box = $("sep-preview");
-  const color = $("sep-color").value || "#3b5f7a";
-  box.style.background = color;
-  box.style.color = readableText(color);
+  $("sep-swatch").style.setProperty("background", sepColor);
+  box.style.background = sepColor;
+  box.style.color = readableText(sepColor);
   box.textContent = $("sep-name").value.trim() || "Separator";
+}
+
+function setSeparatorColor(hex, keepHex = false) {
+  sepColor = hex;
+  if (!keepHex) $("sep-hex").value = hex.toUpperCase();
+  paintSeparatorPreview();
+}
+
+function closePalette() {
+  const palette = $("sep-palette");
+  if (palette && !palette.hidden) palette.hidden = true;
+}
+
+function buildPalette() {
+  const palette = $("sep-palette");
+  palette.innerHTML = SEP_COLORS.map(
+    (hex) =>
+      `<button type="button" class="sep-chip" data-color="${hex}" title="${hex.toUpperCase()}" aria-label="${hex.toUpperCase()}"></button>`,
+  ).join("");
+  for (const chip of palette.querySelectorAll(".sep-chip")) {
+    chip.style.setProperty("background", chip.dataset.color);
+  }
 }
 
 function openSeparator(entry, before = "") {
   sepTarget = { original: entry?.name ?? "", before };
   $("sep-title").textContent = entry ? "Edit Separator" : "New Separator";
   $("sep-name").value = entry?.name ?? "";
-  $("sep-color").value = entry?.color || "#3b5f7a";
+  sepColor = /^#[0-9a-f]{6}$/i.test(entry?.color ?? "") ? entry.color : "#3b5f7a";
+  $("sep-hex").value = sepColor.toUpperCase();
+  closePalette();
   paintSeparatorPreview();
   $("sep-dialog").showModal();
   $("sep-name").focus();
   $("sep-name").select();
 }
 
+// The arrow on a separator hides or shows the mods under it.
+buildPalette();
+
+$("sep-hex").addEventListener("input", () => {
+  const raw = $("sep-hex").value.trim().replace(/^#/, "");
+  if (!/^[0-9a-f]{6}$/i.test(raw)) return;
+  setSeparatorColor(`#${raw.toLowerCase()}`, true);
+});
+
+// A small box of colours. A click outside the box shuts it.
+$("sep-swatch").addEventListener("click", () => {
+  const palette = $("sep-palette");
+  palette.hidden = !palette.hidden;
+});
+
+$("sep-palette").addEventListener("click", (event) => {
+  const chip = event.target.closest(".sep-chip");
+  if (!chip) return;
+  setSeparatorColor(chip.dataset.color);
+  closePalette();
+});
+
+document.addEventListener(
+  "click",
+  (event) => {
+    if ($("sep-palette").hidden) return;
+    if (event.target.closest("#sep-palette, #sep-swatch")) return;
+    closePalette();
+  },
+  true,
+);
+
+// The arrow on a separator hides or shows the mods under it.
+$("mod-list").addEventListener("click", (event) => {
+  const arrow = event.target.closest("[data-act='sep-toggle']");
+  if (!arrow) return;
+  event.stopPropagation();
+  const row = arrow.closest(".row-item");
+  const name = row?.dataset.name;
+  if (!name) return;
+  const entry = (state.data?.profile?.mods ?? []).find((one) => one.name === name);
+  run(api("mods:separatorCollapse", { name, collapsed: !entry?.collapsed }));
+});
+
 $("sep-name").addEventListener("input", paintSeparatorPreview);
-$("sep-color").addEventListener("input", paintSeparatorPreview);
-$("sep-cancel").addEventListener("click", () => $("sep-dialog").close());
+$("sep-cancel").addEventListener("click", () => {
+  closePalette();
+  $("sep-dialog").close();
+});
 $("sep-dialog").addEventListener("cancel", (event) => {
   event.preventDefault();
-  $("sep-dialog").close();
+  // Escape closes the colour box first, then the dialog.
+  if (!$("sep-palette").hidden) closePalette();
+  else $("sep-dialog").close();
 });
 
 $("sep-ok").addEventListener("click", async () => {
@@ -1249,8 +1374,9 @@ $("sep-ok").addEventListener("click", async () => {
     return;
   }
   const { original, before } = sepTarget;
+  closePalette();
   $("sep-dialog").close();
-  await run(api("mods:separator", { original, name, color: $("sep-color").value, before }));
+  await run(api("mods:separator", { original, name, color: sepColor, before }));
 });
 
 $("profile-new").addEventListener("click", () => askName("New Profile", "", "create"));

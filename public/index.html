@@ -131,7 +131,7 @@
 
             </aside>
 
-            <section class="pane">
+            <section class="pane" id="plugins-pane">
               <div class="pane-head">
                 <h2>Load Order <span class="tally" id="plugins-count">0</span></h2>
                 <div class="pane-tools">
@@ -253,13 +253,15 @@
         <span>Name</span>
         <input id="sep-name" type="text" spellcheck="false" placeholder="For Example: Textures" />
       </label>
-      <label class="field">
+      <div class="field">
         <span>Colour</span>
-        <span class="row">
-          <input id="sep-color" type="color" value="#3b5f7a" />
+        <div class="row sep-colour">
+          <button type="button" class="sep-swatch" id="sep-swatch" title="Pick A Colour" aria-label="Pick A Colour"></button>
+          <input id="sep-hex" type="text" spellcheck="false" maxlength="7" placeholder="#3B5F7A" aria-label="Colour Code" />
           <span class="sep-preview" id="sep-preview">Separator</span>
-        </span>
-      </label>
+        </div>
+        <div class="sep-palette" id="sep-palette" hidden></div>
+      </div>
       <div class="actions">
         <button class="btn ghost" id="sep-cancel">Cancel</button>
         <button class="btn primary" id="sep-ok">Save</button>

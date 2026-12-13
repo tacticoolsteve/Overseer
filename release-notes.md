@@ -1,10 +1,7 @@
-# 0.15.18
+# 0.15.19
 
-- Mods show file conflicts like Mod Organizer. A green +N means the mod wins that many shared files. A red -N means other mods win them.
-- Click a mod with a conflict to see the picture. The mods it overwrites turn green. The mods that overwrite it turn red.
-- The Overwrite folder counts in conflicts too. You can click it again while it holds files.
-- Right click Overwrite for Clear Overwrite. It asks first, then sends the files to the Recycle Bin.
-- Right click the empty Mods area for Install Archive, Open Mods Folder and Create Separator.
-- A plugin leaves the Load Order list while its mod is off. It comes back when the mod is on. You can no longer enable a plugin of a disabled mod.
-- Turn Off and Turn On are now Disable and Enable.
-- New separators. Create one to group mods, then right click it to change the name and the colour. The text turns black or white to stay easy to read. Press Delete to remove one.
+- The conflict colours now read the right way. Pick a mod and the mods it wins over turn red. The mods that win over it turn green. Pick Overwrite and the mods below it turn red.
+- Click the empty part of Mods, Load Order or Downloads to drop the pick. The green and red marks go with it.
+- Drag a mod or a plugin to the bottom of its list. Before, a row could only go above another row.
+- The separator colour is a small box of 24 colours, or type a hex code. Click anywhere outside the box to shut it. Escape shuts the box first, then the dialog.
+- Each separator has an arrow. Click it to hide the mods under it, up to the next separator. The row shows how many mods are hidden. Click again to show them.
