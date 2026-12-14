@@ -49,11 +49,17 @@ const SURFACES = {
     { id: "sand", name: "Sand" },
     { id: "cream", name: "Cream" },
     { id: "white", name: "White" },
+    { id: "ash", name: "Ash" },
+    { id: "slate", name: "Slate" },
+    { id: "moss", name: "Moss" },
   ],
   dark: [
     { id: "green", name: "Green" },
     { id: "black", name: "Black" },
     { id: "charcoal", name: "Charcoal" },
+    { id: "navy", name: "Navy" },
+    { id: "wine", name: "Wine" },
+    { id: "umber", name: "Umber" },
   ],
 };
 
@@ -91,6 +97,36 @@ const SURFACE_TONES = {
       lineSoft: "#e2dfd6",
       field: "#ffffff",
     },
+    ash: {
+      bg: "#d9d5cc",
+      deep: "#c8c4ba",
+      panel: "#f4f2ec",
+      panel2: "#e9e6dd",
+      panel3: "#d8d4c9",
+      line: "#b4afa3",
+      lineSoft: "#d3cfc4",
+      field: "#fffefa",
+    },
+    slate: {
+      bg: "#d2d7db",
+      deep: "#c1c7cc",
+      panel: "#eef1f3",
+      panel2: "#e2e7ea",
+      panel3: "#d1d8dc",
+      line: "#aab2b9",
+      lineSoft: "#c8d0d5",
+      field: "#fbfdfe",
+    },
+    moss: {
+      bg: "#d5d7c2",
+      deep: "#c4c7af",
+      panel: "#f1f2e2",
+      panel2: "#e5e7d2",
+      panel3: "#d3d6bd",
+      line: "#aeb293",
+      lineSoft: "#ccd0b8",
+      field: "#fdfef2",
+    },
   },
   dark: {
     green: {
@@ -122,6 +158,36 @@ const SURFACE_TONES = {
       line: "#39434a",
       lineSoft: "#2f383d",
       field: "#232a2e",
+    },
+    navy: {
+      bg: "#06090f",
+      deep: "#04060a",
+      panel: "#0b1220",
+      panel2: "#101a2b",
+      panel3: "#16233a",
+      line: "#26405f",
+      lineSoft: "#1a2a42",
+      field: "#101a2b",
+    },
+    wine: {
+      bg: "#0b0607",
+      deep: "#070404",
+      panel: "#130a0c",
+      panel2: "#1a0e11",
+      panel3: "#24141a",
+      line: "#43242c",
+      lineSoft: "#2e1a20",
+      field: "#1a0e11",
+    },
+    umber: {
+      bg: "#0a0806",
+      deep: "#070504",
+      panel: "#150f0a",
+      panel2: "#1d150e",
+      panel3: "#281d14",
+      line: "#453425",
+      lineSoft: "#302318",
+      field: "#1d150e",
     },
   },
 };
@@ -2451,8 +2517,6 @@ $("name-ok").addEventListener("click", async () => {
 
 // ---------- views ----------
 
-const VIEW_TITLES = { mods: "Mods", downloads: "Downloads", settings: "Settings" };
-
 // The rail order. A page below slides down, a page above slides up.
 const VIEW_ORDER = ["mods", "downloads", "settings"];
 
@@ -2469,7 +2533,6 @@ function showView(name) {
     view.classList.remove("enter-bottom");
     if (on && from >= 0 && to >= 0 && to < from) view.classList.add("enter-bottom");
   });
-  $("page-title").textContent = VIEW_TITLES[name] ?? "Mods";
 }
 
 document.querySelectorAll(".nav-item").forEach((tab) => {

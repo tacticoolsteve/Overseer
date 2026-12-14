@@ -4764,6 +4764,37 @@ html[data-theme][data-surface] .settings-page {
   border-color: var(--line);
 }
 
+html[data-theme][data-surface] .settings-nav {
+  background: var(--panel-2);
+  border-right-color: var(--line);
+}
+
+html[data-theme][data-surface] .pane-actions,
+html[data-theme][data-surface] .pane-foot {
+  background: var(--panel-2);
+  border-color: var(--line-soft);
+}
+
+/* The surface pick shows the panel tone that it paints. */
+.swatch[data-surface="ash"] {
+  background: #e9e6dd;
+}
+.swatch[data-surface="slate"] {
+  background: #e2e7ea;
+}
+.swatch[data-surface="moss"] {
+  background: #e5e7d2;
+}
+.swatch[data-surface="navy"] {
+  background: #0b1220;
+}
+.swatch[data-surface="wine"] {
+  background: #130a0c;
+}
+.swatch[data-surface="umber"] {
+  background: #150f0a;
+}
+
 html[data-theme][data-surface] .dialog,
 html[data-theme][data-surface] .toast,
 html[data-theme][data-surface] .drop-card,

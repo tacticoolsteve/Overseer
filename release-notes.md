@@ -1,3 +1,14 @@
+# 0.21.6
+
+## Title Bar
+- The top bar no longer shows Mods, Downloads or Settings. The pinned programs sit next to the Vault-Tec name.
+
+## Settings
+- Light has six surfaces now: Sand, Cream, White, Ash, Slate and Moss.
+- Dark has six surfaces now: Green, Black, Charcoal, Navy, Wine and Umber.
+- The first surface of each theme is the default one, so a new install looks the same as before.
+- A surface shows the tone that it paints, so the row of picks matches the window after a pick.
+
 # 0.21.5
 
 ## Colour
