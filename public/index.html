@@ -190,37 +190,82 @@
           </section>
 
           <section id="view-settings" class="view">
-            <div class="page">
-              <div class="card">
-                <h2>Game</h2>
-                <label class="field">
-                  <span>Game Folder</span>
-                  <span class="row">
-                    <input id="set-game" type="text" spellcheck="false" />
-                    <button class="btn small ghost browse" data-field="set-game">Browse</button>
-                  </span>
-                </label>
-                <div class="actions">
-                  <button class="btn primary" id="btn-save-settings">Save</button>
-                  <span class="hint" id="settings-note"></span>
+            <div class="settings-page">
+              <nav class="settings-nav">
+                <span class="settings-nav-title">Settings</span>
+                <button class="settings-tab is-on" data-settings="general">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="3.2" />
+                    <path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21M5.6 5.6l1.7 1.7M16.7 16.7l1.7 1.7M18.4 5.6l-1.7 1.7M7.3 16.7l-1.7 1.7" />
+                  </svg>
+                  <span>General</span>
+                </button>
+                <button class="settings-tab" data-settings="appearance">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.9-.8 1.9-1.8 0-.5-.2-.9-.5-1.3-.3-.3-.5-.7-.5-1.1 0-1 .9-1.8 1.9-1.8h1.4A5.8 5.8 0 0 0 22 9.2C22 5.6 17.5 3 12 3z" />
+                    <circle cx="8" cy="10" r="1.1" fill="currentColor" stroke="none" />
+                    <circle cx="12" cy="7.5" r="1.1" fill="currentColor" stroke="none" />
+                    <circle cx="16" cy="10" r="1.1" fill="currentColor" stroke="none" />
+                  </svg>
+                  <span>Appearance</span>
+                </button>
+              </nav>
+
+              <div class="settings-main">
+                <div class="settings-pane is-on" data-settings-pane="general">
+                  <div class="card">
+                    <h2>Game Folder</h2>
+                    <label class="field">
+                      <span>Fallout 4 Folder</span>
+                      <span class="row">
+                        <input id="set-game" type="text" spellcheck="false" />
+                        <button class="btn small ghost browse" data-field="set-game">Browse</button>
+                      </span>
+                    </label>
+                    <div class="actions">
+                      <button class="btn primary" id="btn-save-settings">Save</button>
+                      <span class="hint" id="settings-note"></span>
+                    </div>
+                  </div>
+
+                  <div class="card">
+                    <h2>Nexus Mods</h2>
+                    <label class="field">
+                      <span>API Key</span>
+                      <span class="row">
+                        <input id="set-nexus" type="password" spellcheck="false" placeholder="Paste Your Personal API Key" />
+                        <button class="btn small ghost" id="btn-nexus-key">Get Key</button>
+                      </span>
+                    </label>
+                    <div class="actions">
+                      <button class="btn primary" id="btn-nexus-connect">Connect</button>
+                      <span class="hint" id="nexus-status">Not Connected</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="settings-pane" data-settings-pane="appearance">
+                  <div class="card">
+                    <h2>UI Scale</h2>
+                    <div class="segmented" id="set-scale">
+                      <button class="seg" data-scale="85">Small</button>
+                      <button class="seg" data-scale="100">Normal</button>
+                      <button class="seg" data-scale="115">Large</button>
+                      <button class="seg" data-scale="130">Huge</button>
+                    </div>
+                  </div>
+
+                  <div class="card">
+                    <h2>Light Theme</h2>
+                    <div class="swatches" id="set-light-accent"></div>
+                  </div>
+
+                  <div class="card">
+                    <h2>Dark Theme</h2>
+                    <div class="swatches" id="set-dark-accent"></div>
+                  </div>
                 </div>
               </div>
-
-              <div class="card">
-                <h2>Nexus Mods</h2>
-                <label class="field">
-                  <span>API Key</span>
-                  <span class="row">
-                    <input id="set-nexus" type="password" spellcheck="false" placeholder="Paste Your Personal API Key" />
-                    <button class="btn small ghost" id="btn-nexus-key">Get Key</button>
-                  </span>
-                </label>
-                <div class="actions">
-                  <button class="btn primary" id="btn-nexus-connect">Connect</button>
-                  <span class="hint" id="nexus-status">Not Connected</span>
-                </div>
-              </div>
-
             </div>
           </section>
         </main>

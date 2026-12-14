@@ -20,15 +20,84 @@ async function api(channel, payload) {
 
 // ---------- theme ----------
 
+// ---------- look ----------
+
+// Each theme has its own accent colours. The pick sits in Settings.
+const ACCENTS = {
+  light: [
+    { hex: "#f4c644", name: "Amber" },
+    { hex: "#2d6e9d", name: "Vault Blue" },
+    { hex: "#3f8f5c", name: "Rad Green" },
+    { hex: "#c94a3c", name: "Crimson" },
+    { hex: "#7a5aa8", name: "Violet" },
+    { hex: "#4f7d8c", name: "Steel" },
+  ],
+  dark: [
+    { hex: "#5bff9b", name: "Pip Green" },
+    { hex: "#ffd233", name: "Amber" },
+    { hex: "#4de3ff", name: "Cyan" },
+    { hex: "#ff6bd6", name: "Magenta" },
+    { hex: "#ff9a3c", name: "Orange" },
+    { hex: "#ff6b6b", name: "Red" },
+  ],
+};
+
+function isHex(value) {
+  return /^#[0-9a-f]{6}$/i.test(String(value ?? ""));
+}
+
+function hexOf(value, fallback) {
+  return isHex(value) ? String(value).toLowerCase() : fallback;
+}
+
+function rgbOf(hex) {
+  return [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+}
+
+function mixHex(hex, other, amount) {
+  const a = rgbOf(hex);
+  const b = rgbOf(other);
+  const list = a.map((one, at) => Math.round(one + (b[at] - one) * amount));
+  return `rgb(${list.join(", ")})`;
+}
+
+const tintHex = (hex, amount) => mixHex(hex, "#ffffff", amount);
+const shadeHex = (hex, amount) => mixHex(hex, "#000000", amount);
+const alphaHex = (hex, alpha) => `rgba(${rgbOf(hex).join(", ")}, ${alpha})`;
+
+/** Dark ink reads on a bright accent, light ink on a deep one. */
+function inkFor(hex) {
+  const [red, green, blue] = rgbOf(hex);
+  return 0.299 * red + 0.587 * green + 0.114 * blue > 150 ? "#101a14" : "#f6fff9";
+}
+
+/** The accent of the theme in use, and the tints that go with it. */
+function applyLook() {
+  const settings = state.data?.settings ?? {};
+  const accent = hexOf(
+    themeDark ? settings.darkAccent : settings.lightAccent,
+    themeDark ? ACCENTS.dark[0].hex : ACCENTS.light[0].hex,
+  );
+  const root = document.documentElement.style;
+  root.setProperty("--amber", accent);
+  root.setProperty("--amber-dim", alphaHex(accent, themeDark ? 0.14 : 0.2));
+  root.setProperty("--accent-soft", tintHex(accent, 0.42));
+  root.setProperty("--accent-deep", shadeHex(accent, 0.12));
+  root.setProperty("--accent-line", shadeHex(accent, 0.24));
+  root.setProperty("--accent-ink", inkFor(accent));
+}
+
 // The moon shows in the light theme and the sun in the dark one. The choice
 // goes in the settings file, so it comes back after a restart.
 function applyTheme(dark) {
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   const button = $("theme-toggle");
-  if (!button) return;
-  const label = dark ? "Light Mode" : "Dark Mode";
-  button.title = label;
-  button.setAttribute("aria-label", label);
+  if (button) {
+    const label = dark ? "Light Mode" : "Dark Mode";
+    button.title = label;
+    button.setAttribute("aria-label", label);
+  }
+  applyLook();
 }
 
 let themeDark = false;
@@ -86,6 +155,7 @@ function render() {
     themeDark = data.settings?.theme === "dark";
     applyTheme(themeDark);
   }
+  applyLook();
   $("version").textContent = `v${data.version}`;
   renderProfiles();
   renderMods();
@@ -433,6 +503,7 @@ function renderSettings() {
   if (document.activeElement?.id !== "set-game") $("set-game").value = settings.gameDir;
   if (document.activeElement?.id !== "set-nexus") $("set-nexus").value = settings.nexusApiKey;
   paintNexusStatus();
+  paintAppearance();
   $("settings-note").textContent = data.checks.ok
     ? ""
     : data.checks.game.ok
@@ -2220,6 +2291,76 @@ $("btn-save-settings").addEventListener("click", async () => {
 $("btn-nexus-key").addEventListener("click", () =>
   api("nexus:keyPage", {}).catch((error) => toast(error.message, true)),
 );
+
+// ---------- appearance ----------
+
+function buildSwatches() {
+  for (const theme of ["light", "dark"]) {
+    const box = $(`set-${theme}-accent`);
+    if (!box) continue;
+    box.innerHTML = ACCENTS[theme]
+      .map(
+        (one) =>
+          `<button class="swatch" data-theme="${theme}" data-accent="${one.hex}" title="${one.name}" aria-label="${one.name}"></button>`,
+      )
+      .join("");
+  }
+}
+
+function paintAppearance() {
+  const settings = state.data?.settings ?? {};
+  for (const theme of ["light", "dark"]) {
+    const picked = hexOf(theme === "dark" ? settings.darkAccent : settings.lightAccent, ACCENTS[theme][0].hex);
+    for (const dot of document.querySelectorAll(`#set-${theme}-accent .swatch`)) {
+      dot.classList.toggle("is-on", dot.dataset.accent.toLowerCase() === picked);
+    }
+  }
+  const scale = Number(settings.scale) || 100;
+  for (const one of document.querySelectorAll("#set-scale .seg")) {
+    one.classList.toggle("is-on", Number(one.dataset.scale) === scale);
+  }
+}
+
+buildSwatches();
+
+for (const box of ["set-light-accent", "set-dark-accent"]) {
+  $(box).addEventListener("click", async (event) => {
+    const dot = event.target.closest(".swatch");
+    if (!dot) return;
+    const channel = dot.dataset.theme === "dark" ? "darkAccent" : "lightAccent";
+    try {
+      const result = await api("look", { [channel]: dot.dataset.accent });
+      state.data = result;
+      render();
+    } catch (error) {
+      toast(error.message, true);
+    }
+  });
+}
+
+$("set-scale").addEventListener("click", async (event) => {
+  const one = event.target.closest(".seg");
+  if (!one) return;
+  try {
+    const result = await api("look", { scale: Number(one.dataset.scale) });
+    state.data = result;
+    render();
+  } catch (error) {
+    toast(error.message, true);
+  }
+});
+
+// The Settings page has two tabs: General and Appearance.
+for (const tab of document.querySelectorAll(".settings-tab")) {
+  tab.addEventListener("click", () => {
+    for (const one of document.querySelectorAll(".settings-tab")) {
+      one.classList.toggle("is-on", one === tab);
+    }
+    for (const pane of document.querySelectorAll(".settings-pane")) {
+      pane.classList.toggle("is-on", pane.dataset.settingsPane === tab.dataset.settings);
+    }
+  });
+}
 
 $("btn-nexus-connect").addEventListener("click", async () => {
   const status = $("nexus-status");

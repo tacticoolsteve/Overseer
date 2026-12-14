@@ -973,6 +973,12 @@ function findProfileMod(profile: Profile, name: string): number {
 
 const STR = (value: unknown): string => String(value ?? "");
 
+/** The zoom factor for a UI scale setting. */
+function zoomFactor(scale: number): number {
+  const value = Number.isFinite(scale) ? scale : 100;
+  return Math.min(140, Math.max(85, Math.round(value))) / 100;
+}
+
 function registerHandlers(): void {
   // The refresh button reads every mod folder again, so it is never stale.
   handle("state", () => buildState(true));
@@ -998,6 +1004,19 @@ function registerHandlers(): void {
     const theme = STR(data.theme) === "dark" ? "dark" : "light";
     saveSettings(appRoot(), { theme });
     return { theme };
+  });
+
+  // The Appearance page keeps the UI scale and the two accent colours.
+  handle("look", (data) => {
+    const root = appRoot();
+    const current = loadSettings(root);
+    const next = saveSettings(root, {
+      scale: data.scale === undefined ? current.scale : Number(data.scale),
+      lightAccent: data.lightAccent === undefined ? current.lightAccent : STR(data.lightAccent),
+      darkAccent: data.darkAccent === undefined ? current.darkAccent : STR(data.darkAccent),
+    });
+    win?.webContents.setZoomFactor(zoomFactor(next.scale));
+    return buildState();
   });
 
   handle("nexus:check", async (data) => {
@@ -1692,6 +1711,8 @@ function createWindow(show = true): BrowserWindow {
     win = null;
   });
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  // The saved UI scale comes back with the window.
+  win.webContents.setZoomFactor(zoomFactor(loadSettings(appRoot()).scale));
   const self = win;
   // A right click on the title bar opens the app menu, not the Windows window menu.
   self.on("system-context-menu", (event) => {
@@ -1759,90 +1780,11 @@ function openSplash(): void {
   }, 15000);
 }
 
-// Find the personal API key on the Nexus account page and bring it into view.
-const KEY_SCROLL_JS = `(() => {
-  const inputs = [...document.querySelectorAll("input")];
-  const field = inputs.find((one) =>
-    /api.?key/i.test([one.name, one.id, one.placeholder].filter(Boolean).join(" ")),
-  );
-  if (field) {
-    field.scrollIntoView({ block: "center" });
-    field.focus();
-    return true;
-  }
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  let node = walker.nextNode();
-  while (node) {
-    if (/personal api key/i.test(node.nodeValue ?? "") && node.parentElement) {
-      node.parentElement.scrollIntoView({ block: "center" });
-      return true;
-    }
-    node = walker.nextNode();
-  }
-  return false;
-})()`;
-
-let keyWindow: BrowserWindow | null = null;
-
-/** Open the Nexus account page, already scrolled to the personal API key. */
+// The API key page belongs in the user own browser, where the login already is.
 function openNexusKey(): void {
-  if (keyWindow) {
-    if (keyWindow.isMinimized()) keyWindow.restore();
-    keyWindow.focus();
-    return;
-  }
-  const page = new BrowserWindow({
-    width: 1120,
-    height: 880,
-    minWidth: 820,
-    minHeight: 600,
-    backgroundColor: "#171512",
-    autoHideMenuBar: true,
-    title: "Nexus Mods - API key",
-    webPreferences: {
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-    },
-  });
-  keyWindow = page;
-  page.on("closed", () => {
-    keyWindow = null;
-  });
-  page.once("ready-to-show", () => page.show());
-  // Keep the key window on the Nexus site. Other links go to the normal browser.
-  page.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https:\/\/(www\.)?nexusmods\.com\//i.test(url)) void shell.openExternal(url);
-    return { action: "deny" };
-  });
-  const jumpToKey = () => {
-    void page.webContents
-      .executeJavaScript(KEY_SCROLL_JS, true)
-      .then((found: boolean) => {
-        // The page may draw the key later, so try one more time.
-        if (!found) {
-          setTimeout(() => void page.webContents.executeJavaScript(KEY_SCROLL_JS, true).catch(() => {}), 1800);
-        }
-      })
-      .catch(() => {});
-  };
-  page.webContents.on("did-finish-load", jumpToKey);
-  page.webContents.on("did-navigate-in-page", jumpToKey);
-  // If the site will not load in the app, the normal browser gets the page.
-  page.webContents.on("did-fail-load", (_event, code, description, url, main) => {
-    if (!main || code === -3) return;
-    page.close();
-    void shell.openExternal(url).catch(() => {
-      void dialog.showMessageBox({
-        type: "warning",
-        title: "Nexus Mods",
-        message: "The page did not load.",
-        detail: description,
-      });
-    });
-  });
-  void page.loadURL("https://www.nexusmods.com/users/myaccount?tab=api");
+  void shell.openExternal("https://www.nexusmods.com/users/myaccount?tab=api");
 }
+
 
 /** True after the splash has been on the screen for long enough. */
 function waitForSplash(): Promise<void> {

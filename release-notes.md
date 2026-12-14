@@ -1,3 +1,15 @@
+# 0.19.1
+
+## Settings
+- The page has a tab list on the left: General and Appearance.
+- Game Folder and Nexus Mods sit in their own cards, so the page no longer looks empty.
+- Get Key opens your own browser, where your Nexus Mods login is. Before, it opened a window inside the app.
+
+## Appearance
+- UI Scale: Small, Normal, Large or Huge. The window keeps the pick.
+- Each theme has its own accent colour. Light and Dark each have six colours.
+- The accent changes the selected tab, the buttons, the counts and the highlights.
+
 # 0.19.0
 
 ## Dark Mode

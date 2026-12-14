@@ -10,7 +10,23 @@ export type Settings = {
   updateFeed: string;
   nexusApiKey: string;
   theme: string;
+  scale: number;
+  lightAccent: string;
+  darkAccent: string;
 };
+
+/** A colour in #rrggbb form, or the fallback. */
+function hexOr(value: unknown, fallback: string): string {
+  const text = String(value ?? "").trim();
+  return /^#[0-9a-f]{6}$/i.test(text) ? text.toLowerCase() : fallback;
+}
+
+/** The UI scale stays between 85% and 140%. */
+function scaleOr(value: unknown, fallback: number): number {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return fallback;
+  return Math.min(140, Math.max(85, Math.round(number)));
+}
 
 export type Folders = {
   root: string;
@@ -76,6 +92,9 @@ export function emptySettings(): Settings {
     updateFeed: "",
     nexusApiKey: "",
     theme: "light",
+    scale: 100,
+    lightAccent: "#f4c644",
+    darkAccent: "#5bff9b",
   };
 }
 
@@ -93,6 +112,9 @@ export function loadSettings(root = appRoot()): Settings {
       updateFeed: String(raw.updateFeed ?? ""),
       nexusApiKey: String(raw.nexusApiKey ?? ""),
       theme: raw.theme === "dark" ? "dark" : "light",
+      scale: scaleOr(raw.scale, fallback.scale),
+      lightAccent: hexOr(raw.lightAccent, fallback.lightAccent),
+      darkAccent: hexOr(raw.darkAccent, fallback.darkAccent),
     };
   } catch {
     return fallback;
@@ -109,6 +131,9 @@ export function saveSettings(root: string, input: Partial<Settings>): Settings {
     updateFeed: String(input.updateFeed ?? current.updateFeed ?? "").trim(),
     nexusApiKey: String(input.nexusApiKey ?? current.nexusApiKey ?? "").trim(),
     theme: String(input.theme ?? current.theme ?? "light").trim() === "dark" ? "dark" : "light",
+    scale: scaleOr(input.scale ?? current.scale, 100),
+    lightAccent: hexOr(input.lightAccent ?? current.lightAccent, "#f4c644"),
+    darkAccent: hexOr(input.darkAccent ?? current.darkAccent, "#5bff9b"),
   };
   // A picked game folder is enough: Data follows from it.
   if (settings.gameDir && !settings.dataDir) settings.dataDir = join(settings.gameDir, "Data");
