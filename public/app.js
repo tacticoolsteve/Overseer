@@ -57,6 +57,75 @@ const SURFACES = {
   ],
 };
 
+// The base tone of each surface pick. The bar colour tints these tones, so a
+// bar pick repaints the panels, the lines and the fields.
+const SURFACE_TONES = {
+  light: {
+    sand: {
+      bg: "#d8c9aa",
+      deep: "#cbb995",
+      panel: "#f3e8d1",
+      panel2: "#e9dbc0",
+      panel3: "#d9c7a4",
+      line: "#b8a47e",
+      lineSoft: "#d6c7a8",
+      field: "#fffaf0",
+    },
+    cream: {
+      bg: "#ece0c8",
+      deep: "#e2d2b3",
+      panel: "#fbf3e2",
+      panel2: "#f4e8d1",
+      panel3: "#e6d7b9",
+      line: "#c9b691",
+      lineSoft: "#ded0b0",
+      field: "#fffdf8",
+    },
+    white: {
+      bg: "#edeae1",
+      deep: "#e4e1d7",
+      panel: "#ffffff",
+      panel2: "#f6f5f0",
+      panel3: "#e9e7de",
+      line: "#cfcabe",
+      lineSoft: "#e2dfd6",
+      field: "#ffffff",
+    },
+  },
+  dark: {
+    green: {
+      bg: "#07090a",
+      deep: "#050807",
+      panel: "#0e1512",
+      panel2: "#141d18",
+      panel3: "#1b2a21",
+      line: "#27402f",
+      lineSoft: "#1c2f24",
+      field: "#141d18",
+    },
+    black: {
+      bg: "#000000",
+      deep: "#000000",
+      panel: "#080808",
+      panel2: "#0d0d0d",
+      panel3: "#121212",
+      line: "#1d1d1d",
+      lineSoft: "#161616",
+      field: "#0d0d0d",
+    },
+    charcoal: {
+      bg: "#15181a",
+      deep: "#121618",
+      panel: "#1e2427",
+      panel2: "#232a2e",
+      panel3: "#2a3237",
+      line: "#39434a",
+      lineSoft: "#2f383d",
+      field: "#232a2e",
+    },
+  },
+};
+
 const ROW_SIZES = ["compact", "normal", "roomy"];
 
 // The colour of the sidebar, the title bar and the pane heads, per theme.
@@ -153,6 +222,25 @@ function applyLook() {
   html.dataset.bars = themeDark
     ? pickOf(settings.darkBars, BARS.dark.map((one) => one.id), "pip")
     : pickOf(settings.lightBars, BARS.light.map((one) => one.id), "vault");
+
+  // The bar colour tints the surfaces, so one pick repaints the whole window.
+  const tones = SURFACE_TONES[themeDark ? "dark" : "light"];
+  const bars = BARS[themeDark ? "dark" : "light"];
+  const bar = bars.find((one) => one.id === html.dataset.bars) ?? bars[0];
+  const tone = tones[html.dataset.surface] ?? Object.values(tones)[0];
+  const tint = themeDark ? 0.16 : 0.05;
+  const edge = themeDark ? 0.45 : 0.2;
+  root.setProperty("--bar-top", bar.top);
+  root.setProperty("--bar-bottom", bar.bottom);
+  root.setProperty("--bg", mixHex(tone.bg, bar.bottom, tint));
+  root.setProperty("--bg-deep", mixHex(tone.deep, bar.bottom, tint));
+  root.setProperty("--panel", mixHex(tone.panel, bar.bottom, tint));
+  root.setProperty("--panel-top", mixHex(tone.panel, bar.top, tint * 0.8));
+  root.setProperty("--panel-2", mixHex(tone.panel2, bar.top, tint));
+  root.setProperty("--panel-3", mixHex(tone.panel3, bar.top, tint * 1.2));
+  root.setProperty("--line", mixHex(tone.line, bar.top, edge));
+  root.setProperty("--line-soft", mixHex(tone.lineSoft, bar.bottom, edge));
+  root.setProperty("--field", mixHex(tone.field, bar.top, tint));
 }
 
 // The moon shows in the light theme and the sun in the dark one. The choice
@@ -1386,8 +1474,6 @@ function showInstall(setup) {
   let dragging = null;
 
   $("install-title").textContent = setup.replace ? "Reinstall Mod" : "Install Mod";
-  $("install-note").textContent = fomod ? "This Archive Has Install Options." : "";
-  $("install-note").hidden = !fomod;
   nameInput.value = setup.name || "Mod";
 
   const index = (list) => {

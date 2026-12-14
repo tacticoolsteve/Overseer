@@ -4738,3 +4738,252 @@ html[data-theme="light"][data-surface] .badge.ver.old {
 html[data-theme="dark"][data-surface] .badge.ver.old {
   color: #1c0b09;
 }
+
+/* =========================================================
+   0.21.5 SURFACES FOLLOW THE BARS AND THE ACCENT
+   ========================================================= */
+
+/* The bar colour tints every surface in app.js, so the window and the bars
+   read as one set. A dark surface keeps its own tone of black. */
+html[data-theme="light"][data-surface] body {
+  background:
+    radial-gradient(ellipse at 55% -25%, rgba(255, 255, 255, 0.36), transparent 60%),
+    linear-gradient(145deg, var(--bg), var(--bg-deep));
+}
+
+html[data-theme="dark"][data-surface] body {
+  background:
+    radial-gradient(ellipse at 55% -25%, var(--tint-08), transparent 60%),
+    linear-gradient(150deg, var(--bg), var(--bg-deep));
+}
+
+html[data-theme][data-surface] .pane,
+html[data-theme][data-surface] .card,
+html[data-theme][data-surface] .settings-page {
+  background: linear-gradient(180deg, var(--panel-top) 0%, var(--panel) 100%);
+  border-color: var(--line);
+}
+
+html[data-theme][data-surface] .dialog,
+html[data-theme][data-surface] .toast,
+html[data-theme][data-surface] .drop-card,
+html[data-theme][data-surface] .profile-menu,
+html[data-theme][data-surface] .context-menu {
+  background: var(--panel);
+  border-color: var(--line);
+  border-top-color: var(--tint-70);
+}
+
+html[data-theme="dark"][data-surface] .pane-actions,
+html[data-theme="dark"][data-surface] .pane-body,
+html[data-theme="dark"][data-surface] .pane-foot {
+  background: var(--tint-08);
+  border-color: var(--line-soft);
+}
+
+html[data-theme][data-surface] .downloads li,
+html[data-theme][data-surface] .seg,
+html[data-theme][data-surface] .fomod-option {
+  background: var(--panel-2);
+  border-color: var(--line);
+}
+
+html[data-theme][data-surface] select,
+html[data-theme][data-surface] input[type="text"],
+html[data-theme][data-surface] input[type="search"],
+html[data-theme][data-surface] input[type="password"] {
+  background: var(--field);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+html[data-theme][data-surface] select:hover,
+html[data-theme][data-surface] input[type="text"]:hover,
+html[data-theme][data-surface] input[type="search"]:hover,
+html[data-theme][data-surface] input[type="password"]:hover {
+  border-color: var(--amber);
+}
+
+html[data-theme][data-surface] .btn {
+  background: var(--panel-2);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+html[data-theme][data-surface] .btn:hover {
+  background: var(--panel-3);
+  border-color: var(--amber);
+  color: var(--text);
+}
+
+/* The Refresh button uses the same surface as Sort and Install Archive. */
+html[data-theme][data-surface] #btn-refresh {
+  background: var(--panel-2);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+html[data-theme][data-surface] #btn-refresh:hover {
+  background: var(--panel-3);
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+/* The line between Installed Mods and Plugins runs the full height. */
+html[data-theme][data-surface] #view-mods #mods-pane {
+  border-right: 2px solid var(--line);
+}
+
+/* The row number follows the accent in both themes. */
+html[data-theme][data-surface] .prio {
+  color: var(--amber);
+  font-weight: 600;
+}
+
+/* An empty tick box takes the surface and a ticked one the accent, in both
+   themes. The light theme used to keep one fixed yellow. */
+html[data-theme][data-surface] .tick input {
+  background: var(--field);
+  border-color: var(--line);
+}
+
+html[data-theme][data-surface] .tick input:hover {
+  border-color: var(--amber);
+}
+
+html[data-theme][data-surface] .tick input:checked {
+  background: var(--amber);
+  border-color: var(--accent-line);
+}
+
+html[data-theme][data-surface] .tick input:checked::after {
+  border-color: var(--accent-ink);
+}
+
+/* A list button keeps its own colour on hover: Uninstall stays red. */
+html[data-theme][data-surface] .row-actions button:hover {
+  color: var(--text);
+  border-color: var(--amber);
+}
+
+html[data-theme][data-surface] .row-actions button.danger:hover {
+  background: transparent;
+  color: var(--red);
+  border-color: var(--red);
+}
+
+/* ---------- the install window ---------- */
+
+/* The tick boxes in the install window are the system ones, so the system
+   draws them dark in the dark theme. */
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+html[data-theme][data-surface] .install-status {
+  color: var(--green);
+}
+
+html[data-theme][data-surface] .install-status.warn {
+  color: var(--red);
+}
+
+html[data-theme][data-surface] .install-count {
+  color: var(--muted);
+}
+
+html[data-theme][data-surface] .install-row {
+  background: var(--panel-top);
+  border-color: var(--line);
+  border-left-color: var(--green);
+}
+
+html[data-theme][data-surface] .install-row.flat {
+  background: var(--panel);
+  border-left-color: var(--line);
+}
+
+html[data-theme][data-surface] .install-row.made {
+  border-left-color: var(--amber);
+}
+
+html[data-theme][data-surface] .install-row.warn {
+  border-color: var(--red);
+  border-left-color: var(--red);
+}
+
+html[data-theme][data-surface] .install-row.drop,
+html[data-theme][data-surface] .install-row.drop-before,
+html[data-theme][data-surface] .install-row.drop-after {
+  border-color: var(--amber);
+  border-left-color: var(--amber);
+  box-shadow: 0 0 0 2px var(--tint-18);
+}
+
+html[data-theme][data-surface] .install-row-name {
+  color: var(--text);
+}
+
+html[data-theme][data-surface] .install-row-meta {
+  color: var(--muted);
+}
+
+html[data-theme][data-surface] .install-open,
+html[data-theme][data-surface] .install-scope-pick {
+  background: var(--panel-2);
+  border-color: var(--line);
+  color: var(--text-2);
+}
+
+html[data-theme][data-surface] .install-open.open {
+  background: var(--amber-dim);
+  border-color: var(--accent-line);
+  color: var(--amber);
+}
+
+/* A file row has no folders under it, so it shows no + box in that place. */
+html[data-theme][data-surface] .install-open.blank {
+  border-color: transparent;
+  background: none;
+  visibility: hidden;
+}
+
+html[data-theme][data-surface] .install-new input {
+  background: var(--field);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+html[data-theme][data-surface] .install-row input[type="checkbox"],
+html[data-theme][data-surface] .fomod-option input {
+  accent-color: var(--amber);
+}
+
+/* ---------- the update window ---------- */
+
+.update-notes {
+  border-top-color: var(--line-soft);
+}
+
+.update-notes .notes-head {
+  color: var(--amber);
+}
+
+.update-notes .notes-list li::marker {
+  color: var(--amber);
+}
+
+.progress {
+  background: var(--panel-2);
+  border-color: var(--line);
+}
+
+.progress span {
+  background: var(--amber);
+}
+
+/* The note under a download sits on the dialog surface, not on the page. */
+html[data-theme][data-surface] .update-notes .notes-text {
+  color: var(--text);
+}
+

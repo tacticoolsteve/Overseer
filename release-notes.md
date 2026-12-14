@@ -1,3 +1,22 @@
+# 0.21.5
+
+## Colour
+- The bar colour now tints the panels, the cards, the dialogs, the fields and the lines. One bar pick repaints the whole window.
+- The Mods and Plugins numbers take the accent, so they change with the theme in both Light and Dark.
+- The line between the two Mods panes takes the surface tone. Before, the dark theme had no line colour, so the line kept an old colour.
+- The Refresh button takes the surface tone and the theme text, like Sort and Install Archive.
+- A tick box in the Light theme takes the accent when it is ticked. Before, it stayed one fixed yellow.
+- A list button keeps its own colour on hover. Uninstall stays red, so no theme border shows on it.
+
+## Windows
+- The Update window follows the theme: the note headings, the note bullets and the progress bar take the accent.
+- The Install window follows the theme: the rows, the folder buttons, the Where It Goes pick and the file count.
+- A file row shows no + box when it holds no folders.
+
+## Settings
+- The Install window has no Mod Name label. The name box says what it holds.
+- The Install window has no "This Archive Has Install Options" line. The window shows the options in place of it.
+
 # 0.21.4
 
 ## Settings
