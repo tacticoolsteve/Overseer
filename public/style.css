@@ -2220,7 +2220,7 @@ input:focus, select:focus {
 
 /* The refresh icon takes its colour from the button. */
 #btn-refresh {
-  color: #29465b;
+  color: var(--text-2);
 }
 
 /* A file in the overwrite folder turns the row name red. */
@@ -3109,7 +3109,7 @@ html[data-theme="dark"] .tick input:checked::after {
 }
 
 html[data-theme="dark"] #btn-refresh {
-  color: #c9f6d8;
+  color: var(--text);
 }
 
 html[data-theme="dark"] .row-item.overwrite.has-files .name,
@@ -3360,12 +3360,12 @@ html[data-theme="dark"] .toggle {
 }
 
 html[data-theme="dark"] .toggle-track {
-  background: #1d3026;
+  background: var(--panel-2);
   border-color: var(--line);
 }
 
 html[data-theme="dark"] .toggle-knob {
-  background: #cfeedd;
+  background: var(--text-2);
 }
 
 html[data-theme="dark"] .toggle input:checked + .toggle-track {
@@ -4632,4 +4632,109 @@ html[data-theme="dark"] .toggle input:checked + .toggle-track .toggle-knob {
 /* The rail version is a number, so it stays neutral. A stale one is red. */
 html[data-theme] .rail-version.is-current {
   color: var(--muted);
+}
+/* =========================================================
+   0.21.4 THE REST OF THE THEME
+   ========================================================= */
+
+/* A search box, a sort box and a name box sit on the surface. */
+html[data-theme="dark"] select,
+html[data-theme="dark"] input[type="text"],
+html[data-theme="dark"] input[type="search"],
+html[data-theme="dark"] input[type="password"] {
+  background: var(--panel-2);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+html[data-theme="dark"] input::placeholder {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] input:focus,
+html[data-theme="dark"] select:focus {
+  background: var(--panel-3);
+  border-color: var(--amber);
+}
+
+/* Sort, Install Archive, Conflicts, Refresh, Browse, Get Key and
+   Reset To Default take the surface tone and the theme text. */
+html[data-theme="dark"] .btn {
+  background: var(--panel-2);
+  border-color: var(--line);
+  color: var(--text);
+  box-shadow: none;
+}
+
+html[data-theme="dark"] .btn:hover {
+  background: var(--panel-3);
+  border-color: var(--amber);
+  color: var(--text);
+}
+
+html[data-theme="dark"] .badge {
+  background: var(--panel-2);
+  border-color: var(--line);
+  color: var(--text-2);
+}
+
+/* A field name is a label, so it stays muted. */
+html[data-theme] .field > span:first-child {
+  color: var(--muted);
+}
+
+/* An empty tick box takes the surface, and a ticked one the accent. */
+html[data-theme="dark"] .tick input {
+  background: var(--panel-2);
+  border-color: var(--line);
+}
+
+html[data-theme="dark"] .tick input:hover {
+  border-color: var(--amber);
+}
+
+html[data-theme="dark"] .tick input:checked {
+  background: var(--amber);
+  border-color: var(--accent-line);
+}
+
+html[data-theme="dark"] .tick input:checked::after {
+  border-color: var(--accent-ink);
+}
+
+/* The version box is a flat mark: green for the newest, red when Nexus has
+   a newer one, grey when the check is off. */
+html[data-theme][data-surface] .badge.ver.ok,
+html[data-theme][data-surface] .badge.done {
+  background: var(--green);
+  border-color: var(--green);
+}
+
+html[data-theme][data-surface] .badge.ver.old {
+  background: var(--red);
+  border-color: var(--red);
+}
+
+html[data-theme][data-surface] .badge.ver.off {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+html[data-theme="light"][data-surface] .badge.ver.ok,
+html[data-theme="light"][data-surface] .badge.done {
+  color: #f7fff9;
+}
+
+html[data-theme="dark"][data-surface] .badge.ver.ok,
+html[data-theme="dark"][data-surface] .badge.done {
+  color: #08150e;
+}
+
+html[data-theme="light"][data-surface] .badge.ver.old {
+  color: #fff6f4;
+}
+
+html[data-theme="dark"][data-surface] .badge.ver.old {
+  color: #1c0b09;
 }

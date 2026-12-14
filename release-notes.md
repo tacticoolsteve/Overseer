@@ -1,3 +1,16 @@
+# 0.21.4
+
+## Settings
+- The Game Folder card has no "Fallout 4 Folder" label. The box says what it holds.
+- A field name is a muted grey now, not green.
+
+## Colour
+- A search box, a sort box and a name box take the surface tone. The Search Mods, Search Plugins and Search Downloads text is grey now.
+- Sort, Install Archive, Conflicts, Refresh, Browse, Get Key and Reset To Default take the surface tone and the theme text.
+- An empty tick box takes the surface tone. A ticked box takes the accent.
+- The version box is one flat colour: green for the newest, red when Nexus has a newer one, grey when the check is off. Before, the fill and the border were a pale copy of the text, so a red box was hard to read.
+- The small pills on a row take the surface tone.
+
 # 0.21.3
 
 ## Colour
