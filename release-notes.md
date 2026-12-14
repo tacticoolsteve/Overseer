@@ -1,3 +1,19 @@
+# 0.21.2
+
+## Settings
+- Each theme has one set of six colours. The bar colour uses the same six as the accents: Amber, Vault Blue, Rad Green, Crimson, Violet and Steel for Light, and Pip Green, Amber, Cyan, Magenta, Orange and Red for Dark.
+- A bar dot shows the exact colour that the pick paints. Before, the dot and the bar did not match.
+- The first Dark bar is Pip Green, so it reads as green. No two Dark bars look the same now.
+
+## Colour
+- The category badges take the accent colour. Before, they stayed blue in Light and green in Dark.
+- A right click menu takes the accent on its top edge and on a hover. The profile menu does the same, and the picked profile takes the accent.
+- A bar colour paints the title bar, the sidebar, the pane heads and the card heads as one piece.
+- A mark that carries a meaning keeps its own colour: a warning, a good version, an old version, a green mod row and a red one.
+
+## Mods
+- Refresh now says Refreshed.
+
 # 0.21.1
 
 ## Mods

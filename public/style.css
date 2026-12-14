@@ -4417,144 +4417,175 @@ html[data-theme="dark"] #view-mods #mods-pane {
   padding: 0 16px;
 }
 
-/* ---------- bar colours: the light theme ---------- */
+/* The bar colours are painted from the one list in app.js, so a dot shows
+   the exact colour that its pick paints. */
 
-html[data-theme="light"][data-bars="slate"] .titlebar {
-  background: linear-gradient(180deg, #35424c 0%, #232d35 100%);
+/* =========================================================
+   0.21.2 ONE PALETTE ACROSS THE APP
+   ========================================================= */
+
+/* The category badges take the accent colour. */
+html[data-theme][data-surface] .badge.cat,
+html[data-theme][data-surface] .badge.light {
+  background: var(--amber-dim);
+  border-color: var(--accent-line);
+  color: var(--accent-deep);
 }
 
-html[data-theme="light"][data-bars="slate"] .rail {
-  background: linear-gradient(180deg, #2f3b44 0%, #1f2830 100%);
+html[data-theme="dark"][data-surface] .badge.cat,
+html[data-theme="dark"][data-surface] .badge.light {
+  color: var(--amber);
 }
 
-html[data-theme="light"][data-bars="slate"] .pane-head {
-  background: linear-gradient(180deg, #3e4d58 0%, #2b363f 100%);
+/* A right click menu takes the accent on its edge and its hover. */
+html[data-theme][data-surface] .context-menu,
+html[data-theme][data-surface] .profile-menu {
+  border-top-color: var(--amber);
 }
 
-html[data-theme="light"][data-bars="forest"] .titlebar {
-  background: linear-gradient(180deg, #26553a 0%, #183a26 100%);
+html[data-theme][data-surface] .context-item:hover,
+html[data-theme][data-surface] .profile-item:hover {
+  background: var(--amber-dim);
+  color: var(--amber);
 }
 
-html[data-theme="light"][data-bars="forest"] .rail {
-  background: linear-gradient(180deg, #224d34 0%, #15301f 100%);
+html[data-theme][data-surface] .context-item.danger:hover {
+  background: rgba(239, 107, 91, 0.12);
+  color: var(--red);
 }
 
-html[data-theme="light"][data-bars="forest"] .pane-head {
-  background: linear-gradient(180deg, #2f6344 0%, #1d4229 100%);
+html[data-theme][data-surface] .profile-item.on {
+  background: var(--amber-dim);
+  border-color: var(--accent-line);
+  color: var(--amber);
 }
 
-html[data-theme="light"][data-bars="plum"] .titlebar {
-  background: linear-gradient(180deg, #4b3059 0%, #33203e 100%);
+html[data-theme][data-surface] .rail-version:hover {
+  color: var(--amber);
+  background: var(--amber-dim);
 }
+/* ---------- bar colours: six for each theme ----------
+   Each dot uses the same two colours as the bar it picks, so the dot
+   shows exactly what the title bar, the rail and the pane heads get. */
 
-html[data-theme="light"][data-bars="plum"] .rail {
-  background: linear-gradient(180deg, #442b50 0%, #2c1a36 100%);
+html[data-theme="light"][data-bars="vault"] .titlebar,
+html[data-theme="light"][data-bars="vault"] .rail,
+html[data-theme="light"][data-bars="vault"] .pane-head,
+html[data-theme="light"][data-bars="vault"] .card-head {
+  background: linear-gradient(180deg, #20577f 0%, #173f60 100%);
 }
-
-html[data-theme="light"][data-bars="plum"] .pane-head {
-  background: linear-gradient(180deg, #573a66 0%, #3b2747 100%);
-}
-
-html[data-theme="light"][data-bars="rust"] .titlebar {
-  background: linear-gradient(180deg, #5d3626 0%, #3f2418 100%);
-}
-
-html[data-theme="light"][data-bars="rust"] .rail {
-  background: linear-gradient(180deg, #54301f 0%, #372014 100%);
-}
-
-html[data-theme="light"][data-bars="rust"] .pane-head {
-  background: linear-gradient(180deg, #6a3f2c 0%, #482819 100%);
-}
-
-/* ---------- bar colours: the dark theme ---------- */
-
-html[data-theme="dark"][data-bars="black"] .titlebar {
-  background: linear-gradient(180deg, #101010 0%, #050505 100%);
-}
-
-html[data-theme="dark"][data-bars="black"] .rail {
-  background: linear-gradient(180deg, #0c0c0c 0%, #000000 100%);
-}
-
-html[data-theme="dark"][data-bars="black"] .pane-head {
-  background: linear-gradient(180deg, #151515 0%, #0a0a0a 100%);
-}
-
-html[data-theme="dark"][data-bars="steel"] .titlebar {
-  background: linear-gradient(180deg, #1c2a33 0%, #121b21 100%);
-}
-
-html[data-theme="dark"][data-bars="steel"] .rail {
-  background: linear-gradient(180deg, #18242c 0%, #0f171c 100%);
-}
-
-html[data-theme="dark"][data-bars="steel"] .pane-head {
-  background: linear-gradient(180deg, #22323d 0%, #16222a 100%);
-}
-
-html[data-theme="dark"][data-bars="teal"] .titlebar {
-  background: linear-gradient(180deg, #123f3e 0%, #0a2b2a 100%);
-}
-
-html[data-theme="dark"][data-bars="teal"] .rail {
-  background: linear-gradient(180deg, #103736 0%, #082523 100%);
-}
-
-html[data-theme="dark"][data-bars="teal"] .pane-head {
-  background: linear-gradient(180deg, #184d4b 0%, #0d3735 100%);
-}
-
-html[data-theme="dark"][data-bars="plum"] .titlebar {
-  background: linear-gradient(180deg, #35233f 0%, #241630 100%);
-}
-
-html[data-theme="dark"][data-bars="plum"] .rail {
-  background: linear-gradient(180deg, #2e1e37 0%, #1d1225 100%);
-}
-
-html[data-theme="dark"][data-bars="plum"] .pane-head {
-  background: linear-gradient(180deg, #3f2a4c 0%, #2a1a34 100%);
-}
-
-/* ---------- the dots for the bar colours ---------- */
-
 #set-light-bars .swatch[data-bar="vault"] {
   background: linear-gradient(160deg, #20577f, #173f60);
 }
 
-#set-light-bars .swatch[data-bar="slate"] {
-  background: linear-gradient(160deg, #35424c, #232d35);
+html[data-theme="light"][data-bars="amber"] .titlebar,
+html[data-theme="light"][data-bars="amber"] .rail,
+html[data-theme="light"][data-bars="amber"] .pane-head,
+html[data-theme="light"][data-bars="amber"] .card-head {
+  background: linear-gradient(180deg, #6f5413 0%, #4d3a0c 100%);
+}
+#set-light-bars .swatch[data-bar="amber"] {
+  background: linear-gradient(160deg, #6f5413, #4d3a0c);
 }
 
-#set-light-bars .swatch[data-bar="forest"] {
+html[data-theme="light"][data-bars="rad"] .titlebar,
+html[data-theme="light"][data-bars="rad"] .rail,
+html[data-theme="light"][data-bars="rad"] .pane-head,
+html[data-theme="light"][data-bars="rad"] .card-head {
+  background: linear-gradient(180deg, #26553a 0%, #183a26 100%);
+}
+#set-light-bars .swatch[data-bar="rad"] {
   background: linear-gradient(160deg, #26553a, #183a26);
 }
 
-#set-light-bars .swatch[data-bar="plum"] {
+html[data-theme="light"][data-bars="crimson"] .titlebar,
+html[data-theme="light"][data-bars="crimson"] .rail,
+html[data-theme="light"][data-bars="crimson"] .pane-head,
+html[data-theme="light"][data-bars="crimson"] .card-head {
+  background: linear-gradient(180deg, #5d2a24 0%, #401c18 100%);
+}
+#set-light-bars .swatch[data-bar="crimson"] {
+  background: linear-gradient(160deg, #5d2a24, #401c18);
+}
+
+html[data-theme="light"][data-bars="violet"] .titlebar,
+html[data-theme="light"][data-bars="violet"] .rail,
+html[data-theme="light"][data-bars="violet"] .pane-head,
+html[data-theme="light"][data-bars="violet"] .card-head {
+  background: linear-gradient(180deg, #4b3059 0%, #33203e 100%);
+}
+#set-light-bars .swatch[data-bar="violet"] {
   background: linear-gradient(160deg, #4b3059, #33203e);
 }
 
-#set-light-bars .swatch[data-bar="rust"] {
-  background: linear-gradient(160deg, #5d3626, #3f2418);
+html[data-theme="light"][data-bars="steel"] .titlebar,
+html[data-theme="light"][data-bars="steel"] .rail,
+html[data-theme="light"][data-bars="steel"] .pane-head,
+html[data-theme="light"][data-bars="steel"] .card-head {
+  background: linear-gradient(180deg, #35424c 0%, #232d35 100%);
+}
+#set-light-bars .swatch[data-bar="steel"] {
+  background: linear-gradient(160deg, #35424c, #232d35);
 }
 
+/* ---------- bar colours: the dark theme ---------- */
+
+html[data-theme="dark"][data-bars="pip"] .titlebar,
+html[data-theme="dark"][data-bars="pip"] .rail,
+html[data-theme="dark"][data-bars="pip"] .pane-head,
+html[data-theme="dark"][data-bars="pip"] .card-head {
+  background: linear-gradient(180deg, #14301f 0%, #0a1a11 100%);
+}
 #set-dark-bars .swatch[data-bar="pip"] {
-  background: linear-gradient(160deg, #10231a, #070b09);
+  background: linear-gradient(160deg, #14301f, #0a1a11);
 }
 
-#set-dark-bars .swatch[data-bar="black"] {
-  background: linear-gradient(160deg, #151515, #000000);
+html[data-theme="dark"][data-bars="amber"] .titlebar,
+html[data-theme="dark"][data-bars="amber"] .rail,
+html[data-theme="dark"][data-bars="amber"] .pane-head,
+html[data-theme="dark"][data-bars="amber"] .card-head {
+  background: linear-gradient(180deg, #4a3a10 0%, #2e240a 100%);
+}
+#set-dark-bars .swatch[data-bar="amber"] {
+  background: linear-gradient(160deg, #4a3a10, #2e240a);
 }
 
-#set-dark-bars .swatch[data-bar="steel"] {
-  background: linear-gradient(160deg, #1c2a33, #121b21);
+html[data-theme="dark"][data-bars="cyan"] .titlebar,
+html[data-theme="dark"][data-bars="cyan"] .rail,
+html[data-theme="dark"][data-bars="cyan"] .pane-head,
+html[data-theme="dark"][data-bars="cyan"] .card-head {
+  background: linear-gradient(180deg, #123f46 0%, #0a2b30 100%);
+}
+#set-dark-bars .swatch[data-bar="cyan"] {
+  background: linear-gradient(160deg, #123f46, #0a2b30);
 }
 
-#set-dark-bars .swatch[data-bar="teal"] {
-  background: linear-gradient(160deg, #123f3e, #0a2b2a);
+html[data-theme="dark"][data-bars="magenta"] .titlebar,
+html[data-theme="dark"][data-bars="magenta"] .rail,
+html[data-theme="dark"][data-bars="magenta"] .pane-head,
+html[data-theme="dark"][data-bars="magenta"] .card-head {
+  background: linear-gradient(180deg, #3a1e33 0%, #25131f 100%);
+}
+#set-dark-bars .swatch[data-bar="magenta"] {
+  background: linear-gradient(160deg, #3a1e33, #25131f);
 }
 
-#set-dark-bars .swatch[data-bar="plum"] {
-  background: linear-gradient(160deg, #35233f, #241630);
+html[data-theme="dark"][data-bars="orange"] .titlebar,
+html[data-theme="dark"][data-bars="orange"] .rail,
+html[data-theme="dark"][data-bars="orange"] .pane-head,
+html[data-theme="dark"][data-bars="orange"] .card-head {
+  background: linear-gradient(180deg, #4a2a12 0%, #2d180a 100%);
+}
+#set-dark-bars .swatch[data-bar="orange"] {
+  background: linear-gradient(160deg, #4a2a12, #2d180a);
+}
+
+html[data-theme="dark"][data-bars="red"] .titlebar,
+html[data-theme="dark"][data-bars="red"] .rail,
+html[data-theme="dark"][data-bars="red"] .pane-head,
+html[data-theme="dark"][data-bars="red"] .card-head {
+  background: linear-gradient(180deg, #3d1c1c 0%, #261111 100%);
+}
+#set-dark-bars .swatch[data-bar="red"] {
+  background: linear-gradient(160deg, #3d1c1c, #261111);
 }

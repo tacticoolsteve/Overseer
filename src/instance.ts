@@ -114,6 +114,24 @@ function pickOr(value: unknown, list: string[], fallback: string): string {
   return list.includes(text) ? text : fallback;
 }
 
+/** The bar colours of 0.21.1 and older, under their new names. */
+const BAR_ALIAS: Record<string, string> = {
+  slate: "steel",
+  forest: "rad",
+  plum: "violet",
+  rust: "amber",
+  black: "pip",
+  teal: "cyan",
+};
+
+const LIGHT_BARS = ["vault", "amber", "rad", "crimson", "violet", "steel"];
+const DARK_BARS = ["pip", "amber", "cyan", "magenta", "orange", "red"];
+
+function barOr(value: unknown, list: string[], fallback: string): string {
+  const text = String(value ?? "").trim().toLowerCase();
+  return pickOr(BAR_ALIAS[text] ?? text, list, fallback);
+}
+
 export function loadSettings(root = appRoot()): Settings {
   const file = settingsFile(root);
   const fallback = emptySettings();
@@ -134,8 +152,8 @@ export function loadSettings(root = appRoot()): Settings {
       lightSurface: pickOr(raw.lightSurface, ["sand", "cream", "white"], fallback.lightSurface),
       darkSurface: pickOr(raw.darkSurface, ["green", "black", "charcoal"], fallback.darkSurface),
       rowSize: pickOr(raw.rowSize, ["compact", "normal", "roomy"], fallback.rowSize),
-      lightBars: pickOr(raw.lightBars, ["vault", "slate", "forest", "plum", "rust"], fallback.lightBars),
-      darkBars: pickOr(raw.darkBars, ["pip", "black", "steel", "teal", "plum"], fallback.darkBars),
+      lightBars: barOr(raw.lightBars, LIGHT_BARS, fallback.lightBars),
+      darkBars: barOr(raw.darkBars, DARK_BARS, fallback.darkBars),
     };
   } catch {
     return fallback;
@@ -158,8 +176,8 @@ export function saveSettings(root: string, input: Partial<Settings>): Settings {
     lightSurface: pickOr(input.lightSurface ?? current.lightSurface, ["sand", "cream", "white"], "sand"),
     darkSurface: pickOr(input.darkSurface ?? current.darkSurface, ["green", "black", "charcoal"], "green"),
     rowSize: pickOr(input.rowSize ?? current.rowSize, ["compact", "normal", "roomy"], "normal"),
-    lightBars: pickOr(input.lightBars ?? current.lightBars, ["vault", "slate", "forest", "plum", "rust"], "vault"),
-    darkBars: pickOr(input.darkBars ?? current.darkBars, ["pip", "black", "steel", "teal", "plum"], "pip"),
+    lightBars: barOr(input.lightBars ?? current.lightBars, LIGHT_BARS, "vault"),
+    darkBars: barOr(input.darkBars ?? current.darkBars, DARK_BARS, "pip"),
   };
   // A picked game folder is enough: Data follows from it.
   if (settings.gameDir && !settings.dataDir) settings.dataDir = join(settings.gameDir, "Data");

@@ -60,20 +60,23 @@ const SURFACES = {
 const ROW_SIZES = ["compact", "normal", "roomy"];
 
 // The colour of the sidebar, the title bar and the pane heads, per theme.
+// The names follow the accents, so each theme has one set of six colours.
 const BARS = {
   light: [
-    { id: "vault", name: "Vault Blue" },
-    { id: "slate", name: "Slate" },
-    { id: "forest", name: "Forest" },
-    { id: "plum", name: "Plum" },
-    { id: "rust", name: "Rust" },
+    { id: "vault", name: "Vault Blue", top: "#20577f", bottom: "#173f60" },
+    { id: "amber", name: "Amber", top: "#6f5413", bottom: "#4d3a0c" },
+    { id: "rad", name: "Rad Green", top: "#26553a", bottom: "#183a26" },
+    { id: "crimson", name: "Crimson", top: "#5d2a24", bottom: "#401c18" },
+    { id: "violet", name: "Violet", top: "#4b3059", bottom: "#33203e" },
+    { id: "steel", name: "Steel", top: "#35424c", bottom: "#232d35" },
   ],
   dark: [
-    { id: "pip", name: "Pip Green" },
-    { id: "black", name: "Black" },
-    { id: "steel", name: "Steel" },
-    { id: "teal", name: "Teal" },
-    { id: "plum", name: "Plum" },
+    { id: "pip", name: "Pip Green", top: "#14301f", bottom: "#0a1a11" },
+    { id: "amber", name: "Amber", top: "#4a3a10", bottom: "#2e240a" },
+    { id: "cyan", name: "Cyan", top: "#123f46", bottom: "#0a2b30" },
+    { id: "magenta", name: "Magenta", top: "#3a1e33", bottom: "#25131f" },
+    { id: "orange", name: "Orange", top: "#4a2a12", bottom: "#2d180a" },
+    { id: "red", name: "Red", top: "#3d1c1c", bottom: "#261111" },
   ],
 };
 
@@ -936,7 +939,7 @@ async function clearOverwrite() {
 }
 
 function refreshAll() {
-  return run(api("state"), "Files Reloaded.");
+  return run(api("state"), "Refreshed.");
 }
 
 $("btn-refresh").addEventListener("click", () => refreshAll());
