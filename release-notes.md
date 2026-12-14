@@ -1,3 +1,17 @@
+# 0.20.1
+
+## Settings
+- The page fills the window, with no gap on any side.
+- The theme cards say Light and Dark.
+- Each theme has an Accents row and a Surface row: three surface tones for light and three for dark.
+- Rows sets the height of the mod and plugin rows: Compact, Normal or Roomy.
+- Reset To Default also puts the surfaces and the row size back.
+
+## Downloads
+- The list runs edge to edge, with no empty band on the left or the right.
+- The head shows the count only, with no word.
+- The Sort box has no arrow.
+
 # 0.20.0
 
 ## Settings

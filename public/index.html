@@ -165,7 +165,7 @@
           <section id="view-downloads" class="view">
             <aside class="pane">
               <div class="pane-head">
-                <h2>Archives <span class="tally" id="downloads-count">0</span></h2>
+                <h2><span class="tally" id="downloads-count">0</span></h2>
                 <div class="pane-tools">
                   <select id="download-sort" class="sort-pick" title="Sort Archives">
                     <option value="name">Name</option>
@@ -261,13 +261,36 @@
                   </div>
 
                   <div class="card">
-                    <h2>Light Theme Accents</h2>
-                    <div class="swatches" id="set-light-accent"></div>
+                    <h2>Light</h2>
+                    <div class="look-row">
+                      <span class="look-label">Accents</span>
+                      <div class="swatches" id="set-light-accent"></div>
+                    </div>
+                    <div class="look-row">
+                      <span class="look-label">Surface</span>
+                      <div class="swatches" id="set-light-surface"></div>
+                    </div>
                   </div>
 
                   <div class="card">
-                    <h2>Dark Theme Accents</h2>
-                    <div class="swatches" id="set-dark-accent"></div>
+                    <h2>Dark</h2>
+                    <div class="look-row">
+                      <span class="look-label">Accents</span>
+                      <div class="swatches" id="set-dark-accent"></div>
+                    </div>
+                    <div class="look-row">
+                      <span class="look-label">Surface</span>
+                      <div class="swatches" id="set-dark-surface"></div>
+                    </div>
+                  </div>
+
+                  <div class="card">
+                    <h2>Rows</h2>
+                    <div class="segmented" id="set-rows">
+                      <button class="seg" data-rows="compact">Compact</button>
+                      <button class="seg" data-rows="normal">Normal</button>
+                      <button class="seg" data-rows="roomy">Roomy</button>
+                    </div>
                   </div>
 
                   <div class="settings-reset">

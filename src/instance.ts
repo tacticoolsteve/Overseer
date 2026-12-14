@@ -13,6 +13,9 @@ export type Settings = {
   scale: number;
   lightAccent: string;
   darkAccent: string;
+  lightSurface: string;
+  darkSurface: string;
+  rowSize: string;
 };
 
 /** A colour in #rrggbb form, or the fallback. */
@@ -95,7 +98,16 @@ export function emptySettings(): Settings {
     scale: 100,
     lightAccent: "#f4c644",
     darkAccent: "#5bff9b",
+    lightSurface: "sand",
+    darkSurface: "green",
+    rowSize: "normal",
   };
+}
+
+/** A pick from a short list, or the fallback. */
+function pickOr(value: unknown, list: string[], fallback: string): string {
+  const text = String(value ?? "").trim().toLowerCase();
+  return list.includes(text) ? text : fallback;
 }
 
 export function loadSettings(root = appRoot()): Settings {
@@ -115,6 +127,9 @@ export function loadSettings(root = appRoot()): Settings {
       scale: scaleOr(raw.scale, fallback.scale),
       lightAccent: hexOr(raw.lightAccent, fallback.lightAccent),
       darkAccent: hexOr(raw.darkAccent, fallback.darkAccent),
+      lightSurface: pickOr(raw.lightSurface, ["sand", "cream", "white"], fallback.lightSurface),
+      darkSurface: pickOr(raw.darkSurface, ["green", "black", "charcoal"], fallback.darkSurface),
+      rowSize: pickOr(raw.rowSize, ["compact", "normal", "roomy"], fallback.rowSize),
     };
   } catch {
     return fallback;
@@ -134,6 +149,9 @@ export function saveSettings(root: string, input: Partial<Settings>): Settings {
     scale: scaleOr(input.scale ?? current.scale, 100),
     lightAccent: hexOr(input.lightAccent ?? current.lightAccent, "#f4c644"),
     darkAccent: hexOr(input.darkAccent ?? current.darkAccent, "#5bff9b"),
+    lightSurface: pickOr(input.lightSurface ?? current.lightSurface, ["sand", "cream", "white"], "sand"),
+    darkSurface: pickOr(input.darkSurface ?? current.darkSurface, ["green", "black", "charcoal"], "green"),
+    rowSize: pickOr(input.rowSize ?? current.rowSize, ["compact", "normal", "roomy"], "normal"),
   };
   // A picked game folder is enough: Data follows from it.
   if (settings.gameDir && !settings.dataDir) settings.dataDir = join(settings.gameDir, "Data");

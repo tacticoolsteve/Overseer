@@ -3916,3 +3916,401 @@ html[data-theme="dark"] .fomod-option.is-kept {
   background: rgba(91, 255, 155, 0.07);
   box-shadow: inset 0 0 0 1px #2a4a37;
 }
+/* =========================================================
+   0.20.1 LAYOUT FIXES AND SURFACE TONES
+   ========================================================= */
+
+/* ---------- settings: no gaps around the surface ---------- */
+
+#view-settings {
+  padding: 0;
+}
+
+.settings-page,
+html[data-theme="dark"] .settings-page {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* ---------- downloads: edge to edge ---------- */
+
+#view-downloads .pane {
+  border: 0;
+  border-radius: 0;
+}
+
+#view-downloads .pane-head {
+  padding: 0 16px;
+}
+
+#view-downloads .pane-head h2 {
+  gap: 0;
+}
+
+#download-list {
+  padding: 0;
+  gap: 0;
+}
+
+#download-list li {
+  max-width: none;
+  padding: 12px 16px;
+  border: 0;
+  border-bottom: 1px solid #d6c7a8;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#download-list li:hover {
+  background: #fffaf0;
+  border-color: #d6c7a8;
+  box-shadow: none;
+}
+
+#download-list li.is-selected {
+  background: rgba(244, 198, 68, 0.18);
+  box-shadow: inset 3px 0 var(--amber);
+}
+
+html[data-theme="dark"] #download-list li {
+  border-bottom: 1px solid #1e3628;
+  background: transparent;
+}
+
+html[data-theme="dark"] #download-list li:hover {
+  background: rgba(91, 255, 155, 0.05);
+  border-color: #1e3628;
+}
+
+html[data-theme="dark"] #download-list li.is-selected {
+  background: rgba(91, 255, 155, 0.1);
+  box-shadow: inset 3px 0 var(--amber);
+}
+
+/* The sort box shows its value only, with no arrow. */
+.sort-pick {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: none;
+  min-width: 0;
+  padding: 4px 12px;
+}
+
+/* ---------- appearance rows ---------- */
+
+.look-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 5px 0;
+}
+
+.look-label {
+  flex: 0 0 66px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: #365267;
+}
+
+html[data-theme="dark"] .look-label {
+  color: #7fa98d;
+}
+
+/* The surface pick is a square, so it reads as a panel and not a colour. */
+.swatch.surface {
+  border-radius: 8px;
+}
+
+.swatch[data-surface="sand"] {
+  background: #efe2c7;
+}
+.swatch[data-surface="cream"] {
+  background: #faf3e2;
+}
+.swatch[data-surface="white"] {
+  background: #fdfbf5;
+}
+.swatch[data-surface="green"] {
+  background: #0e1512;
+}
+.swatch[data-surface="black"] {
+  background: #08090a;
+}
+.swatch[data-surface="charcoal"] {
+  background: #1b1f1d;
+}
+
+/* ---------- row size ---------- */
+
+html[data-rows="compact"] {
+  --row: 31px;
+}
+
+html[data-rows="roomy"] {
+  --row: 46px;
+}
+
+/* ---------- light surfaces ---------- */
+
+html[data-theme="light"][data-surface="cream"] {
+  --bg: #ece0c8;
+  --panel: #fbf3e2;
+  --panel-2: #f4e8d1;
+}
+
+html[data-theme="light"][data-surface="cream"] body {
+  background:
+    radial-gradient(ellipse at 55% -25%, rgba(255, 255, 255, 0.42), transparent 58%),
+    linear-gradient(145deg, #efe4cd, #e2d2b3);
+}
+
+html[data-theme="light"][data-surface="cream"] .pane,
+html[data-theme="light"][data-surface="cream"] .card,
+html[data-theme="light"][data-surface="cream"] .settings-page {
+  background: linear-gradient(180deg, #fdf6e6 0%, #f5e9d1 100%);
+  border-color: #cbb894;
+}
+
+html[data-theme="light"][data-surface="cream"] .settings-nav {
+  background: rgba(233, 217, 185, 0.5);
+  border-right-color: #d8c6a2;
+}
+
+html[data-theme="light"][data-surface="cream"] .pane-actions,
+html[data-theme="light"][data-surface="cream"] .pane-foot {
+  background: rgba(226, 209, 175, 0.42);
+}
+
+html[data-theme="light"][data-surface="cream"] select,
+html[data-theme="light"][data-surface="cream"] input[type="text"],
+html[data-theme="light"][data-surface="cream"] input[type="search"],
+html[data-theme="light"][data-surface="cream"] input[type="password"] {
+  background: #fffdf8;
+}
+
+html[data-theme="light"][data-surface="cream"] .dialog,
+html[data-theme="light"][data-surface="cream"] .toast,
+html[data-theme="light"][data-surface="cream"] .drop-card {
+  background: #fbf3e2;
+}
+
+html[data-theme="light"][data-surface="cream"] .profile-menu,
+html[data-theme="light"][data-surface="cream"] .context-menu {
+  background: #fbf3e2;
+}
+
+html[data-theme="light"][data-surface="cream"] .downloads li,
+html[data-theme="light"][data-surface="cream"] .seg,
+html[data-theme="light"][data-surface="cream"] .install-row,
+html[data-theme="light"][data-surface="cream"] .fomod-option {
+  background: #fffdf8;
+}
+
+html[data-theme="light"][data-surface="white"] {
+  --bg: #edeae1;
+  --panel: #ffffff;
+  --panel-2: #f6f5f0;
+}
+
+html[data-theme="light"][data-surface="white"] body {
+  background:
+    radial-gradient(ellipse at 55% -25%, rgba(255, 255, 255, 0.6), transparent 60%),
+    linear-gradient(145deg, #f1efe7, #e4e1d7);
+}
+
+html[data-theme="light"][data-surface="white"] .pane,
+html[data-theme="light"][data-surface="white"] .card,
+html[data-theme="light"][data-surface="white"] .settings-page {
+  background: linear-gradient(180deg, #ffffff 0%, #f7f6f1 100%);
+  border-color: #cfcabe;
+}
+
+html[data-theme="light"][data-surface="white"] .settings-nav {
+  background: rgba(238, 236, 229, 0.7);
+  border-right-color: #d9d5c9;
+}
+
+html[data-theme="light"][data-surface="white"] .pane-actions,
+html[data-theme="light"][data-surface="white"] .pane-foot {
+  background: rgba(232, 230, 222, 0.5);
+}
+
+html[data-theme="light"][data-surface="white"] select,
+html[data-theme="light"][data-surface="white"] input[type="text"],
+html[data-theme="light"][data-surface="white"] input[type="search"],
+html[data-theme="light"][data-surface="white"] input[type="password"] {
+  background: #ffffff;
+}
+
+html[data-theme="light"][data-surface="white"] .dialog,
+html[data-theme="light"][data-surface="white"] .toast,
+html[data-theme="light"][data-surface="white"] .drop-card,
+html[data-theme="light"][data-surface="white"] .profile-menu,
+html[data-theme="light"][data-surface="white"] .context-menu {
+  background: #ffffff;
+}
+
+html[data-theme="light"][data-surface="white"] .downloads li,
+html[data-theme="light"][data-surface="white"] .seg,
+html[data-theme="light"][data-surface="white"] .install-row,
+html[data-theme="light"][data-surface="white"] .fomod-option {
+  background: #ffffff;
+}
+
+/* ---------- dark surfaces ---------- */
+
+html[data-theme="dark"][data-surface="black"] {
+  --bg: #000000;
+  --rail: #050505;
+  --bar: #050505;
+  --panel: #080808;
+  --panel-2: #0d0d0d;
+  --panel-3: #121212;
+  --line: #1d1d1d;
+  --line-soft: #161616;
+}
+
+html[data-theme="dark"][data-surface="black"] body {
+  background: linear-gradient(150deg, #000000, #000000);
+}
+
+html[data-theme="dark"][data-surface="black"] .titlebar {
+  background: linear-gradient(180deg, #0a0a0a 0%, #030303 100%);
+}
+
+html[data-theme="dark"][data-surface="black"] .rail {
+  background: linear-gradient(180deg, #070707 0%, #000000 100%);
+  border-right-color: #171717;
+}
+
+html[data-theme="dark"][data-surface="black"] .pane,
+html[data-theme="dark"][data-surface="black"] .card,
+html[data-theme="dark"][data-surface="black"] .settings-page {
+  background: linear-gradient(180deg, #0b0b0b 0%, #050505 100%);
+  border-color: #1c1c1c;
+}
+
+html[data-theme="dark"][data-surface="black"] .pane-head,
+html[data-theme="dark"][data-surface="black"] .card-head {
+  background: linear-gradient(180deg, #101010 0%, #090909 100%);
+}
+
+html[data-theme="dark"][data-surface="black"] .settings-nav {
+  background: rgba(255, 255, 255, 0.025);
+  border-right-color: #171717;
+}
+
+html[data-theme="dark"][data-surface="black"] .pane-actions,
+html[data-theme="dark"][data-surface="black"] .pane-body,
+html[data-theme="dark"][data-surface="black"] .pane-foot {
+  background: rgba(255, 255, 255, 0.02);
+  border-color: #171717;
+}
+
+html[data-theme="dark"][data-surface="black"] .dialog,
+html[data-theme="dark"][data-surface="black"] .toast,
+html[data-theme="dark"][data-surface="black"] .drop-card,
+html[data-theme="dark"][data-surface="black"] .profile-menu,
+html[data-theme="dark"][data-surface="black"] .context-menu {
+  background: #080808;
+  border-color: #222222;
+}
+
+html[data-theme="dark"][data-surface="black"] .downloads li,
+html[data-theme="dark"][data-surface="black"] .seg,
+html[data-theme="dark"][data-surface="black"] .install-row,
+html[data-theme="dark"][data-surface="black"] .fomod-option,
+html[data-theme="dark"][data-surface="black"] .btn,
+html[data-theme="dark"][data-surface="black"] select,
+html[data-theme="dark"][data-surface="black"] input[type="text"],
+html[data-theme="dark"][data-surface="black"] input[type="search"],
+html[data-theme="dark"][data-surface="black"] input[type="password"] {
+  background: #0a0a0a;
+  border-color: #1c1c1c;
+}
+
+html[data-theme="dark"][data-surface="charcoal"] {
+  --bg: #15181a;
+  --rail: #14181a;
+  --bar: #14181a;
+  --panel: #1e2427;
+  --panel-2: #232a2e;
+  --panel-3: #2a3237;
+  --line: #39434a;
+  --line-soft: #2f383d;
+}
+
+html[data-theme="dark"][data-surface="charcoal"] body {
+  background: linear-gradient(150deg, #1a1f22, #121618);
+}
+
+html[data-theme="dark"][data-surface="charcoal"] .titlebar {
+  background: linear-gradient(180deg, #212729 0%, #141819 100%);
+}
+
+html[data-theme="dark"][data-surface="charcoal"] .rail {
+  background: linear-gradient(180deg, #1e2326 0%, #121618 100%);
+  border-right-color: #2a3236;
+}
+
+html[data-theme="dark"][data-surface="charcoal"] .pane,
+html[data-theme="dark"][data-surface="charcoal"] .card,
+html[data-theme="dark"][data-surface="charcoal"] .settings-page {
+  background: linear-gradient(180deg, #232a2e 0%, #191e21 100%);
+  border-color: #333c41;
+}
+
+html[data-theme="dark"][data-surface="charcoal"] .pane-head,
+html[data-theme="dark"][data-surface="charcoal"] .card-head {
+  background: linear-gradient(180deg, #262e33 0%, #1a2023 100%);
+}
+
+html[data-theme="dark"][data-surface="charcoal"] .settings-nav {
+  background: rgba(255, 255, 255, 0.04);
+  border-right-color: #2f383d;
+}
+
+html[data-theme="dark"][data-surface="charcoal"] .pane-actions,
+html[data-theme="dark"][data-surface="charcoal"] .pane-body,
+html[data-theme="dark"][data-surface="charcoal"] .pane-foot {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: #2f383d;
+}
+
+html[data-theme="dark"][data-surface="charcoal"] .dialog,
+html[data-theme="dark"][data-surface="charcoal"] .toast,
+html[data-theme="dark"][data-surface="charcoal"] .drop-card,
+html[data-theme="dark"][data-surface="charcoal"] .profile-menu,
+html[data-theme="dark"][data-surface="charcoal"] .context-menu {
+  background: #1d2326;
+  border-color: #39434a;
+}
+
+html[data-theme="dark"][data-surface="charcoal"] .downloads li,
+html[data-theme="dark"][data-surface="charcoal"] .seg,
+html[data-theme="dark"][data-surface="charcoal"] .install-row,
+html[data-theme="dark"][data-surface="charcoal"] .fomod-option,
+html[data-theme="dark"][data-surface="charcoal"] .btn,
+html[data-theme="dark"][data-surface="charcoal"] select,
+html[data-theme="dark"][data-surface="charcoal"] input[type="text"],
+html[data-theme="dark"][data-surface="charcoal"] input[type="search"],
+html[data-theme="dark"][data-surface="charcoal"] input[type="password"] {
+  background: #212828;
+  border-color: #39434a;
+}
+/* Settings fills the whole view, so no scroll strip sits on its right. */
+#view-settings {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+
+/* The archive list takes the full width, with no side band. */
+#view-downloads .pane {
+  max-width: none;
+  margin: 0;
+}

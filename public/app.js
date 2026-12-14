@@ -43,6 +43,27 @@ const ACCENTS = {
   ],
 };
 
+// Each theme also picks the tone of its surfaces.
+const SURFACES = {
+  light: [
+    { id: "sand", name: "Sand" },
+    { id: "cream", name: "Cream" },
+    { id: "white", name: "White" },
+  ],
+  dark: [
+    { id: "green", name: "Green" },
+    { id: "black", name: "Black" },
+    { id: "charcoal", name: "Charcoal" },
+  ],
+};
+
+const ROW_SIZES = ["compact", "normal", "roomy"];
+
+function pickOf(value, list, fallback) {
+  const text = String(value ?? "").toLowerCase();
+  return list.includes(text) ? text : fallback;
+}
+
 function isHex(value) {
   return /^#[0-9a-f]{6}$/i.test(String(value ?? ""));
 }
@@ -86,6 +107,11 @@ function applyLook() {
   root.setProperty("--accent-deep", shadeHex(accent, 0.12));
   root.setProperty("--accent-line", shadeHex(accent, 0.24));
   root.setProperty("--accent-ink", inkFor(accent));
+  const html = document.documentElement;
+  html.dataset.surface = themeDark
+    ? pickOf(settings.darkSurface, SURFACES.dark.map((one) => one.id), "green")
+    : pickOf(settings.lightSurface, SURFACES.light.map((one) => one.id), "sand");
+  html.dataset.rows = pickOf(settings.rowSize, ROW_SIZES, "normal");
 }
 
 // The moon shows in the light theme and the sun in the dark one. The choice
@@ -2386,14 +2412,24 @@ $("btn-nexus-key").addEventListener("click", () =>
 
 function buildSwatches() {
   for (const theme of ["light", "dark"]) {
-    const box = $(`set-${theme}-accent`);
-    if (!box) continue;
-    box.innerHTML = ACCENTS[theme]
-      .map(
-        (one) =>
-          `<button class="swatch" data-theme="${theme}" data-accent="${one.hex}" title="${one.name}" aria-label="${one.name}"></button>`,
-      )
-      .join("");
+    const accents = $(`set-${theme}-accent`);
+    if (accents) {
+      accents.innerHTML = ACCENTS[theme]
+        .map(
+          (one) =>
+            `<button class="swatch" data-accent="${one.hex}" title="${one.name}" aria-label="${one.name}"></button>`,
+        )
+        .join("");
+    }
+    const surfaces = $(`set-${theme}-surface`);
+    if (surfaces) {
+      surfaces.innerHTML = SURFACES[theme]
+        .map(
+          (one) =>
+            `<button class="swatch surface" data-surface="${one.id}" title="${one.name} Surface" aria-label="${one.name} Surface"></button>`,
+        )
+        .join("");
+    }
   }
 }
 
@@ -2404,22 +2440,41 @@ function paintAppearance() {
     for (const dot of document.querySelectorAll(`#set-${theme}-accent .swatch`)) {
       dot.classList.toggle("is-on", dot.dataset.accent.toLowerCase() === picked);
     }
+    const surface = pickOf(
+      theme === "dark" ? settings.darkSurface : settings.lightSurface,
+      SURFACES[theme].map((one) => one.id),
+      theme === "dark" ? "green" : "sand",
+    );
+    for (const dot of document.querySelectorAll(`#set-${theme}-surface .swatch`)) {
+      dot.classList.toggle("is-on", dot.dataset.surface === surface);
+    }
   }
   const scale = Number(settings.scale) || 100;
   for (const one of document.querySelectorAll("#set-scale .seg")) {
     one.classList.toggle("is-on", Number(one.dataset.scale) === scale);
   }
+  const rows = pickOf(settings.rowSize, ROW_SIZES, "normal");
+  for (const one of document.querySelectorAll("#set-rows .seg")) {
+    one.classList.toggle("is-on", one.dataset.rows === rows);
+  }
 }
 
 buildSwatches();
 
-for (const box of ["set-light-accent", "set-dark-accent"]) {
-  $(box).addEventListener("click", async (event) => {
+const SWATCH_GROUPS = [
+  { box: "set-light-accent", channel: "lightAccent", kind: "accent" },
+  { box: "set-dark-accent", channel: "darkAccent", kind: "accent" },
+  { box: "set-light-surface", channel: "lightSurface", kind: "surface" },
+  { box: "set-dark-surface", channel: "darkSurface", kind: "surface" },
+];
+
+for (const group of SWATCH_GROUPS) {
+  $(group.box).addEventListener("click", async (event) => {
     const dot = event.target.closest(".swatch");
     if (!dot) return;
-    const channel = dot.dataset.theme === "dark" ? "darkAccent" : "lightAccent";
+    const value = group.kind === "accent" ? dot.dataset.accent : dot.dataset.surface;
     try {
-      const result = await api("look", { [channel]: dot.dataset.accent });
+      const result = await api("look", { [group.channel]: value });
       state.data = result;
       render();
     } catch (error) {
@@ -2427,6 +2482,18 @@ for (const box of ["set-light-accent", "set-dark-accent"]) {
     }
   });
 }
+
+$("set-rows").addEventListener("click", async (event) => {
+  const one = event.target.closest(".seg");
+  if (!one) return;
+  try {
+    const result = await api("look", { rowSize: one.dataset.rows });
+    state.data = result;
+    render();
+  } catch (error) {
+    toast(error.message, true);
+  }
+});
 
 $("btn-reset-look").addEventListener("click", async () => {
   try {

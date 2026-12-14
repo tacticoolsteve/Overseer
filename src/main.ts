@@ -1063,11 +1063,21 @@ function registerHandlers(): void {
     const next = saveSettings(
       root,
       data.reset
-        ? { scale: 100, lightAccent: "#f4c644", darkAccent: "#5bff9b" }
+        ? {
+            scale: 100,
+            lightAccent: "#f4c644",
+            darkAccent: "#5bff9b",
+            lightSurface: "sand",
+            darkSurface: "green",
+            rowSize: "normal",
+          }
         : {
             scale: data.scale === undefined ? current.scale : Number(data.scale),
             lightAccent: data.lightAccent === undefined ? current.lightAccent : STR(data.lightAccent),
             darkAccent: data.darkAccent === undefined ? current.darkAccent : STR(data.darkAccent),
+            lightSurface: data.lightSurface === undefined ? current.lightSurface : STR(data.lightSurface),
+            darkSurface: data.darkSurface === undefined ? current.darkSurface : STR(data.darkSurface),
+            rowSize: data.rowSize === undefined ? current.rowSize : STR(data.rowSize),
           },
     );
     win?.webContents.setZoomFactor(zoomFactor(next.scale));
