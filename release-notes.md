@@ -1,3 +1,8 @@
+# 0.20.2
+
+## Update
+- The app asks GitHub for the update file on every check, so a new release shows up at once. Before, GitHub could hand back the older file for a few minutes.
+
 # 0.20.1
 
 ## Settings

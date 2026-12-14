@@ -111,9 +111,13 @@ async function readManifest(feed: string): Promise<Manifest> {
   const where = manifestPath(text);
 
   if (isWebFeed(where)) {
+    // GitHub and its cache keep a copy of the feed for a few minutes, so a new
+    // release can read as the older one. A fresh query string asks for the
+    // newest file every time.
+    const fresh = where.includes("?") ? where : `${where}?t=${Date.now()}`;
     let response: Response;
     try {
-      response = await net.fetch(where, { cache: "no-store" });
+      response = await net.fetch(fresh, { cache: "no-store" });
     } catch {
       throw new Error("Cannot reach the update server. Check your connection.");
     }
