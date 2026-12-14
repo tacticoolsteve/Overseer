@@ -9,6 +9,7 @@ export type Settings = {
   myGamesDir: string;
   updateFeed: string;
   nexusApiKey: string;
+  theme: string;
 };
 
 export type Folders = {
@@ -74,6 +75,7 @@ export function emptySettings(): Settings {
     myGamesDir: home.myGames,
     updateFeed: "",
     nexusApiKey: "",
+    theme: "light",
   };
 }
 
@@ -90,6 +92,7 @@ export function loadSettings(root = appRoot()): Settings {
       myGamesDir: String(raw.myGamesDir ?? fallback.myGamesDir),
       updateFeed: String(raw.updateFeed ?? ""),
       nexusApiKey: String(raw.nexusApiKey ?? ""),
+      theme: raw.theme === "dark" ? "dark" : "light",
     };
   } catch {
     return fallback;
@@ -105,6 +108,7 @@ export function saveSettings(root: string, input: Partial<Settings>): Settings {
     myGamesDir: String(input.myGamesDir ?? current.myGamesDir ?? "").trim(),
     updateFeed: String(input.updateFeed ?? current.updateFeed ?? "").trim(),
     nexusApiKey: String(input.nexusApiKey ?? current.nexusApiKey ?? "").trim(),
+    theme: String(input.theme ?? current.theme ?? "light").trim() === "dark" ? "dark" : "light",
   };
   // A picked game folder is enough: Data follows from it.
   if (settings.gameDir && !settings.dataDir) settings.dataDir = join(settings.gameDir, "Data");

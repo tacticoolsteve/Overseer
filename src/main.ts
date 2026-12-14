@@ -993,6 +993,13 @@ function registerHandlers(): void {
     return buildState();
   });
 
+  // The moon and sun button keeps its choice in the settings file.
+  handle("theme", (data) => {
+    const theme = STR(data.theme) === "dark" ? "dark" : "light";
+    saveSettings(appRoot(), { theme });
+    return { theme };
+  });
+
   handle("nexus:check", async (data) => {
     const root = appRoot();
     const key = STR(data.key).trim() || loadSettings(root).nexusApiKey;

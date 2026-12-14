@@ -18,6 +18,30 @@ async function api(channel, payload) {
   return window.vault.invoke(channel, payload ?? {});
 }
 
+// ---------- theme ----------
+
+// The moon shows in the light theme and the sun in the dark one. The choice
+// goes in the settings file, so it comes back after a restart.
+function applyTheme(dark) {
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  const button = $("theme-toggle");
+  if (!button) return;
+  const label = dark ? "Light Mode" : "Dark Mode";
+  button.title = label;
+  button.setAttribute("aria-label", label);
+}
+
+let themeDark = false;
+let themeKnown = false;
+applyTheme(false);
+
+$("theme-toggle").addEventListener("click", () => {
+  themeDark = !themeDark;
+  themeKnown = true;
+  applyTheme(themeDark);
+  api("theme", { theme: themeDark ? "dark" : "light" }).catch(() => {});
+});
+
 function escapeHtml(text) {
   return String(text)
     .replace(/&/g, "&amp;")
@@ -56,6 +80,12 @@ function problemMap() {
 function render() {
   const data = state.data;
   if (!data) return;
+  // The saved theme comes with the first state. A click before that wins.
+  if (!themeKnown) {
+    themeKnown = true;
+    themeDark = data.settings?.theme === "dark";
+    applyTheme(themeDark);
+  }
   $("version").textContent = `v${data.version}`;
   renderProfiles();
   renderMods();
@@ -539,6 +569,7 @@ function showInFolder(kind, name) {
 function closeContextMenu() {
   const menu = $("context-menu");
   if (!menu.hidden) menu.hidden = true;
+  document.body.classList.remove("menu-open");
 }
 
 function showContextMenu(event, items) {
@@ -552,6 +583,9 @@ function showContextMenu(event, items) {
     )
     .join("");
   menu.hidden = false;
+  // The title bar stops being a drag area while the menu is up, so a left
+  // click on it closes the menu.
+  document.body.classList.add("menu-open");
   const box = menu.getBoundingClientRect();
   const x = Math.min(event.clientX, window.innerWidth - box.width - 6);
   const y = Math.min(event.clientY, window.innerHeight - box.height - 6);
@@ -1185,9 +1219,8 @@ function showInstall(setup) {
   let dragging = null;
 
   $("install-title").textContent = setup.replace ? "Reinstall Mod" : "Install Mod";
-  $("install-note").textContent = fomod
-    ? "This Archive Has Install Options."
-    : "Tick What The Mod Keeps.";
+  $("install-note").textContent = fomod ? "This Archive Has Install Options." : "";
+  $("install-note").hidden = !fomod;
   nameInput.value = setup.name || "Mod";
 
   const index = (list) => {
@@ -1304,8 +1337,7 @@ function showInstall(setup) {
         <input id="install-new-name" type="text" spellcheck="false" placeholder="Folder Name" />
         <button class="btn small primary" data-install-create>Create</button>
       </div>
-      <div class="install-rows">${rows.join("")}</div>
-      <div class="install-out" data-drop-top>Drop Here To Move Out</div>`;
+      <div class="install-rows">${rows.join("")}</div>`;
 
     if (creating) $("install-new-name")?.focus();
   };
@@ -1347,15 +1379,35 @@ function showInstall(setup) {
     return false;
   };
 
-  const moveToTop = (node) => {
-    // The row keeps the place its top row had, so it stays Data or Root.
+  /** The top row a row sits in. A new top row goes next to it. */
+  const topOf = (node) => {
+    let one = node;
+    while (one.parent) one = one.parent;
+    return one;
+  };
+
+  /**
+   * A drop on the upper or lower part of a row puts the row above or below
+   * that row, as its own top row. The place stays Data or Root.
+   */
+  const moveOut = (node, top, after) => {
+    if (top.id === node.id) return;
     const scope = scopeOf(node);
     detach(node);
     node.parent = null;
     setDepth(node, 0);
     node.scope = scope;
     node.dest = "";
-    roots.push(node);
+    const at = roots.findIndex((one) => one.id === top.id);
+    if (at < 0) roots.push(node);
+    else roots.splice(at + (after ? 1 : 0), 0, node);
+  };
+
+  /** Above, below, or inside a folder, like a row drop in the mod list. */
+  const dropSpot = (event, row) => {
+    const box = row.getBoundingClientRect();
+    const part = box.height ? (event.clientY - box.top) / box.height : 0.5;
+    return part < 0.32 ? "before" : part > 0.68 ? "after" : "into";
   };
 
   const moveInto = async (node, folder) => {
@@ -1452,8 +1504,28 @@ function showInstall(setup) {
     createFolder();
   };
 
+  // A double click on a folder opens it or closes it. The box and the menu
+  // keep their own clicks.
+  body.ondblclick = (event) => {
+    if (event.target.closest("input, select, button")) return;
+    const row = event.target.closest(".install-row");
+    const node = row ? find(row.dataset.id) : null;
+    if (!node || !node.folder) return;
+    if (node.open) {
+      node.open = false;
+      paint();
+      return;
+    }
+    void ensureKids(node).then(() => {
+      node.open = true;
+      paint();
+    });
+  };
+
   const clearDrops = () => {
-    for (const one of body.querySelectorAll(".drop")) one.classList.remove("drop");
+    for (const one of body.querySelectorAll(".drop, .drop-before, .drop-after")) {
+      one.classList.remove("drop", "drop-before", "drop-after");
+    }
   };
 
   body.ondragstart = (event) => {
@@ -1471,20 +1543,16 @@ function showInstall(setup) {
 
   body.ondragover = (event) => {
     if (!dragging) return;
-    const out = event.target.closest("[data-drop-top]");
-    if (out) {
-      event.preventDefault();
-      clearDrops();
-      out.classList.add("drop");
-      return;
-    }
     const row = event.target.closest(".install-row");
     const target = row ? find(row.dataset.id) : null;
-    // Only a folder takes a row, and no row goes into itself.
-    if (!target || !target.folder || inside(target, dragging)) return;
+    // No row goes into itself. A folder takes a row in its middle, and the
+    // edge of any row takes a row above or below it.
+    if (!target || inside(target, dragging)) return;
     event.preventDefault();
     clearDrops();
-    row.classList.add("drop");
+    const spot = dropSpot(event, row);
+    if (spot === "into" && target.folder) row.classList.add("drop");
+    else row.classList.add(spot === "after" ? "drop-after" : "drop-before");
   };
 
   body.ondragleave = (event) => {
@@ -1495,21 +1563,21 @@ function showInstall(setup) {
     if (!dragging) return;
     event.preventDefault();
     const moving = dragging;
-    const out = event.target.closest("[data-drop-top]");
     const row = event.target.closest(".install-row");
     const target = row ? find(row.dataset.id) : null;
     dragging = null;
     clearDrops();
-    if (out) {
-      moveToTop(moving);
+    if (!target || inside(target, moving)) {
       paint();
       return;
     }
-    if (!target || !target.folder || inside(target, moving)) {
-      paint();
+    const spot = dropSpot(event, row);
+    if (spot === "into" && target.folder) {
+      void moveInto(moving, target).then(() => paint());
       return;
     }
-    void moveInto(moving, target).then(() => paint());
+    moveOut(moving, topOf(target), spot === "after");
+    paint();
   };
 
   body.ondragend = () => {
@@ -1524,6 +1592,7 @@ function showInstall(setup) {
       body.onclick = null;
       body.onchange = null;
       body.onkeydown = null;
+      body.ondblclick = null;
       body.ondragstart = null;
       body.ondragover = null;
       body.ondragleave = null;

@@ -1,3 +1,18 @@
+# 0.19.0
+
+## Dark Mode
+- New Pip-Boy theme: black and dark grey with neon green accents.
+- A moon button sits left of Profile. Click it for the dark theme. The symbol turns into a sun, and a click brings the light theme back.
+- The app keeps your pick after a restart.
+
+## Install Window
+- The drop box is gone. Drag a row onto the line above or below a row to lift it out of its folder.
+- A double click opens or closes a folder.
+- The Tick What The Mod Keeps line is gone.
+
+## Title Bar
+- A left click on the title bar closes the Create Shortcut menu.
+
 # 0.18.1
 
 ## Install Window

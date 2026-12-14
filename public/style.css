@@ -1159,23 +1159,13 @@ main {
   font-size: 11px;
 }
 
-/* The strip under the rows takes a row out of its folder. */
-.install-out {
-  margin-top: 8px;
-  padding: 10px;
-  border: 1px dashed #d6c7a8;
-  border-radius: 8px;
-  text-align: center;
-  font-size: 10px;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  color: #8b7a5e;
+/* The line above or below a row takes a row out of its folder. */
+.install-row.drop-before {
+  box-shadow: 0 -3px 0 0 #2f8f5b;
 }
 
-.install-out.drop {
-  border-color: #2f8f5b;
-  background: #eaf6ee;
-  color: #2f7a52;
+.install-row.drop-after {
+  box-shadow: 0 3px 0 0 #2f8f5b;
 }
 
 /* Install options of a FOMOD archive. */
@@ -2811,4 +2801,693 @@ input:focus, select:focus {
 .row-item.is-selected.loses-file {
   background: rgba(63, 131, 189, 0.24);
   box-shadow: inset 2px 0 0 var(--amber);
+}
+/* =========================================================
+   THEME SWITCH
+   The moon shows in the light theme and the sun in the dark
+   one. The title bar stops being a drag area while a right
+   click menu is up, so a left click on it closes the menu.
+   ========================================================= */
+
+body.menu-open .titlebar {
+  -webkit-app-region: no-drag;
+}
+
+.theme-toggle {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(224, 231, 224, 0.25);
+  border-radius: 999px;
+  background: rgba(8, 34, 54, 0.34);
+  color: #fff2d8;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.theme-toggle svg {
+  width: 17px;
+  height: 17px;
+}
+
+.theme-toggle:hover {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+.theme-toggle .theme-sun {
+  display: none;
+}
+
+html[data-theme="dark"] .theme-toggle {
+  background: rgba(91, 255, 155, 0.09);
+  border-color: rgba(91, 255, 155, 0.32);
+  color: var(--amber);
+}
+
+html[data-theme="dark"] .theme-toggle .theme-moon {
+  display: none;
+}
+
+html[data-theme="dark"] .theme-toggle .theme-sun {
+  display: block;
+}
+
+/* =========================================================
+   PIP-BOY DARK THEME
+   Black and dark grey surfaces with neon green accents.
+   ========================================================= */
+
+html[data-theme="dark"] {
+  --bg: #07090a;
+  --rail: #0a0f0c;
+  --bar: #0a0f0c;
+  --panel: #0e1512;
+  --panel-2: #141d18;
+  --panel-3: #1b2a21;
+  --line: #274a35;
+  --line-soft: #1e3628;
+  --text: #d8ffe4;
+  --text-2: #b6e8c6;
+  --muted: #77a68a;
+  --amber: #5bff9b;
+  --amber-dim: rgba(91, 255, 155, 0.14);
+  --green: #6bffa6;
+  --red: #ff6b6b;
+  --blue: #2fd08a;
+  --blue-deep: #1f9c68;
+  --blue-soft: #a8ffcd;
+  --blue-dim: rgba(47, 208, 138, 0.14);
+  --cream: #eafff0;
+}
+
+html[data-theme="dark"] body {
+  color: var(--text);
+  background:
+    radial-gradient(ellipse at 55% -25%, rgba(91, 255, 155, 0.1), transparent 60%),
+    linear-gradient(150deg, #080c0a, #050807);
+}
+
+/* Title bar: black glass with a green tube line. */
+html[data-theme="dark"] .titlebar {
+  background: linear-gradient(180deg, #0e1a13 0%, #080d0a 100%);
+  border-bottom: 3px solid var(--amber);
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.6);
+}
+
+html[data-theme="dark"] .wordmark {
+  color: var(--amber);
+  text-shadow: 0 0 10px rgba(91, 255, 155, 0.45);
+}
+
+html[data-theme="dark"] .tagline {
+  color: #7fa98d;
+}
+
+html[data-theme="dark"] .title-left h1 {
+  color: #bdf7d0;
+}
+
+html[data-theme="dark"] .title-split {
+  background: rgba(91, 255, 155, 0.22);
+}
+
+html[data-theme="dark"] .profile-button {
+  background: rgba(91, 255, 155, 0.06);
+  border-color: rgba(91, 255, 155, 0.28);
+  color: var(--text);
+}
+
+html[data-theme="dark"] .profile-label,
+html[data-theme="dark"] .profile-button .chev {
+  color: #8fc0a2;
+}
+
+html[data-theme="dark"] .profile-button:hover,
+html[data-theme="dark"] .profile-button.is-open {
+  background: rgba(91, 255, 155, 0.16);
+  border-color: var(--amber);
+}
+
+html[data-theme="dark"] .win-btn {
+  color: #a9c9b4;
+}
+
+html[data-theme="dark"] .win-btn:hover {
+  background: rgba(91, 255, 155, 0.14);
+  color: var(--amber);
+}
+
+html[data-theme="dark"] .win-btn.danger:hover {
+  background: #c9382b;
+  color: #fff;
+}
+
+/* Rail: dark slab with a lit pick. */
+html[data-theme="dark"] .rail {
+  background: linear-gradient(180deg, #0d1712 0%, #070b09 100%);
+  border-right: 1px solid #1c3327;
+  box-shadow: inset -1px 0 rgba(91, 255, 155, 0.06);
+}
+
+html[data-theme="dark"] .nav-item {
+  color: #9dc2ac;
+}
+
+html[data-theme="dark"] .nav-item:hover {
+  color: #d6ffe4;
+  background: rgba(91, 255, 155, 0.08);
+  border-color: rgba(91, 255, 155, 0.14);
+}
+
+html[data-theme="dark"] .nav-item.is-on {
+  color: #04180d;
+  background: linear-gradient(90deg, #7dffb0, #3ce07f);
+  border-color: #2ec973;
+  box-shadow: 0 0 14px rgba(91, 255, 155, 0.3), inset 0 1px rgba(255, 255, 255, 0.5);
+}
+
+html[data-theme="dark"] .rail-bottom {
+  border-top: 1px solid rgba(91, 255, 155, 0.14);
+}
+
+html[data-theme="dark"] .rail-version {
+  color: #7fa98d;
+}
+
+html[data-theme="dark"] .rail-version:hover {
+  color: var(--amber);
+  background: var(--amber-dim);
+}
+
+/* Panes and cards. */
+html[data-theme="dark"] .pane,
+html[data-theme="dark"] .card {
+  background: linear-gradient(180deg, #0f1813 0%, #0a110d 100%);
+  border: 1px solid #22402f;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55), inset 0 1px rgba(91, 255, 155, 0.05);
+}
+
+html[data-theme="dark"] .pane-head,
+html[data-theme="dark"] .card-head {
+  background: linear-gradient(180deg, #10231a 0%, #0a1712 100%);
+  border-bottom: 2px solid var(--amber);
+}
+
+html[data-theme="dark"] .pane-head h2,
+html[data-theme="dark"] .card h2,
+html[data-theme="dark"] .card-head h2 {
+  color: var(--amber);
+  text-shadow: 0 0 8px rgba(91, 255, 155, 0.35);
+}
+
+html[data-theme="dark"] .card h2 {
+  border-bottom: 1px solid #22402f;
+}
+
+html[data-theme="dark"] .tally {
+  color: #04180d;
+  background: #6bffa6;
+  border-color: #2ec973;
+}
+
+html[data-theme="dark"] .pane-actions {
+  background: rgba(91, 255, 155, 0.05);
+  border-bottom: 1px solid #1e3628;
+}
+
+html[data-theme="dark"] .pane-body {
+  background: rgba(91, 255, 155, 0.02);
+}
+
+html[data-theme="dark"] .pane-foot {
+  background: rgba(91, 255, 155, 0.04);
+  border-top: 1px solid #1e3628;
+  color: #7fa98d;
+}
+
+/* Rows, badges and marks. */
+html[data-theme="dark"] .row-item {
+  color: var(--text-2);
+}
+
+html[data-theme="dark"] .row-item:hover {
+  background: rgba(91, 255, 155, 0.08);
+}
+
+html[data-theme="dark"] .row-item.off .name {
+  color: #5d7f6a;
+}
+
+html[data-theme="dark"] .row-item.is-selected {
+  background: rgba(91, 255, 155, 0.14);
+  box-shadow: inset 3px 0 var(--amber);
+  border-color: rgba(91, 255, 155, 0.35);
+}
+
+html[data-theme="dark"] .row-item.drop-target {
+  border-top-color: var(--amber);
+  box-shadow: inset 0 2px 0 var(--amber);
+}
+
+html[data-theme="dark"] .prio {
+  color: #6fbf8d;
+}
+
+html[data-theme="dark"] .name,
+html[data-theme="dark"] .plugins .row-item:not(.off) .name {
+  color: var(--text);
+}
+
+html[data-theme="dark"] .badge {
+  background: #14211a;
+  border-color: #27402f;
+  color: #8fc0a2;
+}
+
+html[data-theme="dark"] .badge.cat,
+html[data-theme="dark"] .badge.light {
+  background: rgba(47, 208, 138, 0.12);
+  border-color: rgba(47, 208, 138, 0.32);
+  color: #8dffc2;
+}
+
+html[data-theme="dark"] .badge.warn {
+  background: rgba(255, 107, 107, 0.13);
+  border-color: rgba(255, 107, 107, 0.35);
+  color: #ff9d9d;
+}
+
+html[data-theme="dark"] .badge.done,
+html[data-theme="dark"] .badge.ver.ok {
+  background: rgba(91, 255, 155, 0.14);
+  border-color: rgba(91, 255, 155, 0.38);
+  color: #8dffc2;
+}
+
+html[data-theme="dark"] .badge.ver.old {
+  background: rgba(255, 205, 107, 0.12);
+  border-color: rgba(255, 205, 107, 0.34);
+  color: #ffd98a;
+}
+
+html[data-theme="dark"] .tick input {
+  background: #0b1410;
+  border-color: #33543f;
+}
+
+html[data-theme="dark"] .tick input:checked {
+  background: var(--amber);
+  border-color: #2ec973;
+}
+
+html[data-theme="dark"] .tick input:checked::after {
+  border-color: #04180d;
+}
+
+html[data-theme="dark"] #btn-refresh {
+  color: #c9f6d8;
+}
+
+html[data-theme="dark"] .row-item.overwrite.has-files .name,
+html[data-theme="dark"] .row-item.overwrite.has-files .ov-mark {
+  color: var(--red);
+}
+
+/* Boxes and buttons. */
+html[data-theme="dark"] select,
+html[data-theme="dark"] input[type="text"],
+html[data-theme="dark"] input[type="search"],
+html[data-theme="dark"] input[type="password"] {
+  background: #0a1310;
+  border-color: #2a4a37;
+  color: var(--text);
+}
+
+html[data-theme="dark"] input::placeholder {
+  color: #5f8a70;
+}
+
+html[data-theme="dark"] input:focus,
+html[data-theme="dark"] select:focus {
+  border-color: var(--amber);
+  background: #0c1712;
+  box-shadow: 0 0 0 3px rgba(91, 255, 155, 0.18);
+}
+
+html[data-theme="dark"] .btn {
+  background: linear-gradient(180deg, #16241b, #0e1712);
+  border-color: #2a4a37;
+  color: #c9f6d8;
+  box-shadow: inset 0 1px rgba(91, 255, 155, 0.08);
+}
+
+html[data-theme="dark"] .btn:hover {
+  background: #1a2c20;
+  border-color: var(--amber);
+  color: #e6ffef;
+}
+
+html[data-theme="dark"] .btn.primary {
+  background: linear-gradient(180deg, #7dffb0, #37d878);
+  border-color: #2ec973;
+  color: #04180d;
+  box-shadow: 0 0 12px rgba(91, 255, 155, 0.26);
+}
+
+html[data-theme="dark"] .btn.primary:hover {
+  background: linear-gradient(180deg, #9dffc5, #4ef08c);
+}
+
+html[data-theme="dark"] .btn.ghost {
+  background: transparent;
+}
+
+html[data-theme="dark"] .btn.ghost:hover {
+  background: rgba(91, 255, 155, 0.12);
+}
+
+html[data-theme="dark"] .btn.danger {
+  background: #b03a34;
+  border-color: #8f2e29;
+  color: #ffe9e6;
+}
+
+html[data-theme="dark"] .btn.danger:hover {
+  background: #cc4a42;
+}
+
+/* Menus and dialogs. */
+html[data-theme="dark"] .profile-menu,
+html[data-theme="dark"] .context-menu {
+  background: #0f1913;
+  border-color: #2a4a37;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.7);
+}
+
+html[data-theme="dark"] .context-menu {
+  border-top: 2px solid var(--amber);
+}
+
+html[data-theme="dark"] .profile-item,
+html[data-theme="dark"] .context-item {
+  color: #c2e8ce;
+}
+
+html[data-theme="dark"] .profile-item:hover,
+html[data-theme="dark"] .context-item:hover {
+  background: rgba(91, 255, 155, 0.12);
+  color: #eafff0;
+}
+
+html[data-theme="dark"] .profile-item.on {
+  background: rgba(91, 255, 155, 0.2);
+  color: var(--amber);
+}
+
+html[data-theme="dark"] .profile-item.action {
+  color: #7fa98d;
+}
+
+html[data-theme="dark"] .context-item.danger:hover {
+  background: rgba(255, 107, 107, 0.16);
+  color: #ffb4b4;
+}
+
+html[data-theme="dark"] .profile-split {
+  background: #22402f;
+}
+
+html[data-theme="dark"] .dialog {
+  background: #0d1712;
+  color: var(--text-2);
+  border: 1px solid #2a4a37;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.8);
+}
+
+html[data-theme="dark"] .dialog::backdrop {
+  background: rgba(2, 6, 4, 0.74);
+}
+
+html[data-theme="dark"] .dialog h2 {
+  color: var(--amber);
+}
+
+html[data-theme="dark"] .dialog .hint {
+  color: #7fa98d;
+}
+
+/* Downloads, hints and fields. */
+html[data-theme="dark"] .downloads li {
+  background: #0e1812;
+  border: 1px solid #22402f;
+  border-bottom-color: #22402f;
+  color: var(--text-2);
+  box-shadow: inset 0 1px rgba(91, 255, 155, 0.04);
+}
+
+html[data-theme="dark"] .downloads li:hover {
+  background: #121e17;
+  border-color: #2f5c40;
+}
+
+html[data-theme="dark"] .downloads li.is-selected {
+  background: rgba(91, 255, 155, 0.12);
+  border-color: rgba(91, 255, 155, 0.35);
+  box-shadow: inset 3px 0 var(--amber);
+}
+
+html[data-theme="dark"] .dl-title {
+  color: var(--text);
+}
+
+html[data-theme="dark"] .dl-meta,
+html[data-theme="dark"] .hint {
+  color: #7fa98d;
+}
+
+html[data-theme="dark"] .field > span:first-child {
+  color: #a9d3bb;
+}
+
+html[data-theme="dark"] .conflicts li {
+  border-bottom-color: #1e3628;
+}
+
+html[data-theme="dark"] .conflicts .path {
+  color: #7fa98d;
+}
+
+html[data-theme="dark"] .toast {
+  background: #0f1913;
+  border-color: #2a4a37;
+  border-left-color: var(--amber);
+  color: var(--text);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.7);
+}
+
+html[data-theme="dark"] .toast.bad {
+  border-left-color: var(--red);
+}
+
+html[data-theme="dark"] .drop-zone {
+  background: rgba(4, 10, 7, 0.82);
+}
+
+html[data-theme="dark"] .drop-card {
+  background: #0d1712;
+  border-color: var(--amber);
+}
+
+html[data-theme="dark"] .drop-title {
+  color: var(--amber);
+}
+
+html[data-theme="dark"] .drop-note {
+  color: #7fa98d;
+}
+
+html[data-theme="dark"] .progress {
+  background: #12201a;
+  border-color: #2a4a37;
+}
+
+html[data-theme="dark"] .progress span {
+  background: var(--amber);
+}
+
+html[data-theme="dark"] ::-webkit-scrollbar-thumb {
+  background: #26452f;
+  border-color: #0b1210;
+}
+
+html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
+  background: #37724e;
+}
+
+/* FOMOD options. */
+html[data-theme="dark"] .fomod-step h3 {
+  color: var(--amber);
+}
+
+html[data-theme="dark"] .fomod-group-title {
+  color: #8fc0a2;
+}
+
+html[data-theme="dark"] .fomod-name {
+  color: var(--text);
+}
+
+html[data-theme="dark"] .fomod-desc {
+  color: #7fa98d;
+}
+
+html[data-theme="dark"] .fomod-option {
+  background: #101a14;
+  border-color: #22402f;
+}
+
+html[data-theme="dark"] .fomod-option:hover {
+  border-color: #2f5c40;
+}
+
+/* The Hidden Files switch. */
+html[data-theme="dark"] .toggle {
+  color: #8fc0a2;
+}
+
+html[data-theme="dark"] .toggle-track {
+  background: #1d3026;
+  border-color: #2f5340;
+}
+
+html[data-theme="dark"] .toggle-knob {
+  background: #cfeedd;
+}
+
+html[data-theme="dark"] .toggle input:checked + .toggle-track {
+  background: #2ec973;
+  border-color: var(--amber);
+}
+
+html[data-theme="dark"] .toggle:hover .toggle-track {
+  border-color: var(--amber);
+}
+
+/* Separator rows and the colour box. */
+html[data-theme="dark"] .row-item.sep.is-selected {
+  box-shadow: inset 0 0 0 2px var(--amber);
+}
+
+html[data-theme="dark"] .sep-drop {
+  background: #16241b;
+  border-color: #2a4a37;
+  color: #c9f6d8;
+}
+
+html[data-theme="dark"] .sep-drop:hover {
+  background: var(--amber);
+  color: #04180d;
+}
+
+html[data-theme="dark"] .sep-preview {
+  background: #0b1410;
+  border-color: #2a4a37;
+  color: var(--text);
+}
+
+html[data-theme="dark"] .sep-wheel {
+  border-top-color: #22402f;
+}
+
+html[data-theme="dark"] .drag-ghost {
+  background: #0f1913;
+  border-color: var(--amber);
+  color: var(--text);
+}
+
+html[data-theme="dark"] .row-item.wins-file {
+  background: rgba(91, 255, 155, 0.16);
+  border-color: rgba(91, 255, 155, 0.45);
+  box-shadow: inset 2px 0 0 var(--amber);
+}
+
+html[data-theme="dark"] .row-item.loses-file {
+  background: rgba(255, 107, 107, 0.14);
+  border-color: rgba(255, 107, 107, 0.4);
+  box-shadow: inset 2px 0 0 var(--red);
+}
+
+/* Install window. */
+html[data-theme="dark"] .install-status {
+  color: #6dffa4;
+}
+
+html[data-theme="dark"] .install-status.warn {
+  color: #ff8f8f;
+}
+
+html[data-theme="dark"] .install-count {
+  color: #7fa98d;
+}
+
+html[data-theme="dark"] .install-new input {
+  background: #0a1310;
+  border-color: #2a4a37;
+  color: var(--text);
+}
+
+html[data-theme="dark"] .install-row {
+  background: #0e1812;
+  border-color: #22402f;
+  border-left-color: var(--amber);
+}
+
+html[data-theme="dark"] .install-row.flat {
+  background: #101c15;
+  border-left-color: #2a4a37;
+}
+
+html[data-theme="dark"] .install-row.made {
+  border-left-color: #7fa98d;
+}
+
+html[data-theme="dark"] .install-row.warn {
+  border-color: #c0564c;
+}
+
+html[data-theme="dark"] .install-row-name {
+  color: var(--text);
+}
+
+html[data-theme="dark"] .install-row-meta {
+  color: #7fa98d;
+}
+
+html[data-theme="dark"] .install-open,
+html[data-theme="dark"] .install-scope-pick {
+  background: #142019;
+  border-color: #2a4a37;
+  color: var(--text-2);
+}
+
+html[data-theme="dark"] .install-open.open {
+  background: #1b2c21;
+}
+
+html[data-theme="dark"] .install-row.drop {
+  border-color: var(--amber);
+  border-left-color: var(--amber);
+  box-shadow: 0 0 0 2px rgba(91, 255, 155, 0.2);
+}
+
+html[data-theme="dark"] .install-row.drop-before {
+  box-shadow: 0 -3px 0 0 var(--amber);
+}
+
+html[data-theme="dark"] .install-row.drop-after {
+  box-shadow: 0 3px 0 0 var(--amber);
 }
