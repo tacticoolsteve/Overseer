@@ -1108,100 +1108,270 @@ $("win-close").addEventListener("click", () => api("window:close"));
 
 // ---------- install ----------
 
-// ---------- install options ----------
+// ---------- install window ----------
 
-/** Show the options of a FOMOD archive. Resolves to the new state, or null when cancelled. */
-function showFomod(payload) {
-  const dialog = $("fomod-dialog");
-  $("fomod-title").textContent = payload.plan.title || "Install Options";
-  $("fomod-name").textContent = payload.name;
-  const steps = payload.plan.steps ?? [];
+/** The option groups of a FOMOD archive, shown inside the install window. */
+function installOptions(plan) {
+  const steps = plan.steps ?? [];
+  if (!steps.length) {
+    return '<p class="hint">This Archive Has No Install Options. Press Install To Add All Its Files.</p>';
+  }
+  return steps
+    .map(
+      (step, stepIndex) => `<section class="fomod-step">
+        <h3>${escapeHtml(step.title || `Step ${stepIndex + 1}`)}</h3>
+        ${(step.groups ?? [])
+          .map((group, groupIndex) => {
+            // One choice only: radio buttons. Every other group: tick boxes.
+            const one = group.type === "SelectExactlyOne" || group.type === "SelectAtMostOne";
+            return `<div class="fomod-group">
+              ${group.title ? `<p class="fomod-group-title">${escapeHtml(group.title)}</p>` : ""}
+              ${group.options
+                .map(
+                  (option) => `<label class="fomod-option${option.disabled ? " is-off" : ""}">
+                    <input type="${one ? "radio" : "checkbox"}" name="fomod-${stepIndex}-${groupIndex}" value="${escapeHtml(option.id)}"${option.selected ? " checked" : ""}${option.disabled ? " disabled" : ""} />
+                    <span class="fomod-text">
+                      <span class="fomod-name">${escapeHtml(option.name)}</span>
+                      ${option.description ? `<span class="fomod-desc">${escapeHtml(option.description)}</span>` : ""}
+                    </span>
+                  </label>`,
+                )
+                .join("")}
+            </div>`;
+          })
+          .join("")}
+      </section>`,
+    )
+    .join("");
+}
 
-  $("fomod-body").innerHTML = steps.length
-    ? steps
-        .map(
-          (step, stepIndex) => `<section class="fomod-step">
-            <h3>${escapeHtml(step.title || `Step ${stepIndex + 1}`)}</h3>
-            ${(step.groups ?? [])
-              .map((group, groupIndex) => {
-                // One choice only: radio buttons. Every other group: tick boxes.
-                const one = group.type === "SelectExactlyOne" || group.type === "SelectAtMostOne";
-                return `<div class="fomod-group">
-                  ${group.title ? `<p class="fomod-group-title">${escapeHtml(group.title)}</p>` : ""}
-                  ${group.options
-                    .map(
-                      (option) => `<label class="fomod-option${option.disabled ? " is-off" : ""}">
-                        <input type="${one ? "radio" : "checkbox"}" name="fomod-${stepIndex}-${groupIndex}" value="${escapeHtml(option.id)}"${option.selected ? " checked" : ""}${option.disabled ? " disabled" : ""} />
-                        <span class="fomod-text">
-                          <span class="fomod-name">${escapeHtml(option.name)}</span>
-                          ${option.description ? `<span class="fomod-desc">${escapeHtml(option.description)}</span>` : ""}
-                        </span>
-                      </label>`,
-                    )
-                    .join("")}
-                </div>`;
-              })
-              .join("")}
-          </section>`,
-        )
-        .join("")
-    : '<p class="hint">This Archive Has No Install Options. Press Install To Add All Its Files.</p>';
+/**
+ * Show the install window: the name, the tick boxes and the moves. A game
+ * folder has a green edge and a row the game does not read has a red one.
+ * Resolves to the new state, or null when cancelled.
+ */
+function showInstall(setup) {
+  const dialog = $("install-dialog");
+  const body = $("install-body");
+  const status = $("install-status");
+  const nameInput = $("install-name");
+  const fomod = setup.fomod || null;
+  const rows = (setup.entries ?? []).map((entry) => ({ ...entry, keep: true, dest: "" }));
+  const folders = [...(setup.folders ?? [])];
+  let creating = false;
+
+  $("install-title").textContent = setup.replace ? "Reinstall Mod" : "Install Mod";
+  $("install-note").textContent = fomod ? "This Archive Has Install Options." : "Tick What The Mod Keeps.";
+  nameInput.value = setup.name || "Mod";
+
+  const rowHtml = (row) => `
+    <div class="install-row ${row.kind ? "ok" : "warn"}${row.keep ? "" : " off"}" data-path="${escapeHtml(row.path)}">
+      <input type="checkbox"${row.keep ? " checked" : ""} aria-label="${escapeHtml(row.name)}" />
+      <span class="install-row-text">
+        <span class="install-row-name">${escapeHtml(row.dest ? `${row.dest} / ${row.name}` : row.name)}</span>
+        <span class="install-row-meta">${row.files} ${row.files === 1 ? "File" : "Files"}${row.kind ? ` · ${escapeHtml(row.kind)}` : ""}</span>
+      </span>
+      <select class="install-into" title="Move To" aria-label="Move ${escapeHtml(row.name)}">
+        <option value="">Mod Root</option>
+        ${folders
+          .map(
+            (folder) =>
+              `<option value="${escapeHtml(folder)}"${row.dest === folder ? " selected" : ""}>${escapeHtml(folder)}</option>`,
+          )
+          .join("")}
+        <option value="__new">New Folder…</option>
+      </select>
+    </div>`;
+
+  const paint = () => {
+    if (fomod) {
+      body.innerHTML = installOptions(fomod);
+      status.className = "install-status ok";
+      status.innerHTML = '<span class="install-dot"></span><span>Install Options Ready</span>';
+      return;
+    }
+
+    const kept = rows.filter((row) => row.keep);
+    const files = kept.reduce((total, row) => total + row.files, 0);
+    const unknown = kept.filter((row) => !row.kind).length;
+    status.className = `install-status ${unknown ? "warn" : "ok"}`;
+    status.innerHTML = `<span class="install-dot"></span><span>${unknown ? `${unknown} Not Detected` : "Looks Good"}</span><span class="install-count">${files} ${files === 1 ? "File" : "Files"}</span>`;
+
+    body.innerHTML = `
+      <div class="install-tools">
+        <button class="btn small ghost" data-install-new>New Folder</button>
+      </div>
+      <div class="install-new"${creating ? "" : " hidden"}>
+        <input id="install-new-name" type="text" spellcheck="false" placeholder="Folder Name" />
+        <button class="btn small primary" data-install-create>Create</button>
+      </div>
+      <div class="install-rows">${rows.map(rowHtml).join("")}</div>`;
+
+    if (creating) $("install-new-name")?.focus();
+  };
+
+  const createFolder = () => {
+    const typed = ($("install-new-name")?.value ?? "").trim();
+    const name = typed
+      .replace(/[^A-Za-z0-9 _.-]/g, "")
+      .replace(/^\.+/, "")
+      .trim();
+    if (!name) {
+      toast("Type A Folder Name.", true);
+      return;
+    }
+    if (!folders.some((one) => one.toLowerCase() === name.toLowerCase())) {
+      folders.push(name);
+      folders.sort((left, right) => left.localeCompare(right));
+    }
+    creating = false;
+    paint();
+  };
+
+  body.onchange = (event) => {
+    const pick = event.target.closest("select.install-into");
+    if (pick) {
+      const row = rows.find((one) => one.path === pick.closest(".install-row")?.dataset.path);
+      if (!row) return;
+      if (pick.value === "__new") {
+        creating = true;
+        paint();
+        return;
+      }
+      row.dest = pick.value;
+      paint();
+      return;
+    }
+    const box = event.target.closest('input[type="checkbox"]');
+    if (!box || fomod) return;
+    const row = rows.find((one) => one.path === box.closest(".install-row")?.dataset.path);
+    if (!row) return;
+    row.keep = box.checked;
+    paint();
+  };
+
+  body.onclick = (event) => {
+    if (event.target.closest("[data-install-new]")) {
+      creating = true;
+      paint();
+      return;
+    }
+    if (event.target.closest("[data-install-create]")) createFolder();
+  };
+
+  body.onkeydown = (event) => {
+    if (event.key !== "Enter" || event.target.id !== "install-new-name") return;
+    event.preventDefault();
+    createFolder();
+  };
+
+  paint();
 
   return new Promise((resolve) => {
     const finish = async (ok) => {
-      dialog.close();
-      $("fomod-install").onclick = null;
-      $("fomod-cancel").onclick = null;
+      body.onchange = null;
+      body.onclick = null;
+      body.onkeydown = null;
+      nameInput.onkeydown = null;
+
       if (!ok) {
-        await run(api("mods:installFomod", { staging: payload.staging, cancel: true }));
+        dialog.close();
+        await run(api("mods:installApply", { staging: setup.staging, cancel: true }));
         resolve(null);
         return;
       }
-      const picks = [...$("fomod-body").querySelectorAll("input:checked")].map((one) => one.value);
-      const result = await run(
-        api("mods:installFomod", {
-          staging: payload.staging,
-          root: payload.root,
-          name: payload.name,
-          picks,
-          archive: payload.archive,
-          replace: payload.replace,
-        }),
-        `${payload.name} installed.`,
-      );
+
+      const wanted = nameInput.value.trim() || setup.name || "Mod";
+      const keep = rows.filter((row) => row.keep).map((row) => row.path);
+      if (!fomod && !keep.length) {
+        toast("Tick At Least One File Or Folder.", true);
+        return;
+      }
+
+      const payload = {
+        staging: setup.staging,
+        root: setup.root,
+        name: wanted,
+        archive: setup.archive,
+        replace: setup.replace,
+      };
+      if (fomod) {
+        payload.fomod = true;
+        payload.picks = [...body.querySelectorAll("input:checked")].map((one) => one.value);
+      } else {
+        payload.keep = keep;
+        payload.dests = Object.fromEntries(
+          rows.filter((row) => row.dest).map((row) => [row.path, row.dest]),
+        );
+      }
+
+      dialog.close();
+      const result = await run(api("mods:installApply", payload), `${wanted} Installed.`);
       if (result) refreshTags();
       resolve(result);
     };
-    $("fomod-install").onclick = () => void finish(true);
-    $("fomod-cancel").onclick = () => void finish(false);
-    dialog.addEventListener("cancel", (event) => {
-      event.preventDefault();
-      void finish(false);
-    }, { once: true });
+
+    $("install-go").onclick = () => void finish(true);
+    $("install-cancel").onclick = () => void finish(false);
+    nameInput.onkeydown = (event) => {
+      if (event.key === "Enter") void finish(true);
+    };
+    dialog.addEventListener(
+      "cancel",
+      (event) => {
+        event.preventDefault();
+        void finish(false);
+      },
+      { once: true },
+    );
     dialog.showModal();
   });
 }
 
-/** Install a mod again from its archive. Options show again for a FOMOD archive. */
+/** Install a mod again from its archive. The install window shows again. */
 async function reinstallMod(name) {
   const result = await api("mods:reinstall", { name });
   state.data = result;
   render();
-  if (result?.fomod) {
-    await showFomod(result.fomod);
+  if (result?.setup) {
+    await showInstall(result.setup);
     return;
   }
   toast(`Reinstalled ${name}.`);
   refreshTags();
 }
 
-/** Install one archive. An archive with install options asks the user first. */
-async function installOne(path, name = "") {
+/** Install one archive. The install window asks before the files go in. */
+async function installOne(path, name = "", silent = false) {
   const result = await api("mods:install", { path, name });
   state.data = result;
   render();
-  if (!result?.fomod) return result;
-  return showFomod(result.fomod);
+  if (!result?.setup) return result;
+  const setup = result.setup;
+  if (!silent) return showInstall(setup);
+
+  // Install All does not stop for a window. It keeps every file and the first picks.
+  const payload = {
+    staging: setup.staging,
+    root: setup.root,
+    name: setup.name,
+    archive: setup.archive,
+    replace: setup.replace,
+  };
+  if (setup.fomod) {
+    payload.fomod = true;
+    payload.picks = (setup.fomod.steps ?? []).flatMap((step) =>
+      (step.groups ?? []).flatMap((group) =>
+        (group.options ?? []).filter((one) => one.selected).map((one) => one.id),
+      ),
+    );
+  } else {
+    payload.keep = (setup.entries ?? []).map((one) => one.path);
+  }
+  const after = await api("mods:installApply", payload);
+  state.data = after;
+  render();
+  return after;
 }
 
 $("btn-install").addEventListener("click", async () => {
@@ -1275,7 +1445,7 @@ $("btn-install-all").addEventListener("click", async () => {
     refreshInstallAll();
     try {
       // An archive with install options asks the user first, then carries on.
-      if (await installOne(file.name, file.title)) installAllDone += 1;
+      if (await installOne(file.name, file.title, true)) installAllDone += 1;
     } catch (error) {
       toast(`${file.title}: ${error.message}`, true);
     }

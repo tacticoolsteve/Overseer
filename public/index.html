@@ -222,13 +222,18 @@
       </div>
     </div>
 
-    <dialog id="fomod-dialog" class="dialog wide">
-      <h2 id="fomod-title">Install Options</h2>
-      <p class="hint" id="fomod-name"></p>
-      <div class="fomod-body" id="fomod-body"></div>
+    <dialog id="install-dialog" class="dialog wide">
+      <h2 id="install-title">Install Mod</h2>
+      <label class="field">
+        <span>Mod Name</span>
+        <input id="install-name" type="text" spellcheck="false" />
+      </label>
+      <p class="hint" id="install-note"></p>
+      <div class="install-status ok" id="install-status"></div>
+      <div class="install-body" id="install-body"></div>
       <div class="actions">
-        <button class="btn ghost" id="fomod-cancel">Cancel</button>
-        <button class="btn primary" id="fomod-install">Install</button>
+        <button class="btn ghost" id="install-cancel">Cancel</button>
+        <button class="btn primary" id="install-go">Install</button>
       </div>
     </dialog>
 

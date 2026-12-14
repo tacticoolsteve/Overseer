@@ -33,7 +33,6 @@ import {
   type Check,
 } from "./instance";
 import {
-  adoptFolder,
   conflicts,
   contentRoot,
   folderFiles,
@@ -47,7 +46,8 @@ import {
   scanMods,
   type ModInfo,
 } from "./mods";
-import { filesFor, planFromArchive } from "./fomod";
+import { filesFor, planFromArchive, type FomodPlan } from "./fomod";
+import { layoutPairs, setupEntries, setupFolders } from "./installplan";
 import {
   activeProfile,
   createProfile,
@@ -782,34 +782,79 @@ function installFromArchive(root: string, path: string, overrideName = "") {
     }
   }
 
+  // The install window shows the name, the rows and the install options. The
+  // staging folder waits until the window asks for the install or cancels it.
   const plan = planFromArchive(prepared.root);
+  return {
+    ...buildState(),
+    setup: {
+      staging: prepared.staging,
+      root: prepared.root,
+      name: prepared.wanted,
+      archive: fromDownloads ? basename(path) : path,
+      replace: Boolean(previous),
+      entries: plan ? [] : setupEntries(prepared.root),
+      folders: plan ? [] : setupFolders(prepared.root),
+      fomod: plan,
+    },
+  };
+}
 
-  // An archive with install options asks the user first. The staging folder waits.
-  if (plan) {
-    return {
-      ...buildState(),
-      fomod: {
-        plan,
-        staging: prepared.staging,
-        root: prepared.root,
-        name: prepared.wanted,
-        archive: fromDownloads ? basename(path) : path,
-        replace: Boolean(previous),
-      },
-    };
+type InstallSetup = {
+  staging: string;
+  root: string;
+  name: string;
+  archive: string;
+  replace: boolean;
+  entries: { path: string }[];
+  folders: string[];
+  fomod: FomodPlan | null;
+};
+
+/** The install window sends the name, the ticks, the moves and the options. */
+function applyInstall(root: string, data: Record<string, unknown>): unknown {
+  const modsDir = folders(root).mods;
+  // Only a staging folder of this app may be touched.
+  const staging = basename(STR(data.staging).trim());
+  const stagingPath = join(modsDir, staging);
+  if (!staging.startsWith(".staging-") || !existsSync(stagingPath)) {
+    throw new Error("That install is no longer waiting. Install the archive again.");
+  }
+  if (data.cancel) {
+    rmSync(stagingPath, { recursive: true, force: true });
+    return buildState();
   }
 
-  try {
-    const result = adoptFolder(
-      folders(root).mods,
-      prepared.root,
-      prepared.wanted,
-      Boolean(previous),
-    );
-    return finishInstall(root, result, path, Boolean(previous));
-  } finally {
-    rmSync(prepared.staging, { recursive: true, force: true });
+  const typedRoot = STR(data.root).trim();
+  const content = typedRoot && isAbsolute(typedRoot) ? typedRoot : join(stagingPath, typedRoot);
+  if (!content.toLowerCase().startsWith(stagingPath.toLowerCase()) || !existsSync(content)) {
+    throw new Error("That install is no longer waiting. Install the archive again.");
   }
+
+  const wanted = STR(data.name).trim() || "Mod";
+  const replace = Boolean(data.replace);
+  const done = (result: { mod: string; files: number; plugins: string[] }) => {
+    rmSync(stagingPath, { recursive: true, force: true });
+    const archive = STR(data.archive).trim();
+    const archivePath =
+      archive && isAbsolute(archive) ? archive : join(folders(root).downloads, basename(archive || wanted));
+    return finishInstall(root, result, archivePath, replace);
+  };
+
+  // An options archive installs the files its picks name.
+  if (data.fomod) {
+    const picks = Array.isArray(data.picks) ? data.picks.map((one) => String(one)) : [];
+    const pairs = filesFor(content, picks);
+    if (!pairs.length) throw new Error("Those options pick no files.");
+    return done(installFiles(content, pairs, modsDir, wanted, replace));
+  }
+
+  const keep = Array.isArray(data.keep) ? data.keep.map((one) => String(one)) : [];
+  const dests =
+    data.dests && typeof data.dests === "object" ? (data.dests as Record<string, string>) : {};
+  const pairs = layoutPairs(content, keep, dests);
+  if (!pairs.length) throw new Error("Tick at least one file or folder.");
+  return done(installFiles(content, pairs, modsDir, wanted, replace));
 }
 
 type Handler = (payload: Record<string, unknown>) => unknown | Promise<unknown>;
@@ -976,42 +1021,31 @@ function registerHandlers(): void {
     const typed = STR(data.path).trim();
     if (!typed) throw new Error("Pick an archive first.");
     const path = isAbsolute(typed) ? typed : join(folders(root).downloads, typed);
-    return installFromArchive(root, path, STR(data.name).trim());
+    const state = installFromArchive(root, path, STR(data.name).trim()) as ReturnType<
+      typeof buildState
+    > & { setup?: InstallSetup };
+    // A dev probe adds every file at once, with no window.
+    if (!data.auto || !state.setup) return state;
+    const setup = state.setup;
+    return applyInstall(root, {
+      staging: setup.staging,
+      root: setup.root,
+      name: setup.name,
+      archive: setup.archive,
+      replace: setup.replace,
+      fomod: Boolean(setup.fomod),
+      picks: setup.fomod
+        ? setup.fomod.steps.flatMap((step) =>
+            step.groups.flatMap((group) =>
+              group.options.filter((option) => option.selected).map((option) => option.id),
+            ),
+          )
+        : [],
+      keep: setup.entries.map((entry) => entry.path),
+    });
   });
 
-  handle("mods:installFomod", (data) => {
-    const root = appRoot();
-    const modsDir = folders(root).mods;
-    // Only a staging folder of this app may be touched.
-    const staging = basename(STR(data.staging).trim());
-    const stagingPath = join(modsDir, staging);
-    if (!staging.startsWith(".staging-") || !existsSync(stagingPath)) {
-      throw new Error("That install is no longer waiting. Install the archive again.");
-    }
-    if (data.cancel) {
-      rmSync(stagingPath, { recursive: true, force: true });
-      return buildState();
-    }
-
-    const typedRoot = STR(data.root).trim();
-    const content = typedRoot && isAbsolute(typedRoot) ? typedRoot : join(stagingPath, typedRoot);
-    if (!content.toLowerCase().startsWith(stagingPath.toLowerCase())) {
-      throw new Error("That install is no longer waiting. Install the archive again.");
-    }
-
-    const picks = Array.isArray(data.picks) ? data.picks.map((one) => String(one)) : [];
-    const pairs = filesFor(content, picks);
-    if (!pairs.length) throw new Error("Those options pick no files.");
-
-    const wanted = STR(data.name).trim() || "Mod";
-    const result = installFiles(content, pairs, modsDir, wanted, Boolean(data.replace));
-    rmSync(stagingPath, { recursive: true, force: true });
-
-    const archive = STR(data.archive).trim();
-    const archivePath =
-      archive && isAbsolute(archive) ? archive : join(folders(root).downloads, basename(archive || wanted));
-    return finishInstall(root, result, archivePath, Boolean(data.replace));
-  });
+  handle("mods:installApply", (data) => applyInstall(appRoot(), data));
 
   handle("mods:updatesOff", async (data) => {
     const root = appRoot();
@@ -1965,12 +1999,7 @@ app.whenReady().then(async () => {
       try {
         const archive = installArg.slice("--install=".length);
         const value = await probeWindow.webContents.executeJavaScript(
-          `window.vault.invoke('mods:install', { path: ${JSON.stringify(archive)} }).then(async (state) => {
-            if (!state.fomod) return { mods: state.profile.mods.length, fomod: false };
-            const picks = state.fomod.plan.steps.flatMap((step) => step.groups.flatMap((group) => group.options.filter((option) => option.selected).map((option) => option.id)));
-            const after = await window.vault.invoke('mods:installFomod', { staging: state.fomod.staging, root: state.fomod.root, name: state.fomod.name, picks, archive: state.fomod.archive, replace: state.fomod.replace });
-            return { fomod: true, steps: state.fomod.plan.steps.length, picks, rows: after.profile.mods.map((one) => ({ name: one.name, files: one.files, plugins: one.plugins })) };
-          }, (error) => 'error: ' + error.message)`,
+          `window.vault.invoke('mods:install', { path: ${JSON.stringify(archive)}, auto: true }).then((state) => ({ mods: state.profile.mods.length, rows: state.profile.mods.map((one) => ({ name: one.name, files: one.files, plugins: one.plugins })) }), (error) => 'error: ' + error.message)`,
         );
         console.log("install probe =>", JSON.stringify(value));
         await probeWindow.webContents.reload();
@@ -1998,18 +2027,18 @@ app.whenReady().then(async () => {
         );
         await new Promise((done) => setTimeout(done, 300));
         const clicked = await probeWindow.webContents.executeJavaScript(
-          `(() => { document.querySelectorAll('dialog[open]').forEach((one) => one.close()); const button = document.querySelector('[data-install="' + ${JSON.stringify(file)} + '"]'); if (!button) return 'no button'; button.click(); return 'clicked'; })()`,
+          `(() => { document.querySelectorAll('dialog[open]').forEach((one) => one.close()); const row = document.querySelector('#download-list li[data-name="' + ${JSON.stringify(file)} + '"]'); if (!row) return 'no row'; row.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); return 'clicked'; })()`,
         );
         console.log("fomod ui =>", JSON.stringify(clicked));
         await new Promise((done) => setTimeout(done, 1500));
         const open = await probeWindow.webContents.executeJavaScript(
-          `(() => { const dialog = document.getElementById('fomod-dialog'); return { open: dialog.open, options: dialog.querySelectorAll('.fomod-option').length, checked: dialog.querySelectorAll('input:checked').length, title: document.getElementById('fomod-title').textContent, modals: [...document.querySelectorAll('dialog[open]')].map((one) => one.id) }; })()`,
+          `(() => { const dialog = document.getElementById('install-dialog'); return { open: dialog.open, options: dialog.querySelectorAll('.fomod-option').length, checked: dialog.querySelectorAll('input:checked').length, name: document.getElementById('install-name').value, modals: [...document.querySelectorAll('dialog[open]')].map((one) => one.id) }; })()`,
         );
-        console.log("fomod dialog =>", JSON.stringify(open));
+        console.log("install dialog =>", JSON.stringify(open));
         const image = await probeWindow.webContents.capturePage();
-        const shot = join(app.getPath("temp"), "vault-fomod.png");
+        const shot = join(app.getPath("temp"), "vault-install.png");
         writeFileSync(shot, image.toPNG());
-        console.log("fomod screenshot:", shot);
+        console.log("install screenshot:", shot);
       } catch (error) {
         console.log("fomod ui failed:", (error as Error).message);
       }
@@ -2063,11 +2092,11 @@ app.whenReady().then(async () => {
         const archive = badgeArg.slice("--badge=".length);
         const file = basename(archive);
         const afterInstall = await probeWindow.webContents.executeJavaScript(
-          `window.vault.invoke('mods:install', { path: ${JSON.stringify(archive)} }).then((state) => ({ mods: state.profile.mods.length, row: state.downloads.find((one) => one.name === ${JSON.stringify(file)}) }), (error) => 'error: ' + error.message)`,
+          `window.vault.invoke('mods:install', { path: ${JSON.stringify(archive)}, auto: true }).then((state) => ({ mods: state.profile.mods.length, row: state.downloads.find((one) => one.name === ${JSON.stringify(file)}) }), (error) => 'error: ' + error.message)`,
         );
         console.log("badge after install =>", JSON.stringify(afterInstall));
         const again = await probeWindow.webContents.executeJavaScript(
-          `window.vault.invoke('mods:install', { path: ${JSON.stringify(archive)} }).then((state) => ({ mods: state.profile.mods.length, names: state.profile.mods.map((one) => one.name) }), (error) => 'error: ' + error.message)`,
+          `window.vault.invoke('mods:install', { path: ${JSON.stringify(archive)}, auto: true }).then((state) => ({ mods: state.profile.mods.length, names: state.profile.mods.map((one) => one.name) }), (error) => 'error: ' + error.message)`,
         );
         console.log("second install =>", JSON.stringify(again));
         const modName = again?.names?.[0] ?? afterInstall?.row?.installed ?? "";

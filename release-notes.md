@@ -1,3 +1,13 @@
+# 0.17.0
+
+## Install Window
+- Install opens a window before the files go in. The name is filled in, and you can change it.
+- Tick or untick each file and folder the archive holds.
+- A green edge means the game reads that folder. A red edge means it does not, and Install still works.
+- Move a row to the mod root or into a folder of the archive. New Folder makes one for you.
+- An archive with install options shows them in the same window.
+- Install All keeps every file, so it does not stop for a window.
+
 # 0.16.11
 
 ## Script Extender

@@ -992,6 +992,129 @@ main {
   stroke-linejoin: round;
 }
 
+/* The install window: the name, the detection colour and the file rows. */
+.install-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  font-size: 11px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #2f7a52;
+}
+
+.install-status.warn {
+  color: #b4433a;
+}
+
+.install-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.install-count {
+  margin-left: auto;
+  color: #687b87;
+}
+
+.install-body {
+  max-height: 46vh;
+  overflow: auto;
+  margin-bottom: 4px;
+  padding-right: 4px;
+}
+
+.install-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+.install-new {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.install-new[hidden] {
+  display: none;
+}
+
+.install-new input {
+  flex: 1 1 auto;
+  padding: 6px 9px;
+  border: 1px solid #d6c7a8;
+  border-radius: 7px;
+  background: #fffaf0;
+  color: #20394c;
+  font: inherit;
+  font-size: 12px;
+}
+
+.install-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* A game folder has a green edge. A row the game does not read has a red one. */
+.install-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border: 1px solid #d6c7a8;
+  border-left: 3px solid #2f8f5b;
+  border-radius: 8px;
+  background: #fffaf0;
+}
+
+.install-row.warn {
+  border-color: #c94a3c;
+}
+
+.install-row.off {
+  opacity: 0.5;
+}
+
+.install-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.install-row-name {
+  font-size: 12px;
+  color: #20394c;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.install-row-meta {
+  font-size: 10px;
+  letter-spacing: 0.3px;
+  color: #687b87;
+}
+
+.install-into {
+  flex: 0 0 auto;
+  max-width: 168px;
+  padding: 4px 6px;
+  border: 1px solid #d6c7a8;
+  border-radius: 6px;
+  background: #f4e9d4;
+  color: #30495b;
+  font: inherit;
+  font-size: 11px;
+}
+
 /* Install options of a FOMOD archive. */
 .fomod-body {
   max-height: 52vh;
