@@ -1,3 +1,15 @@
+# 0.21.7
+
+## Settings
+- The surface picks follow the bar colours now, so every theme reads as one set.
+- Light has seven surfaces: Sand, Vault Blue, Amber, Rad Green, Crimson, Violet and Steel.
+- Dark has seven surfaces: Pip Green, Amber, Cyan, Magenta, Orange, Red and Black.
+- An older surface pick moves to the nearest new one.
+
+## Colour
+- A primary button keeps a bright top and a glow on every accent, so Install, Launch Game and Save stand out on the green theme too.
+- A greyed primary button loses the glow.
+
 # 0.21.6
 
 ## Title Bar

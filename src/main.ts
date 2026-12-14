@@ -1972,6 +1972,7 @@ app.whenReady().then(async () => {
     await new Promise<void>((resolveLoad) => {
       probeWindow.webContents.once("did-finish-load", () => resolveLoad());
     });
+
     const probes = [
       "typeof window.vault",
       "document.querySelectorAll('#mod-list .row-item').length",

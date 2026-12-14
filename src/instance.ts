@@ -132,6 +132,28 @@ function barOr(value: unknown, list: string[], fallback: string): string {
   return pickOr(BAR_ALIAS[text] ?? text, list, fallback);
 }
 
+/** The surface picks. Each one follows a bar colour of its theme. */
+const LIGHT_SURFACES = ["sand", "blue", "amber", "green", "crimson", "violet", "steel"];
+const DARK_SURFACES = ["green", "amber", "cyan", "magenta", "orange", "red", "black"];
+
+/** The surface names of 0.21.6 and older, under their new names. */
+const SURFACE_ALIAS: Record<string, string> = {
+  cream: "amber",
+  white: "sand",
+  ash: "steel",
+  slate: "steel",
+  moss: "green",
+  charcoal: "black",
+  navy: "cyan",
+  wine: "red",
+  umber: "amber",
+};
+
+function surfaceOr(value: unknown, list: string[], fallback: string): string {
+  const text = String(value ?? "").trim().toLowerCase();
+  return pickOr(SURFACE_ALIAS[text] ?? text, list, fallback);
+}
+
 export function loadSettings(root = appRoot()): Settings {
   const file = settingsFile(root);
   const fallback = emptySettings();
@@ -149,16 +171,8 @@ export function loadSettings(root = appRoot()): Settings {
       scale: scaleOr(raw.scale, fallback.scale),
       lightAccent: hexOr(raw.lightAccent, fallback.lightAccent),
       darkAccent: hexOr(raw.darkAccent, fallback.darkAccent),
-      lightSurface: pickOr(
-        raw.lightSurface,
-        ["sand", "cream", "white", "ash", "slate", "moss"],
-        fallback.lightSurface,
-      ),
-      darkSurface: pickOr(
-        raw.darkSurface,
-        ["green", "black", "charcoal", "navy", "wine", "umber"],
-        fallback.darkSurface,
-      ),
+      lightSurface: surfaceOr(raw.lightSurface, LIGHT_SURFACES, fallback.lightSurface),
+      darkSurface: surfaceOr(raw.darkSurface, DARK_SURFACES, fallback.darkSurface),
       rowSize: pickOr(raw.rowSize, ["compact", "normal", "roomy"], fallback.rowSize),
       lightBars: barOr(raw.lightBars, LIGHT_BARS, fallback.lightBars),
       darkBars: barOr(raw.darkBars, DARK_BARS, fallback.darkBars),
@@ -181,16 +195,8 @@ export function saveSettings(root: string, input: Partial<Settings>): Settings {
     scale: scaleOr(input.scale ?? current.scale, 100),
     lightAccent: hexOr(input.lightAccent ?? current.lightAccent, "#f4c644"),
     darkAccent: hexOr(input.darkAccent ?? current.darkAccent, "#5bff9b"),
-    lightSurface: pickOr(
-      input.lightSurface ?? current.lightSurface,
-      ["sand", "cream", "white", "ash", "slate", "moss"],
-      "sand",
-    ),
-    darkSurface: pickOr(
-      input.darkSurface ?? current.darkSurface,
-      ["green", "black", "charcoal", "navy", "wine", "umber"],
-      "green",
-    ),
+    lightSurface: surfaceOr(input.lightSurface ?? current.lightSurface, LIGHT_SURFACES, "sand"),
+    darkSurface: surfaceOr(input.darkSurface ?? current.darkSurface, DARK_SURFACES, "green"),
     rowSize: pickOr(input.rowSize ?? current.rowSize, ["compact", "normal", "roomy"], "normal"),
     lightBars: barOr(input.lightBars ?? current.lightBars, LIGHT_BARS, "vault"),
     darkBars: barOr(input.darkBars ?? current.darkBars, DARK_BARS, "pip"),

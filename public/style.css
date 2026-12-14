@@ -4775,24 +4775,76 @@ html[data-theme][data-surface] .pane-foot {
   border-color: var(--line-soft);
 }
 
-/* The surface pick shows the panel tone that it paints. */
-.swatch[data-surface="ash"] {
-  background: #e9e6dd;
+/* A surface pick shows the tone that it paints, under its own theme group. */
+#set-light-surface .swatch[data-surface="sand"] {
+  background: #d8c9aa;
 }
-.swatch[data-surface="slate"] {
-  background: #e2e7ea;
+#set-light-surface .swatch[data-surface="blue"] {
+  background: #c3d0dc;
 }
-.swatch[data-surface="moss"] {
-  background: #e5e7d2;
+#set-light-surface .swatch[data-surface="amber"] {
+  background: #ded3b6;
 }
-.swatch[data-surface="navy"] {
-  background: #0b1220;
+#set-light-surface .swatch[data-surface="green"] {
+  background: #ccd8c9;
 }
-.swatch[data-surface="wine"] {
-  background: #130a0c;
+#set-light-surface .swatch[data-surface="crimson"] {
+  background: #dccbc6;
 }
-.swatch[data-surface="umber"] {
-  background: #150f0a;
+#set-light-surface .swatch[data-surface="violet"] {
+  background: #d7d0e0;
+}
+#set-light-surface .swatch[data-surface="steel"] {
+  background: #d2d7db;
+}
+#set-dark-surface .swatch[data-surface="green"] {
+  background: #141d18;
+}
+#set-dark-surface .swatch[data-surface="amber"] {
+  background: #201a0d;
+}
+#set-dark-surface .swatch[data-surface="cyan"] {
+  background: #0f1d20;
+}
+#set-dark-surface .swatch[data-surface="magenta"] {
+  background: #1d0f1d;
+}
+#set-dark-surface .swatch[data-surface="orange"] {
+  background: #20140b;
+}
+#set-dark-surface .swatch[data-surface="red"] {
+  background: #1e0e0e;
+}
+#set-dark-surface .swatch[data-surface="black"] {
+  background: #0d0d0d;
+}
+
+/* ---------- the primary button lifts off every surface ---------- */
+
+html[data-theme][data-surface] .btn.primary {
+  background: linear-gradient(180deg, var(--accent-btn-top), var(--amber));
+  border-color: var(--accent-line);
+  color: var(--accent-ink);
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, .45),
+    0 0 0 1px var(--tint-18),
+    0 0 16px var(--accent-glow);
+}
+
+html[data-theme][data-surface] .btn.primary:hover {
+  background: linear-gradient(180deg, var(--accent-btn-top), var(--amber));
+  border-color: var(--accent-line);
+  color: var(--accent-ink);
+  filter: brightness(1.1);
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, .55),
+    0 0 0 1px var(--tint-35),
+    0 0 22px var(--accent-glow);
+}
+
+html[data-theme][data-surface] .btn.primary:disabled {
+  filter: saturate(.5);
+  box-shadow: inset 0 1px rgba(255, 255, 255, .25);
 }
 
 html[data-theme][data-surface] .dialog,
