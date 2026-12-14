@@ -124,8 +124,8 @@ const BAR_ALIAS: Record<string, string> = {
   teal: "cyan",
 };
 
-const LIGHT_BARS = ["vault", "amber", "rad", "crimson", "violet", "steel", "bone", "ink"];
-const DARK_BARS = ["pip", "amber", "cyan", "magenta", "orange", "red", "chalk", "void"];
+const LIGHT_BARS = ["vault", "amber", "rad", "crimson", "violet", "steel", "bone"];
+const DARK_BARS = ["pip", "amber", "cyan", "magenta", "orange", "red", "void"];
 
 function barOr(value: unknown, list: string[], fallback: string): string {
   const text = String(value ?? "").trim().toLowerCase();

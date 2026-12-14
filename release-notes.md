@@ -1,3 +1,11 @@
+# 0.21.9
+
+## Settings
+- The Light accent row now ends with one pale pick, Bone. The Ink pick is gone.
+- The Dark accent row now ends with one near black pick, Coal. The Chalk pick is gone.
+- The Light bar row now ends with one pale pick, Bone. The Ink bar is gone.
+- The Dark bar row now ends with one near black pick, Void. The Chalk bar is gone.
+
 # 0.21.8
 
 ## Settings
