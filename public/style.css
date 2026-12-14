@@ -1103,9 +1103,53 @@ main {
   color: #687b87;
 }
 
-.install-into {
+/* A row drags into a folder, and a folder opens to show its rows. */
+.install-row[draggable="true"] {
+  cursor: grab;
+}
+
+.install-row.flat {
+  border-left-color: #d6c7a8;
+  background: #fdf6e7;
+}
+
+.install-row.made {
+  border-left-color: #b08d4f;
+}
+
+.install-row.drop {
+  border-color: #2f8f5b;
+  border-left-color: #2f8f5b;
+  box-shadow: 0 0 0 2px rgba(47, 143, 91, 0.18);
+}
+
+.install-open {
   flex: 0 0 auto;
-  max-width: 168px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid #d6c7a8;
+  border-radius: 5px;
+  background: #f4e9d4;
+  color: #30495b;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.install-open.blank {
+  border-color: transparent;
+  background: none;
+  cursor: default;
+}
+
+.install-open.open {
+  background: #e7d8bb;
+}
+
+.install-scope-pick {
+  flex: 0 0 auto;
   padding: 4px 6px;
   border: 1px solid #d6c7a8;
   border-radius: 6px;
@@ -1113,6 +1157,38 @@ main {
   color: #30495b;
   font: inherit;
   font-size: 11px;
+}
+
+.install-scopes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.install-scopes-label {
+  margin-right: auto;
+  font-size: 10px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #687b87;
+}
+
+.install-scope {
+  padding: 4px 10px;
+  border: 1px dashed #d6c7a8;
+  border-radius: 6px;
+  background: #fffaf0;
+  color: #30495b;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.install-scope.drop {
+  border-color: #2f8f5b;
+  background: #eaf6ee;
+  color: #2f7a52;
 }
 
 /* Install options of a FOMOD archive. */

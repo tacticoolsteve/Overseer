@@ -1145,9 +1145,32 @@ function installOptions(plan) {
     .join("");
 }
 
+/** A row of the install tree. A row keeps its own name unless it moves. */
+let installNodeSeq = 0;
+
+function installTreeNode(info, depth, parent) {
+  return {
+    id: `in${++installNodeSeq}`,
+    path: info.path ?? "",
+    name: info.name,
+    folder: Boolean(info.folder),
+    files: Number(info.files) || 0,
+    kind: info.kind ?? "",
+    created: Boolean(info.created),
+    depth,
+    parent,
+    keep: true,
+    open: false,
+    kids: info.created ? [] : null,
+    scope: depth === 0 ? "data" : undefined,
+    dest: "",
+  };
+}
+
 /**
- * Show the install window: the name, the tick boxes and the moves. A game
- * folder has a green edge and a row the game does not read has a red one.
+ * Show the install window: the name, the rows and the moves. A game folder has
+ * a green edge and a row the game does not read has a red one. A row goes to
+ * Data or to Root, and a row drags into a folder or out of one.
  * Resolves to the new state, or null when cancelled.
  */
 function showInstall(setup) {
@@ -1156,32 +1179,94 @@ function showInstall(setup) {
   const status = $("install-status");
   const nameInput = $("install-name");
   const fomod = setup.fomod || null;
-  const rows = (setup.entries ?? []).map((entry) => ({ ...entry, keep: true, dest: "" }));
-  const folders = [...(setup.folders ?? [])];
+  const roots = (setup.entries ?? []).map((entry) => installTreeNode(entry, 0, null));
+  const all = new Map();
   let creating = false;
+  let dragging = null;
 
   $("install-title").textContent = setup.replace ? "Reinstall Mod" : "Install Mod";
-  $("install-note").textContent = fomod ? "This Archive Has Install Options." : "Tick What The Mod Keeps.";
+  $("install-note").textContent = fomod
+    ? "This Archive Has Install Options."
+    : "Tick What The Mod Keeps.";
   nameInput.value = setup.name || "Mod";
 
-  const rowHtml = (row) => `
-    <div class="install-row ${row.kind ? "ok" : "warn"}${row.keep ? "" : " off"}" data-path="${escapeHtml(row.path)}">
-      <input type="checkbox"${row.keep ? " checked" : ""} aria-label="${escapeHtml(row.name)}" />
+  const index = (list) => {
+    for (const node of list) {
+      all.set(node.id, node);
+      if (node.kids) index(node.kids);
+    }
+  };
+
+  const find = (id) => all.get(id) ?? null;
+
+  /** The path a row gets in the mod. An empty dest keeps its own name. */
+  const targetOf = (node) => {
+    if (node.dest) return node.dest;
+    const base = node.parent ? targetOf(node.parent) : "";
+    return base ? `${base}/${node.name}` : node.name;
+  };
+
+  /** A row follows the top row it sits in. */
+  const scopeOf = (node) => {
+    let top = node;
+    while (top.parent) top = top.parent;
+    return top.scope || "data";
+  };
+
+  const countOf = (node) => {
+    if (!node.keep) return 0;
+    if (!node.folder) return 1;
+    if (node.kids) return node.kids.reduce((total, kid) => total + countOf(kid), 0);
+    return node.files;
+  };
+
+  /** Every file a row holds, whatever the ticks say. The meta line shows it. */
+  const totalOf = (node) =>
+    node.kids
+      ? node.kids.reduce((total, kid) => total + totalOf(kid), 0)
+      : node.folder
+        ? node.files
+        : 1;
+
+  const metaOf = (node) => {
+    const parts = [];
+    if (node.created) parts.push("New Folder");
+    else if (node.folder) {
+      const files = node.kids ? totalOf(node) : node.files;
+      parts.push(files === 0 ? "Empty Folder" : `${files} ${files === 1 ? "File" : "Files"}`);
+    } else parts.push("File");
+    if (node.kind) parts.push(node.kind);
+    return parts.join(" · ");
+  };
+
+  const rowHtml = (node) => {
+    const cls = ["install-row"];
+    if (node.parent) cls.push("flat");
+    else if (!node.created) cls.push(node.kind ? "ok" : "warn");
+    if (!node.keep) cls.push("off");
+    if (node.created) cls.push("made");
+    return `<div class="${cls.join(" ")}" data-id="${node.id}" style="margin-left:${node.depth * 22}px" draggable="true">
+      ${
+        node.folder
+          ? `<button class="install-open${node.open ? " open" : ""}" data-open aria-label="${node.open ? "Close" : "Open"}">${node.open ? "−" : "+"}</button>`
+          : '<span class="install-open blank"></span>'
+      }
+      <input type="checkbox"${node.keep ? " checked" : ""} aria-label="${escapeHtml(node.name)}" />
       <span class="install-row-text">
-        <span class="install-row-name">${escapeHtml(row.dest ? `${row.dest} / ${row.name}` : row.name)}</span>
-        <span class="install-row-meta">${row.files} ${row.files === 1 ? "File" : "Files"}${row.kind ? ` · ${escapeHtml(row.kind)}` : ""}</span>
+        <span class="install-row-name">${escapeHtml(node.name)}</span>
+        <span class="install-row-meta">${escapeHtml(metaOf(node))}</span>
       </span>
-      <select class="install-into" title="Move To" aria-label="Move ${escapeHtml(row.name)}">
-        <option value="">Mod Root</option>
-        ${folders
-          .map(
-            (folder) =>
-              `<option value="${escapeHtml(folder)}"${row.dest === folder ? " selected" : ""}>${escapeHtml(folder)}</option>`,
-          )
-          .join("")}
-        <option value="__new">New Folder…</option>
-      </select>
+      ${
+        node.parent
+          ? ""
+          : `<select class="install-scope-pick" title="Where It Goes" aria-label="Where ${escapeHtml(node.name)} Goes">
+              <option value="data"${(node.scope || "data") === "data" ? " selected" : ""}>Data</option>
+              <option value="root"${node.scope === "root" ? " selected" : ""}>Root</option>
+            </select>`
+      }
+      ${node.created ? '<button class="btn small ghost" data-remove>Remove</button>' : ""}
     </div>`;
+  };
 
   const paint = () => {
     if (fomod) {
@@ -1191,23 +1276,98 @@ function showInstall(setup) {
       return;
     }
 
-    const kept = rows.filter((row) => row.keep);
-    const files = kept.reduce((total, row) => total + row.files, 0);
-    const unknown = kept.filter((row) => !row.kind).length;
-    status.className = `install-status ${unknown ? "warn" : "ok"}`;
-    status.innerHTML = `<span class="install-dot"></span><span>${unknown ? `${unknown} Not Detected` : "Looks Good"}</span><span class="install-count">${files} ${files === 1 ? "File" : "Files"}</span>`;
+    all.clear();
+    index(roots);
+
+    const kept = roots.filter((node) => node.keep);
+    const files = kept.reduce((total, node) => total + countOf(node), 0);
+    const unknown = kept.filter((node) => !node.created && !node.kind).length;
+    status.className = `install-status ${unknown || !kept.length ? "warn" : "ok"}`;
+    status.innerHTML = `<span class="install-dot"></span><span>${
+      !kept.length ? "Nothing Ticked" : unknown ? `${unknown} Not Detected` : "Looks Good"
+    }</span><span class="install-count">${files} ${files === 1 ? "File" : "Files"}</span>`;
+
+    const rows = [];
+    const add = (list) => {
+      for (const node of list) {
+        rows.push(rowHtml(node));
+        if (node.open && node.kids) add(node.kids);
+      }
+    };
+    add(roots);
 
     body.innerHTML = `
-      <div class="install-tools">
+      <div class="install-scopes">
+        <span class="install-scopes-label">Drag To</span>
+        <button class="install-scope" data-scope="data">Data</button>
+        <button class="install-scope" data-scope="root">Root</button>
         <button class="btn small ghost" data-install-new>New Folder</button>
       </div>
       <div class="install-new"${creating ? "" : " hidden"}>
         <input id="install-new-name" type="text" spellcheck="false" placeholder="Folder Name" />
         <button class="btn small primary" data-install-create>Create</button>
       </div>
-      <div class="install-rows">${rows.map(rowHtml).join("")}</div>`;
+      <div class="install-rows">${rows.join("")}</div>`;
 
     if (creating) $("install-new-name")?.focus();
+  };
+
+  /** The rows inside a folder, read from the archive the first time it opens. */
+  const ensureKids = async (node) => {
+    if (node.kids) return node.kids;
+    try {
+      const result = await api("mods:installList", {
+        staging: setup.staging,
+        root: setup.root,
+        path: node.path,
+      });
+      node.kids = (result?.nodes ?? []).map((info) => installTreeNode(info, node.depth + 1, node));
+    } catch (error) {
+      node.kids = [];
+      toast(error.message, true);
+    }
+    return node.kids;
+  };
+
+  const detach = (node) => {
+    const list = node.parent ? node.parent.kids ?? [] : roots;
+    const at = list.findIndex((one) => one.id === node.id);
+    if (at >= 0) list.splice(at, 1);
+  };
+
+  const setDepth = (node, depth) => {
+    node.depth = depth;
+    for (const kid of node.kids ?? []) setDepth(kid, depth + 1);
+  };
+
+  const inside = (target, node) => {
+    let one = target;
+    while (one) {
+      if (one.id === node.id) return true;
+      one = one.parent;
+    }
+    return false;
+  };
+
+  const moveToTop = (node, scope) => {
+    detach(node);
+    node.parent = null;
+    setDepth(node, 0);
+    node.scope = scope;
+    node.dest = "";
+    roots.push(node);
+  };
+
+  const moveInto = async (node, folder) => {
+    const kids = await ensureKids(folder);
+    if (kids.includes(node)) return;
+    detach(node);
+    node.parent = folder;
+    node.scope = undefined;
+    setDepth(node, folder.depth + 1);
+    node.dest = `${targetOf(folder)}/${node.name}`;
+    folder.kids.push(node);
+    folder.open = true;
   };
 
   const createFolder = () => {
@@ -1220,43 +1380,70 @@ function showInstall(setup) {
       toast("Type A Folder Name.", true);
       return;
     }
-    if (!folders.some((one) => one.toLowerCase() === name.toLowerCase())) {
-      folders.push(name);
-      folders.sort((left, right) => left.localeCompare(right));
+    if (roots.some((one) => one.name.toLowerCase() === name.toLowerCase())) {
+      toast("That Folder Is Already There.", true);
+      return;
     }
+    const node = installTreeNode({ name, folder: true, created: true }, 0, null);
+    node.open = true;
+    roots.unshift(node);
     creating = false;
     paint();
   };
 
-  body.onchange = (event) => {
-    const pick = event.target.closest("select.install-into");
-    if (pick) {
-      const row = rows.find((one) => one.path === pick.closest(".install-row")?.dataset.path);
-      if (!row) return;
-      if (pick.value === "__new") {
-        creating = true;
+  body.onclick = (event) => {
+    const open = event.target.closest("[data-open]");
+    if (open) {
+      const node = find(open.closest(".install-row")?.dataset.id);
+      if (!node) return;
+      if (node.open) {
+        node.open = false;
         paint();
         return;
       }
-      row.dest = pick.value;
-      paint();
+      void ensureKids(node).then(() => {
+        node.open = true;
+        paint();
+      });
       return;
     }
-    const box = event.target.closest('input[type="checkbox"]');
-    if (!box || fomod) return;
-    const row = rows.find((one) => one.path === box.closest(".install-row")?.dataset.path);
-    if (!row) return;
-    row.keep = box.checked;
-    paint();
-  };
-
-  body.onclick = (event) => {
     if (event.target.closest("[data-install-new]")) {
       creating = true;
       paint();
       return;
     }
-    if (event.target.closest("[data-install-create]")) createFolder();
+    if (event.target.closest("[data-install-create]")) {
+      createFolder();
+      return;
+    }
+    const remove = event.target.closest("[data-remove]");
+    if (remove) {
+      const node = find(remove.closest(".install-row")?.dataset.id);
+      if (!node || !node.created) return;
+      detach(node);
+      paint();
+    }
+  };
+
+  body.onchange = (event) => {
+    const row = event.target.closest(".install-row");
+    const node = row ? find(row.dataset.id) : null;
+    if (!node) return;
+    if (event.target.classList.contains("install-scope-pick")) {
+      node.scope = event.target.value === "root" ? "root" : "data";
+      const clear = (list) => {
+        for (const one of list) {
+          one.scope = undefined;
+          clear(one.kids ?? []);
+        }
+      };
+      clear(node.kids ?? []);
+      paint();
+      return;
+    }
+    if (event.target.type !== "checkbox") return;
+    node.keep = Boolean(event.target.checked);
+    paint();
   };
 
   body.onkeydown = (event) => {
@@ -1265,13 +1452,83 @@ function showInstall(setup) {
     createFolder();
   };
 
+  const clearDrops = () => {
+    for (const one of body.querySelectorAll(".drop")) one.classList.remove("drop");
+  };
+
+  body.ondragstart = (event) => {
+    const row = event.target.closest?.(".install-row");
+    const node = row ? find(row.dataset.id) : null;
+    if (!node) return;
+    dragging = node;
+    try {
+      event.dataTransfer.setData("text/plain", node.id);
+      event.dataTransfer.effectAllowed = "move";
+    } catch {
+      /* a drag without data still moves the row */
+    }
+  };
+
+  body.ondragover = (event) => {
+    if (!dragging) return;
+    const zone = event.target.closest("[data-scope]");
+    if (zone) {
+      event.preventDefault();
+      clearDrops();
+      zone.classList.add("drop");
+      return;
+    }
+    const row = event.target.closest(".install-row");
+    const target = row ? find(row.dataset.id) : null;
+    // Only a folder takes a row, and no row goes into itself.
+    if (!target || !target.folder || inside(target, dragging)) return;
+    event.preventDefault();
+    clearDrops();
+    row.classList.add("drop");
+  };
+
+  body.ondragleave = (event) => {
+    if (event.target === body) clearDrops();
+  };
+
+  body.ondrop = (event) => {
+    if (!dragging) return;
+    event.preventDefault();
+    const moving = dragging;
+    const zone = event.target.closest("[data-scope]");
+    const row = event.target.closest(".install-row");
+    const target = row ? find(row.dataset.id) : null;
+    dragging = null;
+    clearDrops();
+    if (zone) {
+      moveToTop(moving, zone.dataset.scope === "root" ? "root" : "data");
+      paint();
+      return;
+    }
+    if (!target || !target.folder || inside(target, moving)) {
+      paint();
+      return;
+    }
+    void moveInto(moving, target).then(() => paint());
+  };
+
+  body.ondragend = () => {
+    dragging = null;
+    clearDrops();
+  };
+
   paint();
 
   return new Promise((resolve) => {
     const finish = async (ok) => {
-      body.onchange = null;
       body.onclick = null;
+      body.onchange = null;
       body.onkeydown = null;
+      body.ondragstart = null;
+      body.ondragover = null;
+      body.ondragleave = null;
+      body.ondrop = null;
+      body.ondragend = null;
       nameInput.onkeydown = null;
 
       if (!ok) {
@@ -1282,12 +1539,6 @@ function showInstall(setup) {
       }
 
       const wanted = nameInput.value.trim() || setup.name || "Mod";
-      const keep = rows.filter((row) => row.keep).map((row) => row.path);
-      if (!fomod && !keep.length) {
-        toast("Tick At Least One File Or Folder.", true);
-        return;
-      }
-
       const payload = {
         staging: setup.staging,
         root: setup.root,
@@ -1295,14 +1546,39 @@ function showInstall(setup) {
         archive: setup.archive,
         replace: setup.replace,
       };
+
       if (fomod) {
         payload.fomod = true;
         payload.picks = [...body.querySelectorAll("input:checked")].map((one) => one.value);
       } else {
-        payload.keep = keep;
-        payload.dests = Object.fromEntries(
-          rows.filter((row) => row.dest).map((row) => [row.path, row.dest]),
-        );
+        // The app starts from the whole archive: a row that stays put needs no
+        // word. A row the user leaves out, moves or sends to Root says so here.
+        const topSet = new Set();
+        const skip = [];
+        const moves = [];
+        const dirs = [];
+        const visit = (node) => {
+          if (!node.keep) {
+            if (node.path) skip.push(node.path);
+            return;
+          }
+          if (node.path) {
+            topSet.add(node.path.split("/")[0]);
+            const to = targetOf(node);
+            const root = scopeOf(node) === "root";
+            if (to !== node.path || root) moves.push({ from: node.path, to, root });
+          } else {
+            dirs.push({ to: targetOf(node), root: scopeOf(node) === "root" });
+          }
+          for (const kid of node.kids ?? []) visit(kid);
+        };
+        for (const node of roots) visit(node);
+        const top = [...topSet].map((path) => ({ path, root: false }));
+        if (!top.length && !dirs.length) {
+          toast("Tick At Least One File Or Folder.", true);
+          return;
+        }
+        Object.assign(payload, { top, skip, moves, dirs });
       }
 
       dialog.close();
@@ -1342,36 +1618,12 @@ async function reinstallMod(name) {
 }
 
 /** Install one archive. The install window asks before the files go in. */
-async function installOne(path, name = "", silent = false) {
+async function installOne(path, name = "") {
   const result = await api("mods:install", { path, name });
   state.data = result;
   render();
   if (!result?.setup) return result;
-  const setup = result.setup;
-  if (!silent) return showInstall(setup);
-
-  // Install All does not stop for a window. It keeps every file and the first picks.
-  const payload = {
-    staging: setup.staging,
-    root: setup.root,
-    name: setup.name,
-    archive: setup.archive,
-    replace: setup.replace,
-  };
-  if (setup.fomod) {
-    payload.fomod = true;
-    payload.picks = (setup.fomod.steps ?? []).flatMap((step) =>
-      (step.groups ?? []).flatMap((group) =>
-        (group.options ?? []).filter((one) => one.selected).map((one) => one.id),
-      ),
-    );
-  } else {
-    payload.keep = (setup.entries ?? []).map((one) => one.path);
-  }
-  const after = await api("mods:installApply", payload);
-  state.data = after;
-  render();
-  return after;
+  return showInstall(result.setup);
 }
 
 $("btn-install").addEventListener("click", async () => {
@@ -1444,8 +1696,9 @@ $("btn-install-all").addEventListener("click", async () => {
     toast(`Installing ${file.title}…`);
     refreshInstallAll();
     try {
-      // An archive with install options asks the user first, then carries on.
-      if (await installOne(file.name, file.title, true)) installAllDone += 1;
+      // Every archive opens the install window, FOMOD options included.
+      // A cancelled window leaves that archive out and the run goes on.
+      if (await installOne(file.name, file.title)) installAllDone += 1;
     } catch (error) {
       toast(`${file.title}: ${error.message}`, true);
     }

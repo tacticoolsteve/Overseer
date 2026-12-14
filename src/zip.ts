@@ -36,9 +36,21 @@ export function unzipTo(zipPath: string, destDir: string): { files: string[]; sk
     const rawName = buffer.toString("utf8", offset + 46, offset + 46 + nameLength);
     offset += 46 + nameLength + extraLength + commentLength;
 
-    if (rawName.endsWith("/")) continue;
-
     const name = rawName.replace(/\\/g, "/");
+
+    // A folder with no file in it still goes in: some mods need it there.
+    if (name.endsWith("/")) {
+      const dir = name.replace(/\/+$/, "");
+      if (dir && !dir.includes("..") && !dir.startsWith("/") && !/^[a-z]:/i.test(dir)) {
+        try {
+          mkdirSync(join(destDir, dir), { recursive: true });
+        } catch {
+          /* a folder the archive names twice */
+        }
+      }
+      continue;
+    }
+
     if (name.includes("..") || name.startsWith("/") || /^[a-z]:/i.test(name)) {
       skipped.push(rawName);
       continue;

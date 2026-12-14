@@ -7,13 +7,13 @@ import {
   rmSync,
   statSync,
 } from "node:fs";
-import { join, basename } from "node:path";
+import { join, basename, dirname } from "node:path";
 import { spawnSync } from "node:child_process";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createWriteStream } from "node:fs";
 import { net } from "electron";
-import { installScriptExtender, type ModInfo } from "./mods";
+import { installScriptExtender, ROOT_DIR, type ModInfo } from "./mods";
 import { folders, type Settings } from "./instance";
 import { writeMeta } from "./downloadmeta";
 import { resourcePath } from "./resources";
@@ -62,7 +62,11 @@ export function gameRuntime(gameDir: string): string {
 }
 
 function modWithLoader(mods: ModInfo[]): ModInfo | undefined {
-  return mods.find((mod) => existsSync(join(mod.path, "f4se_loader.exe")));
+  return mods.find(
+    (mod) =>
+      existsSync(join(mod.path, "f4se_loader.exe")) ||
+      existsSync(join(mod.path, ROOT_DIR, "f4se_loader.exe")),
+  );
 }
 
 /**
@@ -82,20 +86,52 @@ function sameFile(left: string, right: string): boolean {
 
 function placeLoader(modPath: string, gameDir: string): { loader: string; added: string[] } {
   const added: string[] = [];
-  for (const entry of readdirSync(modPath, { withFileTypes: true })) {
-    if (!entry.isFile() || !/^f4se.*\.(exe|dll)$/i.test(entry.name)) continue;
-    const dest = join(gameDir, entry.name);
-    const from = join(modPath, entry.name);
-    const there = existsSync(dest);
-    // A copy with the same bytes is a leftover from an earlier run, and it goes
-    // with this one. A copy with other bytes is the user's, so it stays.
-    if (there && !sameFile(from, dest)) continue;
-    if (!there) copyFileSync(from, dest);
-    added.push(dest);
+  // The loader sits at the top of the mod, or in its game root folder.
+  for (const dir of [modPath, join(modPath, ROOT_DIR)]) {
+    if (!existsSync(dir)) continue;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isFile() || !/^f4se.*\.(exe|dll)$/i.test(entry.name)) continue;
+      const dest = join(gameDir, entry.name);
+      const from = join(dir, entry.name);
+      const there = existsSync(dest);
+      // A copy with the same bytes is a leftover from an earlier run, and it goes
+      // with this one. A copy with other bytes is the user's, so it stays.
+      if (there && !sameFile(from, dest)) continue;
+      if (!there) copyFileSync(from, dest);
+      added.push(dest);
+    }
   }
   const loader = join(gameDir, "f4se_loader.exe");
   if (!existsSync(loader)) throw new Error("The Script Extender has no f4se_loader.exe.");
   return { loader, added };
+}
+
+/**
+ * Copy the game root files of the enabled mods beside Fallout4.exe for a run.
+ * A file that is already there with other bytes is the user's, so it stays.
+ * The copies come out again when the game stops.
+ */
+export function placeRootFiles(mods: ModInfo[], gameDir: string): string[] {
+  const added: string[] = [];
+  for (const mod of mods) {
+    for (const rel of mod.rootFiles) {
+      const from = join(mod.path, ROOT_DIR, rel.replace(/\//g, "\\"));
+      const dest = join(gameDir, rel.replace(/\//g, "\\"));
+      if (!existsSync(from)) continue;
+      const there = existsSync(dest);
+      if (there && !sameFile(from, dest)) continue;
+      try {
+        if (!there) {
+          mkdirSync(dirname(dest), { recursive: true });
+          copyFileSync(from, dest);
+        }
+        added.push(dest);
+      } catch {
+        /* a file the game holds right now stays for the next run */
+      }
+    }
+  }
+  return added;
 }
 
 /** Take the loader files out again, so the game folder keeps no extra copy. */

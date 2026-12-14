@@ -1,3 +1,20 @@
+# 0.18.0
+
+## Install Window
+- A `+` on a folder opens it, so you can see the files inside.
+- Drag a row into a folder. Drop it on Data or Root to lift it to the top.
+- New Folder makes a folder you can drop files into. Remove takes it out again.
+- Each top row has a Data or Root menu, in place of the folder list.
+- Install All opens this window for each archive, install options included.
+
+## Detection
+- An archive that holds only F4SE or Meshes keeps that name, so its row is green.
+- An empty folder such as Textures shows up, and the install makes it.
+
+## Game Root
+- A file for the game folder goes beside Fallout4.exe for a run, and leaves when the game stops.
+- A copy with other bytes is yours, so it stays.
+
 # 0.17.0
 
 ## Install Window

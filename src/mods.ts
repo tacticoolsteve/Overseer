@@ -11,6 +11,13 @@ import { basename, dirname, extname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { unzipTo } from "./zip";
 import { resourcePath } from "./resources";
+import { gameFolder } from "./installplan";
+
+/**
+ * Files that belong beside Fallout4.exe, not inside Data, sit in this folder of
+ * the mod. The app copies them into the game folder for a run.
+ */
+export const ROOT_DIR = ".root";
 
 export type ModInfo = {
   name: string;
@@ -18,6 +25,8 @@ export type ModInfo = {
   files: string[];
   plugins: string[];
   usesDataFolder: boolean;
+  /** Files that go beside Fallout4.exe, relative to the root folder of the mod. */
+  rootFiles: string[];
 };
 
 /** A mod keeps its files at the top, or inside a Data folder (how MO2 packs them). */
@@ -38,6 +47,8 @@ function walkInto(dir: string, withSizes: boolean): { files: string[]; sizeBytes
     for (const entry of readdirSync(current, { withFileTypes: true })) {
       const rel = base ? `${base}/${entry.name}` : entry.name;
       const full = join(current, entry.name);
+      // The game root folder of a mod holds files for the game folder alone.
+      if (!base && entry.isDirectory() && entry.name === ROOT_DIR) continue;
       if (entry.isDirectory()) {
         visit(full, rel);
       } else if (entry.isFile()) {
@@ -72,6 +83,7 @@ export function modInfo(modPath: string): ModInfo {
     files,
     plugins: files.filter((file) => !file.includes("/") && /\.(esm|esp|esl)$/i.test(file)),
     usesDataFolder: content.usesDataFolder,
+    rootFiles: existsSync(join(modPath, ROOT_DIR)) ? walk(join(modPath, ROOT_DIR)) : [],
   };
 }
 
@@ -127,16 +139,19 @@ export function folderFiles(dir: string): string[] {
 /** The name the app gives the overwrite folder when it sits in a conflict list. */
 export const OVERWRITE_NAME = "__overwrite";
 
-/** Pick the folder inside the unpacked archive that holds the mod files. */
-function findArchiveRoot(dir: string, files: string[]): string {
-  const tops = new Set(files.map((file) => file.split("/")[0]));
+/**
+ * Pick the folder inside the unpacked archive that holds the mod files. A game
+ * folder such as F4SE or Meshes stays where it is: the archive name around it
+ * says nothing, and its own name is what the window must show.
+ */
+function findArchiveRoot(dir: string): string {
   const entries = readdirSync(dir, { withFileTypes: true });
-  const single = tops.size === 1 && entries.length === 1 && entries[0].isDirectory();
-  let root = single ? join(dir, entries[0].name) : dir;
+  const only = entries.length === 1 && entries[0].isDirectory() ? entries[0].name : "";
+  const wrap = only && !gameFolder(only) && !/^data$/i.test(only) ? join(dir, only) : dir;
 
-  const data = join(root, "Data");
-  if (existsSync(data) && statSync(data).isDirectory()) root = data;
-  return root;
+  const data = join(wrap, "Data");
+  if (existsSync(data) && statSync(data).isDirectory()) return data;
+  return wrap;
 }
 
 function freeName(modsDir: string, wanted: string): string {
@@ -202,8 +217,8 @@ export function prepareArchive(
 
   mkdirSync(modsDir, { recursive: true });
   const staging = join(modsDir, `${STAGING_PREFIX}${Date.now()}`);
-  const unpacked = unpack(archive, staging);
-  const root = findArchiveRoot(staging, unpacked);
+  unpack(archive, staging);
+  const root = findArchiveRoot(staging);
   const wanted = wantedName?.trim() || basename(archive, extname(archive));
   return { staging, root, wanted };
 }
@@ -213,7 +228,7 @@ export function prepareArchive(
  * install drops it and the mod folder holds game files alone.
  */
 function dropFomod(modPath: string): void {
-  for (const dir of [modPath, join(modPath, "Data")]) {
+  for (const dir of [modPath, join(modPath, "Data"), join(modPath, ROOT_DIR)]) {
     rmSync(join(dir, "fomod"), { recursive: true, force: true });
   }
 }
@@ -239,18 +254,24 @@ export function adoptFolder(
   return { mod: info.name, files: info.files.length, plugins: info.plugins };
 }
 
-/** Copy the files that a FOMOD option list picked into a new mod folder. */
+/** Copy the files that the install window picked into a new mod folder. */
 export function installFiles(
   root: string,
-  pairs: { from: string; to: string }[],
+  pairs: { from: string; to: string; root?: boolean }[],
   modsDir: string,
   wanted: string,
   replace = false,
+  dirs: { to: string; root?: boolean }[] = [],
 ): { mod: string; files: number; plugins: string[] } {
   const name = replace ? wanted : freeName(modsDir, wanted);
   const target = join(modsDir, name);
   if (replace) rmSync(target, { recursive: true, force: true });
   mkdirSync(target, { recursive: true });
+
+  // A file the game reads in Data goes to the mod. A file for the game folder
+  // goes to the root folder of the mod, and a run copies it out.
+  const place = (to: string, root: boolean): string =>
+    join(target, root ? ROOT_DIR : "", to.replace(/\//g, "\\"));
 
   for (const pair of pairs) {
     const to = pair.to.replace(/\\/g, "/");
@@ -258,9 +279,15 @@ export function installFiles(
     if (!to || to.includes("..") || to.startsWith("/") || /^[a-z]:/i.test(to)) continue;
     const from = join(root, pair.from.replace(/\//g, "\\"));
     if (!existsSync(from)) continue;
-    const dest = join(target, to.replace(/\//g, "\\"));
+    const dest = place(to, Boolean(pair.root));
     mkdirSync(dirname(dest), { recursive: true });
     copyFileSync(from, dest);
+  }
+
+  for (const dir of dirs) {
+    const to = dir.to.replace(/\\/g, "/");
+    if (!to || to.includes("..") || to.startsWith("/") || /^[a-z]:/i.test(to)) continue;
+    mkdirSync(place(to, Boolean(dir.root)), { recursive: true });
   }
   dropFomod(target);
 

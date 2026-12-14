@@ -47,7 +47,7 @@ import {
   type ModInfo,
 } from "./mods";
 import { filesFor, planFromArchive, type FomodPlan } from "./fomod";
-import { layoutPairs, setupEntries, setupFolders } from "./installplan";
+import { planPairs, setupChildren, setupEntries, type SetupNode } from "./installplan";
 import {
   activeProfile,
   createProfile,
@@ -76,7 +76,7 @@ import {
   runUpdater,
 } from "./updater";
 import { downloadNxm, parseNxm, registerProtocol } from "./nexus";
-import { clearLoader, ensureScriptExtender } from "./f4se";
+import { clearLoader, ensureScriptExtender, placeRootFiles } from "./f4se";
 import { folderName, readMeta } from "./downloadmeta";
 import { loadTags, resolveTags, resolveVersions, saveTags, setTag } from "./nexustags";
 
@@ -794,7 +794,6 @@ function installFromArchive(root: string, path: string, overrideName = "") {
       archive: fromDownloads ? basename(path) : path,
       replace: Boolean(previous),
       entries: plan ? [] : setupEntries(prepared.root),
-      folders: plan ? [] : setupFolders(prepared.root),
       fomod: plan,
     },
   };
@@ -806,8 +805,7 @@ type InstallSetup = {
   name: string;
   archive: string;
   replace: boolean;
-  entries: { path: string }[];
-  folders: string[];
+  entries: SetupNode[];
   fomod: FomodPlan | null;
 };
 
@@ -849,12 +847,28 @@ function applyInstall(root: string, data: Record<string, unknown>): unknown {
     return done(installFiles(content, pairs, modsDir, wanted, replace));
   }
 
-  const keep = Array.isArray(data.keep) ? data.keep.map((one) => String(one)) : [];
-  const dests =
-    data.dests && typeof data.dests === "object" ? (data.dests as Record<string, string>) : {};
-  const pairs = layoutPairs(content, keep, dests);
-  if (!pairs.length) throw new Error("Tick at least one file or folder.");
-  return done(installFiles(content, pairs, modsDir, wanted, replace));
+  // The window sends the top rows it keeps, the rows it leaves out, the moves
+  // and the folders it made.
+  const pick = (one: unknown) => (one ?? {}) as Record<string, unknown>;
+  const top = (Array.isArray(data.top) ? data.top : []).map((one) => ({
+    path: STR(pick(one).path),
+    root: Boolean(pick(one).root),
+  }));
+  const skip = Array.isArray(data.skip) ? data.skip.map((one) => STR(one)) : [];
+  const moves = (Array.isArray(data.moves) ? data.moves : []).map((one) => ({
+    from: STR(pick(one).from),
+    to: STR(pick(one).to),
+    root: Boolean(pick(one).root),
+  }));
+  const dirs = (Array.isArray(data.dirs) ? data.dirs : []).map((one) => ({
+    to: STR(pick(one).to),
+    root: Boolean(pick(one).root),
+  }));
+  const plan = planPairs(content, top, skip, moves, dirs);
+  if (!plan.files.length && !plan.dirs.length) {
+    throw new Error("Tick at least one file or folder.");
+  }
+  return done(installFiles(content, plan.files, modsDir, wanted, replace, plan.dirs));
 }
 
 type Handler = (payload: Record<string, unknown>) => unknown | Promise<unknown>;
@@ -1041,11 +1055,30 @@ function registerHandlers(): void {
             ),
           )
         : [],
-      keep: setup.entries.map((entry) => entry.path),
+      top: setup.entries.map((entry) => ({ path: entry.path, root: false })),
+      skip: [],
+      moves: [],
+      dirs: [],
     });
   });
 
   handle("mods:installApply", (data) => applyInstall(appRoot(), data));
+
+  // The open arrow of the install window asks for the rows inside a folder.
+  handle("mods:installList", (data) => {
+    const root = appRoot();
+    const staging = basename(STR(data.staging).trim());
+    const stagingPath = join(folders(root).mods, staging);
+    if (!staging.startsWith(".staging-") || !existsSync(stagingPath)) {
+      throw new Error("That install is no longer waiting. Install the archive again.");
+    }
+    const typedRoot = STR(data.root).trim();
+    const content = typedRoot && isAbsolute(typedRoot) ? typedRoot : join(stagingPath, typedRoot);
+    if (!content.toLowerCase().startsWith(stagingPath.toLowerCase()) || !existsSync(content)) {
+      throw new Error("That install is no longer waiting. Install the archive again.");
+    }
+    return { nodes: setupChildren(content, STR(data.path)) };
+  });
 
   handle("mods:updatesOff", async (data) => {
     const root = appRoot();
@@ -1473,6 +1506,9 @@ function registerHandlers(): void {
       .map((entry) => mods.find((mod) => mod.name === entry.name))
       .filter((mod): mod is ModInfo => Boolean(mod));
 
+    // Files that belong beside Fallout4.exe go in for this run and come out again.
+    const rootCopies = placeRootFiles(enabledMods, settings.gameDir);
+
     const { child, result } = startVfs({
       root,
       settings,
@@ -1484,12 +1520,12 @@ function registerHandlers(): void {
     // The loader files leave the game folder when the game stops.
     child.on("exit", (code) => {
       running = null;
-      clearLoader(f4se.added);
+      clearLoader([...f4se.added, ...rootCopies]);
       win?.webContents.send("launch:ended", { code });
     });
     child.on("error", () => {
       running = null;
-      clearLoader(f4se.added);
+      clearLoader([...f4se.added, ...rootCopies]);
       win?.webContents.send("launch:ended", { code: -1 });
     });
     return {

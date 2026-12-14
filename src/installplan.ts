@@ -1,23 +1,32 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 
 /**
- * The install window reads the unpacked archive and shows one row for each file
- * and folder at the top. A row that the game reads is green, so the user can see
- * at a glance that the archive holds the right folders.
+ * The install window reads the unpacked archive as a tree: one row for each file
+ * and folder, and a folder opens to show what is inside. A row that the game
+ * reads is green, so the user can see at a glance that the archive holds the
+ * right folders.
  */
 
-export type SetupEntry = {
+export type SetupNode = {
   /** Path from the archive content, with forward slashes. */
   path: string;
   name: string;
   folder: boolean;
   /** Every file under this entry. */
   files: number;
-  plugins: number;
   /** The game folder or file kind, or "" when the game does not read it. */
   kind: string;
+  empty: boolean;
 };
+
+/** A top row the user keeps. It keeps its own name unless a move says otherwise. */
+export type TopPick = { path: string; root: boolean };
+/** A row that lands in another place. "to" is the full path it gets. */
+export type Move = { from: string; to: string; root: boolean };
+/** A folder that holds no file of its own, so the install makes it. */
+export type DirPick = { to: string; root: boolean };
+export type PlacedFile = { from: string; to: string; root: boolean };
 
 /** The folders Fallout 4 reads inside Data. */
 const GAME_FOLDERS: Record<string, string> = {
@@ -42,7 +51,7 @@ const GAME_FOLDERS: Record<string, string> = {
 /** Files that Windows and the browser leave behind. The game reads none of them. */
 const NOISE = /^(thumbs\.db|desktop\.ini|\.ds_store)$/i;
 
-function gameFolder(name: string): string {
+export function gameFolder(name: string): string {
   const key = name.toLowerCase().replace(/[_\s-]+/g, "");
   return GAME_FOLDERS[key] ?? "";
 }
@@ -54,111 +63,104 @@ function fileKind(name: string): string {
   return "";
 }
 
-function isPlugin(name: string): boolean {
-  return /\.(esp|esm|esl)$/i.test(name);
+function readDir(dir: string): import("node:fs").Dirent[] {
+  try {
+    return readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
 }
 
-/** The file count of a folder, and the plugins that would load from its top. */
-function countFiles(dir: string): { files: number; plugins: number } {
+/** The file count of a folder. Installer data and noise files do not count. */
+function countFiles(dir: string): number {
   let files = 0;
-  let plugins = 0;
-  const visit = (current: string, top: boolean): void => {
-    for (const entry of readdirSync(current, { withFileTypes: true })) {
+  const visit = (current: string): void => {
+    for (const entry of readDir(current)) {
       if (NOISE.test(entry.name)) continue;
       if (entry.isDirectory()) {
-        visit(join(current, entry.name), false);
+        if (/^fomod$/i.test(entry.name)) continue;
+        visit(join(current, entry.name));
         continue;
       }
-      if (!entry.isFile()) continue;
-      files += 1;
-      if (top && isPlugin(entry.name)) plugins += 1;
+      if (entry.isFile()) files += 1;
     }
   };
-  visit(dir, true);
-  return { files, plugins };
+  visit(dir);
+  return files;
 }
 
-/** Every file under a folder, relative to it, with forward slashes. */
-function filesUnder(dir: string): string[] {
-  const out: string[] = [];
-  const visit = (current: string, base: string): void => {
-    for (const entry of readdirSync(current, { withFileTypes: true })) {
-      const rel = base ? `${base}/${entry.name}` : entry.name;
-      if (entry.isDirectory()) visit(join(current, entry.name), rel);
-      else if (entry.isFile()) out.push(rel);
-    }
-  };
-  visit(dir, "");
-  return out;
-}
-
-/** One row for each top folder and file. Installer data and noise files stay out. */
-export function setupEntries(rootDir: string): SetupEntry[] {
-  const out: SetupEntry[] = [];
-  let entries: import("node:fs").Dirent[] = [];
-  try {
-    entries = readdirSync(rootDir, { withFileTypes: true });
-  } catch {
-    return out;
-  }
-
-  for (const entry of entries) {
+/** One row for each file and folder of a folder. Installer data stays out. */
+function listNodes(dir: string, base: string): SetupNode[] {
+  const out: SetupNode[] = [];
+  for (const entry of readDir(dir)) {
     if (NOISE.test(entry.name) || /^fomod$/i.test(entry.name)) continue;
+    const path = base ? `${base}/${entry.name}` : entry.name;
     if (entry.isDirectory()) {
-      let counts: { files: number; plugins: number };
-      try {
-        counts = countFiles(join(rootDir, entry.name));
-      } catch {
-        continue;
-      }
-      if (!counts.files) continue;
+      const files = countFiles(join(dir, entry.name));
       out.push({
-        path: entry.name,
+        path,
         name: entry.name,
         folder: true,
-        files: counts.files,
-        plugins: counts.plugins,
+        files,
         kind: gameFolder(entry.name),
+        empty: files === 0,
       });
       continue;
     }
     if (!entry.isFile()) continue;
     out.push({
-      path: entry.name,
+      path,
       name: entry.name,
       folder: false,
       files: 1,
-      plugins: isPlugin(entry.name) ? 1 : 0,
       kind: fileKind(entry.name),
+      empty: false,
     });
   }
-
   return out.sort((left, right) =>
     left.folder === right.folder ? left.name.localeCompare(right.name) : left.folder ? -1 : 1,
   );
 }
 
-/** Every folder of the archive, so the window can move a file into one. */
-export function setupFolders(rootDir: string): string[] {
-  const out: string[] = [];
-  const visit = (dir: string, base: string, depth: number): void => {
-    if (depth > 5) return;
-    let entries: import("node:fs").Dirent[] = [];
-    try {
-      entries = readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
-      if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
-      if (/^fomod$/i.test(entry.name)) continue;
-      const rel = base ? `${base}/${entry.name}` : entry.name;
-      out.push(rel);
-      visit(join(dir, entry.name), rel, depth + 1);
+/** The top rows of the archive. */
+export function setupEntries(rootDir: string): SetupNode[] {
+  return listNodes(rootDir, "");
+}
+
+/** The rows inside one folder of the archive, for the open arrow of the window. */
+export function setupChildren(rootDir: string, path: string): SetupNode[] {
+  const rel = safeRel(path);
+  if (!rel) return [];
+  const full = join(rootDir, rel.replace(/\//g, "\\"));
+  if (!existsSync(full)) return [];
+  try {
+    if (!statSync(full).isDirectory()) return [];
+  } catch {
+    return [];
+  }
+  return listNodes(full, rel);
+}
+
+/** Every file under a folder, and every folder that holds no file. */
+function walkFolder(dir: string, base: string): { files: string[]; dirs: string[] } {
+  const files: string[] = [];
+  const dirs: string[] = [];
+  const visit = (current: string, rel: string): void => {
+    for (const entry of readDir(current)) {
+      if (NOISE.test(entry.name)) continue;
+      const childRel = rel ? `${rel}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        if (/^fomod$/i.test(entry.name)) continue;
+        const before = files.length;
+        visit(join(current, entry.name), childRel);
+        if (files.length === before) dirs.push(childRel);
+        continue;
+      }
+      if (entry.isFile()) files.push(childRel);
     }
   };
-  visit(rootDir, "", 0);
-  return out.sort((left, right) => left.localeCompare(right));
+  visit(dir, base);
+  return { files, dirs };
 }
 
 /** A path the archive may write. Anything odd gives "". */
@@ -167,25 +169,33 @@ function safeRel(value: string): string {
     .replace(/\\/g, "/")
     .replace(/^\/+|\/+$/g, "")
     .trim();
-  if (!path || path.includes("..") || /^[a-z]:/i.test(path)) return "";
+  if (!path || path.includes("..") || /^[a-z]:/i.test(path) || path.startsWith("/")) return "";
   return path;
 }
 
+function under(path: string, base: string): boolean {
+  return path === base || path.startsWith(`${base}/`);
+}
+
 /**
- * The files to copy: every kept entry, moved to the folder the user picked.
- * An empty destination keeps the entry at the mod root.
+ * The files to copy, and the folders to make. A kept top row keeps its own
+ * name. A move puts that row, and every file under it, in the new place.
  */
-export function layoutPairs(
+export function planPairs(
   rootDir: string,
-  keep: string[],
-  dests: Record<string, string>,
-): { from: string; to: string }[] {
-  const pairs: { from: string; to: string }[] = [];
-  for (const raw of keep) {
-    const rel = safeRel(raw);
-    // The window moves top rows only.
+  top: TopPick[],
+  skip: string[],
+  moves: Move[],
+  dirs: DirPick[],
+): { files: PlacedFile[]; dirs: DirPick[] } {
+  let files: PlacedFile[] = [];
+  const folders: DirPick[] = [];
+
+  for (const pick of top) {
+    const rel = safeRel(pick.path);
+    // The window moves top rows only. Anything deeper goes through a move.
     if (!rel || rel.includes("/")) continue;
-    const full = join(rootDir, rel);
+    const full = join(rootDir, rel.replace(/\//g, "\\"));
     if (!existsSync(full)) continue;
 
     let folder = false;
@@ -194,19 +204,79 @@ export function layoutPairs(
     } catch {
       continue;
     }
-    const dest = safeRel(dests?.[raw] ?? "");
+    const root = Boolean(pick.root);
 
     if (!folder) {
       if (NOISE.test(rel)) continue;
-      pairs.push({ from: rel, to: dest ? `${dest}/${rel}` : rel });
+      files.push({ from: rel, to: rel, root });
       continue;
     }
 
-    // The folder keeps its own name. A move puts the whole folder in the new place.
-    for (const file of filesUnder(full)) {
-      if (NOISE.test(basename(file)) || /^fomod(\/|$)/i.test(file)) continue;
-      pairs.push({ from: `${rel}/${file}`, to: dest ? `${dest}/${rel}/${file}` : `${rel}/${file}` });
+    const walked = walkFolder(full, rel);
+    for (const file of walked.files) files.push({ from: file, to: file, root });
+    // A folder with no file in it still goes in: some mods need it there.
+    if (!walked.files.length) folders.push({ to: rel, root });
+    for (const dir of walked.dirs) folders.push({ to: dir, root });
+  }
+
+  const skipped = skip.map(safeRel).filter(Boolean);
+  const moved = moves.map((one) => safeRel(one.from)).filter(Boolean);
+
+  // A row the user unticked leaves its files out. A row the user moved keeps
+  // them, even when the row around it was unticked.
+  if (skipped.length) {
+    files = files.filter(
+      (file) =>
+        !skipped.some((base) => under(file.from, base)) ||
+        moved.some((base) => under(file.from, base)),
+    );
+  }
+
+  for (const move of moves) {
+    const from = safeRel(move.from);
+    if (!from) continue;
+    const to = safeRel(move.to);
+    const root = Boolean(move.root);
+    const rest = (path: string): string => {
+      if (path === from) return to;
+      const tail = path.slice(from.length + 1);
+      return to ? `${to}/${tail}` : tail;
+    };
+    for (const file of files) {
+      if (!under(file.from, from)) continue;
+      file.to = rest(file.from);
+      file.root = root;
+    }
+    for (const folder of folders) {
+      if (!under(folder.to, from)) continue;
+      folder.to = rest(folder.to);
+      folder.root = root;
     }
   }
-  return pairs;
+
+  for (const dir of dirs) {
+    const to = safeRel(dir.to);
+    if (!to) continue;
+    folders.push({ to, root: Boolean(dir.root) });
+  }
+
+  const seen = new Set<string>();
+  const kept: PlacedFile[] = [];
+  for (const file of files) {
+    if (!file.to) continue;
+    const key = `${file.root ? "root" : "data"}|${file.to.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    kept.push(file);
+  }
+  const madeDirs: DirPick[] = [];
+  const seenDirs = new Set<string>();
+  for (const dir of folders) {
+    const key = `${dir.root ? "root" : "data"}|${dir.to.toLowerCase()}`;
+    if (seenDirs.has(key)) continue;
+    seenDirs.add(key);
+    madeDirs.push(dir);
+  }
+
+  return { files: kept, dirs: madeDirs };
 }
