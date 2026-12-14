@@ -3728,3 +3728,191 @@ html[data-theme="dark"] .swatch.is-on {
   border-color: #0b1410;
   box-shadow: 0 0 0 3px var(--amber-dim);
 }
+/* =========================================================
+   0.20 PAGE SHAPES
+   Settings and Downloads fill the window instead of
+   floating as a card on an empty background.
+   ========================================================= */
+
+/* The update chip takes the accent of the theme. */
+.update-pill {
+  border-color: var(--accent-line, rgba(255, 210, 51, 0.5));
+}
+
+/* The rail version stays red or green in the dark theme. */
+html[data-theme="dark"] .rail-version.is-stale {
+  color: var(--red);
+}
+
+html[data-theme="dark"] .rail-version.is-current {
+  color: var(--green);
+}
+
+html[data-theme="dark"] .rail-version.is-stale:hover {
+  color: var(--red);
+  background: rgba(255, 107, 107, 0.14);
+}
+
+/* ---------- settings: one surface, tabs down the side ---------- */
+
+#view-settings {
+  padding: 14px;
+}
+
+.settings-page {
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  border: 1px solid #b5a17b;
+  border-radius: 9px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #f7eedc 0%, #efe2c7 100%);
+  box-shadow: 0 2px 7px rgba(56, 43, 23, 0.12), inset 0 1px rgba(255, 255, 255, 0.75);
+}
+
+.settings-nav {
+  flex: 0 0 212px;
+  align-self: stretch;
+  gap: 4px;
+  padding: 16px 10px;
+  border: 0;
+  border-right: 1px solid #d6c7a8;
+  border-radius: 0;
+  background: rgba(221, 205, 171, 0.34);
+  box-shadow: none;
+}
+
+.settings-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px 28px 26px;
+  display: flex;
+}
+
+.settings-pane {
+  max-width: 760px;
+}
+
+/* A section is a heading and its rows, split by a line. */
+.settings-pane .card,
+.settings-pane .card:last-child {
+  padding: 20px 0;
+  border: 0;
+  border-bottom: 1px solid #d6c7a8;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.settings-pane .card:last-child {
+  border-bottom: 0;
+}
+
+.settings-pane .card h2 {
+  padding: 0;
+  margin-bottom: 2px;
+  border: 0;
+  font-size: 11px;
+  letter-spacing: 1.2px;
+}
+
+.settings-reset {
+  display: flex;
+  justify-content: flex-start;
+  padding-top: 14px;
+}
+
+/* ---------- downloads: a list page, not a window ---------- */
+
+#view-downloads {
+  padding: 0;
+}
+
+#view-downloads .pane {
+  flex: 1 1 auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+#view-downloads .pane-head {
+  padding: 0 20px;
+}
+
+#view-downloads .pane-body {
+  padding: 0;
+}
+
+#download-list {
+  padding: 14px 18px 18px;
+}
+
+#download-list li {
+  max-width: none;
+}
+
+#downloads-foot {
+  padding: 10px 20px;
+}
+
+.sort-pick {
+  width: auto;
+  min-width: 92px;
+  padding: 4px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+/* A FOMOD option picked last time shows a light fill. */
+.fomod-option.is-kept {
+  background: #fbf1dd;
+  box-shadow: inset 0 0 0 1px #cdb98c;
+}
+
+/* ---------- the same shapes in the dark theme ---------- */
+
+html[data-theme="dark"] .settings-page {
+  border: 1px solid #22402f;
+  background: linear-gradient(180deg, #0f1813 0%, #0a110d 100%);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55), inset 0 1px rgba(91, 255, 155, 0.05);
+}
+
+html[data-theme="dark"] .settings-nav {
+  border: 0;
+  border-right: 1px solid #1e3628;
+  border-radius: 0;
+  background: rgba(91, 255, 155, 0.035);
+  box-shadow: none;
+}
+
+html[data-theme="dark"] .settings-pane .card,
+html[data-theme="dark"] .settings-pane .card:last-child {
+  border: 0;
+  border-bottom: 1px solid #1e3628;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-theme="dark"] .settings-pane .card:last-child {
+  border-bottom: 0;
+}
+
+html[data-theme="dark"] .settings-pane .card h2 {
+  color: var(--amber);
+  border: 0;
+}
+
+html[data-theme="dark"] #view-downloads .pane {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+html[data-theme="dark"] .fomod-option.is-kept {
+  background: rgba(91, 255, 155, 0.07);
+  box-shadow: inset 0 0 0 1px #2a4a37;
+}

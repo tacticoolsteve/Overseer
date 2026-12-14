@@ -11,6 +11,7 @@ const state = {
   list: "mods",
   anchor: null,
   showHidden: false,
+  downloadSort: "name",
   selected: { mods: new Set(), plugins: new Set(), downloads: new Set() },
 };
 
@@ -428,17 +429,43 @@ function downloadsWithTag(tag) {
     .map((one) => one.name);
 }
 
+/** A version like 1.2.10 reads above 1.2.9. */
+function compareVersion(one, two) {
+  const parts = (text) =>
+    String(text ?? "")
+      .split(/[^0-9]+/)
+      .filter(Boolean)
+      .map(Number);
+  const left = parts(one);
+  const right = parts(two);
+  for (let at = 0; at < Math.max(left.length, right.length); at += 1) {
+    const a = left[at] ?? 0;
+    const b = right[at] ?? 0;
+    if (a !== b) return a - b;
+  }
+  return 0;
+}
+
+const DOWNLOAD_SORTS = {
+  name: (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }),
+  version: (a, b) => compareVersion(b.version, a.version) || a.title.localeCompare(b.title),
+  size: (a, b) => (b.sizeBytes ?? 0) - (a.sizeBytes ?? 0),
+  date: (a, b) => (b.mtimeMs ?? 0) - (a.mtimeMs ?? 0),
+};
+
 function renderDownloads() {
   const data = state.data;
   const filter = state.downloadFilter.toLowerCase();
-  const files = data.downloads.filter(
-    (file) =>
-      (state.showHidden || !file.hidden) &&
-      (!filter ||
-        file.title.toLowerCase().includes(filter) ||
-        file.name.toLowerCase().includes(filter) ||
-        String(file.version ?? "").toLowerCase().includes(filter)),
-  );
+  const files = data.downloads
+    .filter(
+      (file) =>
+        (state.showHidden || !file.hidden) &&
+        (!filter ||
+          file.title.toLowerCase().includes(filter) ||
+          file.name.toLowerCase().includes(filter) ||
+          String(file.version ?? "").toLowerCase().includes(filter)),
+    )
+    .sort(DOWNLOAD_SORTS[state.downloadSort] ?? DOWNLOAD_SORTS.name);
 
   const hiddenCount = data.downloads.filter((file) => file.hidden).length;
 
@@ -909,7 +936,7 @@ $("mod-list").addEventListener("contextmenu", (event) => {
   const many = names.length > 1;
   const count = many ? ` ${names.length} Mods` : "";
   showContextMenu(event, [
-    { label: "Visit On Nexus Mods", disabled: many, action: () => visitNexus(mod.nexusId, mod.name) },
+    { label: "Open On Nexus", disabled: many, action: () => visitNexus(mod.nexusId, mod.name) },
     { label: "Show In Folder", disabled: many, action: () => showInFolder("mods", mod.name) },
     mod.archive && !many
       ? { label: "Reinstall", action: () => reinstallMod(mod.name) }
@@ -970,7 +997,7 @@ $("download-list").addEventListener("contextmenu", (event) => {
   const uninstalled = downloadsWithTag("uninstalled");
   const downloaded = downloadsWithTag("downloaded");
   showContextMenu(event, [
-    { label: "Visit On Nexus Mods", action: () => visitNexus(file.nexusId, file.title) },
+    { label: "Open On Nexus", action: () => visitNexus(file.nexusId, file.title) },
     { label: "Show In Folder", action: () => showInFolder("downloads", file.name) },
     {
       label: file.installed ? "Reinstall" : "Install",
@@ -1216,8 +1243,9 @@ $("win-close").addEventListener("click", () => api("window:close"));
 // ---------- install window ----------
 
 /** The option groups of a FOMOD archive, shown inside the install window. */
-function installOptions(plan) {
+function installOptions(plan, picks = []) {
   const steps = plan.steps ?? [];
+  const chosen = new Set(picks);
   if (!steps.length) {
     return '<p class="hint">This Archive Has No Install Options. Press Install To Add All Its Files.</p>';
   }
@@ -1233,8 +1261,8 @@ function installOptions(plan) {
               ${group.title ? `<p class="fomod-group-title">${escapeHtml(group.title)}</p>` : ""}
               ${group.options
                 .map(
-                  (option) => `<label class="fomod-option${option.disabled ? " is-off" : ""}">
-                    <input type="${one ? "radio" : "checkbox"}" name="fomod-${stepIndex}-${groupIndex}" value="${escapeHtml(option.id)}"${option.selected ? " checked" : ""}${option.disabled ? " disabled" : ""} />
+                  (option) => `<label class="fomod-option${option.disabled ? " is-off" : ""}${chosen.has(option.id) ? " is-kept" : ""}">
+                    <input type="${one ? "radio" : "checkbox"}" name="fomod-${stepIndex}-${groupIndex}" value="${escapeHtml(option.id)}"${option.selected || chosen.has(option.id) ? " checked" : ""}${option.disabled ? " disabled" : ""} />
                     <span class="fomod-text">
                       <span class="fomod-name">${escapeHtml(option.name)}</span>
                       ${option.description ? `<span class="fomod-desc">${escapeHtml(option.description)}</span>` : ""}
@@ -1272,18 +1300,19 @@ function installTreeNode(info, depth, parent) {
   };
 }
 
-/**
- * Show the install window: the name, the rows and the moves. A game folder has
- * a green edge and a row the game does not read has a red one. A row goes to
- * Data or to Root, and a row drags into a folder or out of one.
- * Resolves to the new state, or null when cancelled.
- */
+  /**
+   * Show the install window: the name, the rows and the moves. A game folder has
+   * a green edge and a row the game does not read has a red one. A row goes to
+   * Data or to Root, and a row drags into a folder or out of one.
+   * Resolves to the new state, or null when cancelled.
+   */
 function showInstall(setup) {
   const dialog = $("install-dialog");
   const body = $("install-body");
   const status = $("install-status");
   const nameInput = $("install-name");
   const fomod = setup.fomod || null;
+  const fomodPicks = setup.fomodPicks ?? [];
   const roots = (setup.entries ?? []).map((entry) => installTreeNode(entry, 0, null));
   const all = new Map();
   let creating = false;
@@ -1374,7 +1403,7 @@ function showInstall(setup) {
 
   const paint = () => {
     if (fomod) {
-      body.innerHTML = installOptions(fomod);
+      body.innerHTML = installOptions(fomod, fomodPicks);
       status.className = "install-status ok";
       status.innerHTML = '<span class="install-dot"></span><span>Install Options Ready</span>';
       return;
@@ -1479,6 +1508,57 @@ function showInstall(setup) {
     const box = row.getBoundingClientRect();
     const part = box.height ? (event.clientY - box.top) / box.height : 0.5;
     return part < 0.32 ? "before" : part > 0.68 ? "after" : "into";
+  };
+
+  /** The row for a path, loading the folders above it when needed. */
+  const findPath = async (path) => {
+    const parts = String(path ?? "")
+      .split("/")
+      .filter(Boolean);
+    if (!parts.length) return null;
+    let node = roots.find((one) => one.path === parts[0]) ?? null;
+    for (let at = 1; node && at < parts.length; at += 1) {
+      if (!node.folder) return null;
+      const kids = await ensureKids(node);
+      node = kids.find((one) => one.path === parts.slice(0, at + 1).join("/")) ?? null;
+    }
+    return node;
+  };
+
+  /** Put back the folder layout the last install of this archive used. */
+  const applyLayout = async (layout) => {
+    const skip = new Set(layout.skip ?? []);
+    const moves = [...(layout.moves ?? [])].sort(
+      (one, two) => one.from.split("/").length - two.from.split("/").length,
+    );
+    for (const move of moves) {
+      const node = await findPath(move.from);
+      if (!node) continue;
+      node.dest = move.to === move.from ? "" : move.to;
+      node.scope = move.root ? "root" : undefined;
+      if (!move.root && !move.to.includes("/") && node.parent) {
+        detach(node);
+        node.parent = null;
+        setDepth(node, 0);
+        roots.push(node);
+      }
+    }
+    for (const dir of layout.dirs ?? []) {
+      const name = String(dir.to ?? "").split("/").pop();
+      if (!name) continue;
+      const node = installTreeNode({ name, folder: true, created: true }, 0, null);
+      node.dest = dir.to;
+      node.scope = dir.root ? "root" : undefined;
+      node.open = true;
+      roots.push(node);
+    }
+    const mark = (list) => {
+      for (const node of list) {
+        if (node.path && skip.has(node.path)) node.keep = false;
+        if (node.kids) mark(node.kids);
+      }
+    };
+    mark(roots);
   };
 
   const moveInto = async (node, folder) => {
@@ -1657,6 +1737,11 @@ function showInstall(setup) {
   };
 
   paint();
+
+  // The same archive keeps the folder layout of its last install.
+  if (setup.layout && !fomod) {
+    void applyLayout(setup.layout).then(() => paint());
+  }
 
   return new Promise((resolve) => {
     const finish = async (ok) => {
@@ -2263,6 +2348,11 @@ $("download-filter").addEventListener("input", (event) => {
   renderDownloads();
 });
 
+$("download-sort").addEventListener("change", (event) => {
+  state.downloadSort = event.target.value;
+  renderDownloads();
+});
+
 // ---------- settings ----------
 
 document.querySelectorAll(".browse").forEach((button) => {
@@ -2337,6 +2427,17 @@ for (const box of ["set-light-accent", "set-dark-accent"]) {
     }
   });
 }
+
+$("btn-reset-look").addEventListener("click", async () => {
+  try {
+    const result = await api("look", { reset: true });
+    state.data = result;
+    render();
+    toast("Appearance Reset.");
+  } catch (error) {
+    toast(error.message, true);
+  }
+});
 
 $("set-scale").addEventListener("click", async (event) => {
   const one = event.target.closest(".seg");

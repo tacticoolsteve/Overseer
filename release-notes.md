@@ -1,3 +1,24 @@
+# 0.20.0
+
+## Settings
+- The page is one surface now: tabs down the left side, sections on the right. The empty background is gone.
+- The Settings title is gone from the tab list.
+- Light Theme Accents and Dark Theme Accents: six colours for each theme.
+- A Reset To Default button puts the scale and both accents back.
+
+## Downloads
+- The head says Archives, so it no longer repeats the page name.
+- The list fills the window.
+- A Sort menu orders the list by Name, Version, Size or Date Downloaded.
+
+## Install Window
+- The app keeps the folder layout of an archive, so the next install of the same archive opens with the same folders and moves.
+- A FOMOD option you picked last time comes back ticked, with a light fill.
+
+## Elsewhere
+- Open On Nexus is the new name of the mod and archive menu item.
+- The version number turns red again for an update in the dark theme, and the update chip takes the theme accent.
+
 # 0.19.1
 
 ## Settings

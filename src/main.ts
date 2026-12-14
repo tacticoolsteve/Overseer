@@ -785,6 +785,7 @@ function installFromArchive(root: string, path: string, overrideName = "") {
   // The install window shows the name, the rows and the install options. The
   // staging folder waits until the window asks for the install or cancels it.
   const plan = planFromArchive(prepared.root);
+  const remembered = loadRemember(root)[basename(path).toLowerCase()] ?? null;
   return {
     ...buildState(),
     setup: {
@@ -795,8 +796,49 @@ function installFromArchive(root: string, path: string, overrideName = "") {
       replace: Boolean(previous),
       entries: plan ? [] : setupEntries(prepared.root),
       fomod: plan,
+      // The same archive keeps its last layout and its last options.
+      layout: plan ? null : remembered?.layout ?? null,
+      fomodPicks: plan ? remembered?.fomod ?? [] : [],
     },
   };
+}
+
+type Remembered = {
+  layout: {
+    top: { path: string; root: boolean }[];
+    skip: string[];
+    moves: { from: string; to: string; root: boolean }[];
+    dirs: { to: string; root: boolean }[];
+  };
+  fomod: string[];
+};
+
+function rememberFile(root: string): string {
+  return join(folders(root).data, "install-remember.json");
+}
+
+function loadRemember(root: string): Record<string, Remembered> {
+  try {
+    const file = rememberFile(root);
+    if (!existsSync(file)) return {};
+    const raw = JSON.parse(readFileSync(file, "utf8")) as Record<string, Remembered>;
+    return raw && typeof raw === "object" ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Keep the layout and the options of an archive for its next install. */
+function saveRemember(root: string, key: string, value: Remembered): void {
+  if (!key) return;
+  try {
+    const all = loadRemember(root);
+    all[key.toLowerCase()] = value;
+    mkdirSync(folders(root).data, { recursive: true });
+    writeFileSync(rememberFile(root), JSON.stringify(all));
+  } catch {
+    /* A remembered layout is a nicety, never a reason to fail an install. */
+  }
 }
 
 type InstallSetup = {
@@ -807,6 +849,8 @@ type InstallSetup = {
   replace: boolean;
   entries: SetupNode[];
   fomod: FomodPlan | null;
+  layout: Remembered["layout"] | null;
+  fomodPicks: string[];
 };
 
 /** The install window sends the name, the ticks, the moves and the options. */
@@ -831,6 +875,7 @@ function applyInstall(root: string, data: Record<string, unknown>): unknown {
 
   const wanted = STR(data.name).trim() || "Mod";
   const replace = Boolean(data.replace);
+  const archiveName = basename(STR(data.archive).trim());
   const done = (result: { mod: string; files: number; plugins: string[] }) => {
     rmSync(stagingPath, { recursive: true, force: true });
     const archive = STR(data.archive).trim();
@@ -844,6 +889,10 @@ function applyInstall(root: string, data: Record<string, unknown>): unknown {
     const picks = Array.isArray(data.picks) ? data.picks.map((one) => String(one)) : [];
     const pairs = filesFor(content, picks);
     if (!pairs.length) throw new Error("Those options pick no files.");
+    saveRemember(root, archiveName, {
+      layout: { top: [], skip: [], moves: [], dirs: [] },
+      fomod: picks,
+    });
     return done(installFiles(content, pairs, modsDir, wanted, replace));
   }
 
@@ -868,6 +917,7 @@ function applyInstall(root: string, data: Record<string, unknown>): unknown {
   if (!plan.files.length && !plan.dirs.length) {
     throw new Error("Tick at least one file or folder.");
   }
+  saveRemember(root, archiveName, { layout: { top, skip, moves, dirs }, fomod: [] });
   return done(installFiles(content, plan.files, modsDir, wanted, replace, plan.dirs));
 }
 
@@ -1010,11 +1060,16 @@ function registerHandlers(): void {
   handle("look", (data) => {
     const root = appRoot();
     const current = loadSettings(root);
-    const next = saveSettings(root, {
-      scale: data.scale === undefined ? current.scale : Number(data.scale),
-      lightAccent: data.lightAccent === undefined ? current.lightAccent : STR(data.lightAccent),
-      darkAccent: data.darkAccent === undefined ? current.darkAccent : STR(data.darkAccent),
-    });
+    const next = saveSettings(
+      root,
+      data.reset
+        ? { scale: 100, lightAccent: "#f4c644", darkAccent: "#5bff9b" }
+        : {
+            scale: data.scale === undefined ? current.scale : Number(data.scale),
+            lightAccent: data.lightAccent === undefined ? current.lightAccent : STR(data.lightAccent),
+            darkAccent: data.darkAccent === undefined ? current.darkAccent : STR(data.darkAccent),
+          },
+    );
     win?.webContents.setZoomFactor(zoomFactor(next.scale));
     return buildState();
   });

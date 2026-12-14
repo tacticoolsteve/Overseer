@@ -165,8 +165,14 @@
           <section id="view-downloads" class="view">
             <aside class="pane">
               <div class="pane-head">
-                <h2>Downloads <span class="tally" id="downloads-count">0</span></h2>
+                <h2>Archives <span class="tally" id="downloads-count">0</span></h2>
                 <div class="pane-tools">
+                  <select id="download-sort" class="sort-pick" title="Sort Archives">
+                    <option value="name">Name</option>
+                    <option value="version">Version</option>
+                    <option value="size">Size</option>
+                    <option value="date">Date</option>
+                  </select>
                   <button class="btn small" id="btn-install-all" hidden>Install All</button>
                   <input id="download-filter" type="search" placeholder="Search Downloads" autocomplete="off" />
                 </div>
@@ -192,7 +198,6 @@
           <section id="view-settings" class="view">
             <div class="settings-page">
               <nav class="settings-nav">
-                <span class="settings-nav-title">Settings</span>
                 <button class="settings-tab is-on" data-settings="general">
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <circle cx="12" cy="12" r="3.2" />
@@ -256,13 +261,17 @@
                   </div>
 
                   <div class="card">
-                    <h2>Light Theme</h2>
+                    <h2>Light Theme Accents</h2>
                     <div class="swatches" id="set-light-accent"></div>
                   </div>
 
                   <div class="card">
-                    <h2>Dark Theme</h2>
+                    <h2>Dark Theme Accents</h2>
                     <div class="swatches" id="set-dark-accent"></div>
+                  </div>
+
+                  <div class="settings-reset">
+                    <button class="btn small ghost" id="btn-reset-look">Reset To Default</button>
                   </div>
                 </div>
               </div>
