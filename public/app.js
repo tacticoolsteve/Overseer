@@ -139,6 +139,12 @@ function applyLook() {
   root.setProperty("--accent-ink", inkFor(accent));
   // Ink for the pale tint the picked items sit on.
   root.setProperty("--accent-on", inkOfMix(accent, "#ffffff", 0.45));
+  // Tints of the accent, so a hover, a picked row and a border all follow it.
+  root.setProperty("--tint-08", alphaHex(accent, themeDark ? 0.08 : 0.1));
+  root.setProperty("--tint-12", alphaHex(accent, themeDark ? 0.12 : 0.16));
+  root.setProperty("--tint-18", alphaHex(accent, themeDark ? 0.18 : 0.24));
+  root.setProperty("--tint-35", alphaHex(accent, themeDark ? 0.35 : 0.42));
+  root.setProperty("--tint-70", alphaHex(accent, themeDark ? 0.7 : 0.75));
   const html = document.documentElement;
   html.dataset.surface = themeDark
     ? pickOf(settings.darkSurface, SURFACES.dark.map((one) => one.id), "green")

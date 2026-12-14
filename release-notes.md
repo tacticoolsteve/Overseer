@@ -1,3 +1,16 @@
+# 0.21.3
+
+## Colour
+- The dark theme uses neutral text now. Before, the text kept a green tint from the Pip-Boy theme, so a red or a blue theme still looked green.
+- The info colour follows the accent in both themes.
+- The borders follow the surface tone. The line between the two Mods panes and the lines between the archive rows no longer stay green.
+- Every hover, picked row and soft fill takes the accent. Before, these stayed Pip Green in the dark theme.
+- The Hidden Files switch takes the accent when it is on.
+- The version number in the rail is neutral. An old one is still red.
+
+## Keep
+- A good version, a warning and an old version keep their own colour, because that colour carries a meaning.
+
 # 0.21.2
 
 ## Settings
