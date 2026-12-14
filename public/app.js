@@ -32,6 +32,8 @@ const ACCENTS = {
     { hex: "#c94a3c", name: "Crimson" },
     { hex: "#7a5aa8", name: "Violet" },
     { hex: "#4f7d8c", name: "Steel" },
+    { hex: "#f2ead8", name: "Bone" },
+    { hex: "#232a30", name: "Ink" },
   ],
   dark: [
     { hex: "#5bff9b", name: "Pip Green" },
@@ -40,6 +42,8 @@ const ACCENTS = {
     { hex: "#ff6bd6", name: "Magenta" },
     { hex: "#ff9a3c", name: "Orange" },
     { hex: "#ff6b6b", name: "Red" },
+    { hex: "#eef4ef", name: "Chalk" },
+    { hex: "#2f3a36", name: "Coal" },
   ],
 };
 
@@ -226,6 +230,8 @@ const BARS = {
     { id: "crimson", name: "Crimson", top: "#5d2a24", bottom: "#401c18" },
     { id: "violet", name: "Violet", top: "#4b3059", bottom: "#33203e" },
     { id: "steel", name: "Steel", top: "#35424c", bottom: "#232d35" },
+    { id: "bone", name: "Bone", top: "#f2ebdc", bottom: "#dcd3c0" },
+    { id: "ink", name: "Ink", top: "#2a3035", bottom: "#151a1e" },
   ],
   dark: [
     { id: "pip", name: "Pip Green", top: "#14301f", bottom: "#0a1a11" },
@@ -234,6 +240,8 @@ const BARS = {
     { id: "magenta", name: "Magenta", top: "#3a1e33", bottom: "#25131f" },
     { id: "orange", name: "Orange", top: "#4a2a12", bottom: "#2d180a" },
     { id: "red", name: "Red", top: "#3d1c1c", bottom: "#261111" },
+    { id: "chalk", name: "Chalk", top: "#eef4ef", bottom: "#c9d4cc" },
+    { id: "void", name: "Void", top: "#0a0b0b", bottom: "#000000" },
   ],
 };
 
@@ -307,6 +315,8 @@ function applyLook() {
   root.setProperty("--tint-35", alphaHex(accent, themeDark ? 0.35 : 0.42));
   root.setProperty("--tint-70", alphaHex(accent, themeDark ? 0.7 : 0.75));
   const html = document.documentElement;
+  // A deep accent needs a lifted box behind it, so its own words stay readable.
+  html.dataset.accentTone = inkFor(accent) === "#101a14" ? "bright" : "deep";
   html.dataset.surface = themeDark
     ? pickOf(settings.darkSurface, SURFACES.dark.map((one) => one.id), "green")
     : pickOf(settings.lightSurface, SURFACES.light.map((one) => one.id), "sand");

@@ -1,3 +1,10 @@
+# 0.21.8
+
+## Settings
+- The accent row ends with a pale pick and a dark one in each theme. Light has Bone and Ink. Dark has Chalk and Coal.
+- The bar row ends the same way. Light has Bone and Ink. Dark has Chalk and Void.
+- A pale bar takes dark words, so the pane names and the rail icons stay readable.
+
 # 0.21.7
 
 ## Settings

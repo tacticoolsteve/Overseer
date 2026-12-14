@@ -5070,3 +5070,157 @@ html[data-theme][data-surface] .update-notes .notes-text {
   color: var(--text);
 }
 
+
+/* =========================================================
+   0.21.8 THE ENDS OF EACH COLOUR LIST
+   ========================================================= */
+
+/* The accent row now ends with a pale pick and a dark one, in both themes,
+   so the row runs from near white to near black like the surface row. */
+.swatch[data-accent="#f2ead8"] {
+  background: #f2ead8;
+}
+
+.swatch[data-accent="#232a30"] {
+  background: #232a30;
+}
+
+.swatch[data-accent="#eef4ef"] {
+  background: #eef4ef;
+}
+
+.swatch[data-accent="#2f3a36"] {
+  background: #2f3a36;
+}
+
+/* The bar rows end the same way. Each dot shows the two colours that its
+   pick paints on the title bar, the rail and the pane heads. */
+html[data-theme="light"][data-bars="bone"] .titlebar,
+html[data-theme="light"][data-bars="bone"] .rail,
+html[data-theme="light"][data-bars="bone"] .pane-head,
+html[data-theme="light"][data-bars="bone"] .card-head {
+  background: linear-gradient(180deg, #f2ebdc 0%, #dcd3c0 100%);
+}
+#set-light-bars .swatch[data-bar="bone"] {
+  background: linear-gradient(160deg, #f2ebdc, #dcd3c0);
+}
+
+html[data-theme="light"][data-bars="ink"] .titlebar,
+html[data-theme="light"][data-bars="ink"] .rail,
+html[data-theme="light"][data-bars="ink"] .pane-head,
+html[data-theme="light"][data-bars="ink"] .card-head {
+  background: linear-gradient(180deg, #2a3035 0%, #151a1e 100%);
+}
+#set-light-bars .swatch[data-bar="ink"] {
+  background: linear-gradient(160deg, #2a3035, #151a1e);
+}
+
+html[data-theme="dark"][data-bars="chalk"] .titlebar,
+html[data-theme="dark"][data-bars="chalk"] .rail,
+html[data-theme="dark"][data-bars="chalk"] .pane-head,
+html[data-theme="dark"][data-bars="chalk"] .card-head {
+  background: linear-gradient(180deg, #eef4ef 0%, #c9d4cc 100%);
+}
+#set-dark-bars .swatch[data-bar="chalk"] {
+  background: linear-gradient(160deg, #eef4ef, #c9d4cc);
+}
+
+html[data-theme="dark"][data-bars="void"] .titlebar,
+html[data-theme="dark"][data-bars="void"] .rail,
+html[data-theme="dark"][data-bars="void"] .pane-head,
+html[data-theme="dark"][data-bars="void"] .card-head {
+  background: linear-gradient(180deg, #0a0b0b 0%, #000000 100%);
+}
+#set-dark-bars .swatch[data-bar="void"] {
+  background: linear-gradient(160deg, #0a0b0b, #000000);
+}
+
+/* A pale bar takes dark ink, so the names and the icons on it stay readable. */
+html[data-theme][data-bars="bone"] .pane-head h2,
+html[data-theme][data-bars="bone"] .card-head h2,
+html[data-theme][data-bars="chalk"] .pane-head h2,
+html[data-theme][data-bars="chalk"] .card-head h2 {
+  color: #1c2124;
+}
+
+html[data-theme][data-bars="bone"] .tagline,
+html[data-theme][data-bars="chalk"] .tagline,
+html[data-theme][data-bars="bone"] .nav-item,
+html[data-theme][data-bars="chalk"] .nav-item,
+html[data-theme][data-bars="bone"] .rail-version,
+html[data-theme][data-bars="chalk"] .rail-version {
+  color: #5b665f;
+}
+
+html[data-theme][data-bars="bone"] .nav-item:hover,
+html[data-theme][data-bars="chalk"] .nav-item:hover {
+  color: #14181b;
+  background: rgba(0, 0, 0, 0.08);
+}
+
+/* The pale bars also take dark ink on the window buttons and the profile
+   button, so the controls do not vanish into the bar. */
+html[data-theme][data-bars="bone"] .win-btn,
+html[data-theme][data-bars="chalk"] .win-btn {
+  color: #2b3237;
+}
+
+html[data-theme][data-bars="bone"] .win-btn:hover,
+html[data-theme][data-bars="chalk"] .win-btn:hover {
+  background: rgba(0, 0, 0, 0.12);
+  color: #14181b;
+}
+
+html[data-theme][data-bars="bone"] .profile-button,
+html[data-theme][data-bars="chalk"] .profile-button {
+  background: rgba(0, 0, 0, 0.08);
+  border-color: rgba(0, 0, 0, 0.22);
+  color: #14181b;
+}
+
+html[data-theme][data-bars="bone"] .profile-button:hover,
+html[data-theme][data-bars="chalk"] .profile-button:hover,
+html[data-theme][data-bars="bone"] .profile-button.is-open,
+html[data-theme][data-bars="chalk"] .profile-button.is-open {
+  background: rgba(0, 0, 0, 0.14);
+  border-color: var(--amber);
+}
+
+html[data-theme][data-bars="bone"] .profile-label,
+html[data-theme][data-bars="bone"] .profile-button .chev,
+html[data-theme][data-bars="chalk"] .profile-label,
+html[data-theme][data-bars="chalk"] .profile-button .chev {
+  color: #4a5550;
+}
+
+html[data-theme][data-bars="bone"] .shortcut-mark,
+html[data-theme][data-bars="chalk"] .shortcut-mark {
+  border-color: rgba(0, 0, 0, 0.55);
+}
+
+html[data-theme][data-bars="bone"] .title-split,
+html[data-theme][data-bars="chalk"] .title-split {
+  background: rgba(0, 0, 0, 0.25);
+}
+
+/* ---------- a deep accent takes a lifted box ----------
+   A near black accent has dark words, so the pills and the rail pick lift
+   the accent into a mid tone and use the pale ink on it. */
+html[data-theme][data-surface][data-accent-tone="deep"] .nav-item.is-on,
+html[data-theme][data-surface][data-accent-tone="deep"] .tally,
+html[data-theme][data-surface][data-accent-tone="deep"] .badge.cat,
+html[data-theme][data-surface][data-accent-tone="deep"] .badge.light {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--accent-ink);
+}
+
+/* Headings take the accent in the dark theme, so a deep accent lifts to the
+   pale tint, or the heading sinks into the card behind it. */
+html[data-theme="dark"][data-accent-tone="deep"] .pane-head h2,
+html[data-theme="dark"][data-accent-tone="deep"] .card h2,
+html[data-theme="dark"][data-accent-tone="deep"] .card-head h2,
+html[data-theme="dark"][data-accent-tone="deep"] .settings-pane .card h2,
+html[data-theme="dark"][data-accent-tone="deep"] .wordmark {
+  color: var(--accent-soft);
+}
