@@ -11,7 +11,8 @@
     "start": "bun run build && electron .",
     "bench": "bun run scripts/bench.ts",
     "dist": "bun run build:native && bun run build && electron-builder --win nsis --publish never",
-    "manifest": "bun run scripts/make-update.mjs"
+    "manifest": "bun run scripts/make-update.mjs",
+    "release": "bun run scripts/release.mjs"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
@@ -54,7 +55,7 @@
           ]
         }
       ],
-      "artifactName": "Vault-Tec Manager Setup ${version}.${ext}"
+      "artifactName": "Vault-Tec-Manager-${version}-Setup.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -71,13 +72,13 @@
       "installerSidebar": "build-resources/installerSidebar.bmp",
       "uninstallerSidebar": "build-resources/installerSidebar.bmp",
       "include": "build-resources/installer.nsh",
-      "artifactName": "Vault-Tec Manager Setup ${version}.${ext}"
+      "artifactName": "Vault-Tec-Manager-${version}-Setup.${ext}"
     },
     "publish": [
       {
         "provider": "github",
         "owner": "tacticoolsteve",
-        "repo": "vault-manager"
+        "repo": "vault-tec-manager"
       }
     ]
   }

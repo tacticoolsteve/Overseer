@@ -30,7 +30,7 @@ import { toolPath } from "./resources";
  * }
  */
 export const DEFAULT_FEED =
-  "https://github.com/tacticoolsteve/vault-manager/releases/latest/download/latest.json";
+  "https://github.com/tacticoolsteve/vault-tec-manager/releases/latest/download/latest.json";
 
 export type Manifest = {
   version: string;

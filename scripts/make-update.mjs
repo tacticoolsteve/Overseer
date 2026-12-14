@@ -57,7 +57,7 @@ const notes = existsSync(notesFile) ? readFileSync(notesFile, "utf8").trim() : "
 const arg = process.argv.find((one) => one.startsWith("--url="));
 const url = arg
   ? arg.slice("--url=".length).trim()
-  : `https://github.com/tacticoolsteve/vault-manager/releases/download/v${version}/${fileName}`;
+  : `https://github.com/tacticoolsteve/vault-tec-manager/releases/download/v${version}/${fileName}`;
 
 const manifest = {
   version,
