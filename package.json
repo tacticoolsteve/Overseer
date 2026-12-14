@@ -1,6 +1,6 @@
 {
   "name": "vault-manager",
-  "version": "0.21.0",
+  "version": "0.21.1",
   "private": true,
   "description": "Fallout 4 mod manager with a virtual file system",
   "author": "Vault-Tec Manager",
@@ -12,7 +12,7 @@
     "bench": "bun run scripts/bench.ts",
     "dist": "bun run build:native && bun run build && electron-builder --win nsis --publish never",
     "manifest": "bun run scripts/make-update.mjs",
-    "release": "bun run scripts/release.mjs"
+    "release": "bun run scripts/release.ts"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"

@@ -4390,100 +4390,171 @@ html[data-theme="dark"][data-surface="charcoal"] .btn.primary {
   color: var(--accent-ink);
 }
 
-/* ---------- the bar colour: sidebar, title bar and pane heads ---------- */
-
-html[data-bars="steel"][data-theme] .titlebar {
-  background: linear-gradient(180deg, #2c3f4e 0%, #1e2c37 100%);
-}
-
-html[data-bars="teal"][data-theme] .titlebar {
-  background: linear-gradient(180deg, #1a4d4c 0%, #123a39 100%);
-}
-
-html[data-bars="forest"][data-theme] .titlebar {
-  background: linear-gradient(180deg, #22492f 0%, #17351f 100%);
-}
-
-html[data-bars="plum"][data-theme] .titlebar {
-  background: linear-gradient(180deg, #402a52 0%, #2f1d3e 100%);
-}
-
-html[data-bars="rust"][data-theme] .titlebar {
-  background: linear-gradient(180deg, #553024 0%, #3f2219 100%);
-}
-
-html[data-bars="steel"][data-theme] .rail {
-  background: linear-gradient(180deg, #293a47 0%, #1b2833 100%);
-}
-
-html[data-bars="teal"][data-theme] .rail {
-  background: linear-gradient(180deg, #184544 0%, #103331 100%);
-}
-
-html[data-bars="forest"][data-theme] .rail {
-  background: linear-gradient(180deg, #1f4129 0%, #152e1c 100%);
-}
-
-html[data-bars="plum"][data-theme] .rail {
-  background: linear-gradient(180deg, #382446 0%, #281735 100%);
-}
-
-html[data-bars="rust"][data-theme] .rail {
-  background: linear-gradient(180deg, #4a2a20 0%, #361e16 100%);
-}
-
-html[data-bars="steel"][data-theme] .pane-head {
-  background: linear-gradient(180deg, #35495a 0%, #24343f 100%);
-}
-
-html[data-bars="teal"][data-theme] .pane-head {
-  background: linear-gradient(180deg, #205a58 0%, #164544 100%);
-}
-
-html[data-bars="forest"][data-theme] .pane-head {
-  background: linear-gradient(180deg, #2a5539 0%, #1c3d26 100%);
-}
-
-html[data-bars="plum"][data-theme] .pane-head {
-  background: linear-gradient(180deg, #4a3260 0%, #352348 100%);
-}
-
-html[data-bars="rust"][data-theme] .pane-head {
-  background: linear-gradient(180deg, #60382a 0%, #452619 100%);
-}
-
-/* The dots for the bar colour. */
-.swatch.bar {
-  border-radius: 8px;
-}
-
-.swatch[data-bar="vault"] {
-  background: linear-gradient(160deg, #20577f, #173f60);
-}
-
-.swatch[data-bar="steel"] {
-  background: linear-gradient(160deg, #2c3f4e, #1e2c37);
-}
-
-.swatch[data-bar="teal"] {
-  background: linear-gradient(160deg, #1a4d4c, #123a39);
-}
-
-.swatch[data-bar="forest"] {
-  background: linear-gradient(160deg, #22492f, #17351f);
-}
-
-.swatch[data-bar="plum"] {
-  background: linear-gradient(160deg, #402a52, #2f1d3e);
-}
-
-.swatch[data-bar="rust"] {
-  background: linear-gradient(160deg, #553024, #3f2219);
-}
-
 /* A picked button keeps the accent on the dark surfaces too. */
 html[data-theme="dark"][data-surface] .seg.is-on {
   background: linear-gradient(180deg, var(--accent-soft), var(--accent-deep));
   border-color: var(--accent-line);
   color: var(--accent-ink);
+}
+
+/* =========================================================
+   0.21.1 PANE DIVIDER, ROW SCALE AND PER-THEME BARS
+   ========================================================= */
+
+/* A clear line between Installed Mods and the Plugins pane.
+   It runs the full height, so the actions bar sits on the same line. */
+#view-mods #mods-pane {
+  border-right: 2px solid var(--line);
+}
+
+html[data-theme="dark"] #view-mods #mods-pane {
+  border-right: 2px solid #274a35;
+}
+
+/* Row Scale sizes the archive rows as well as the mod and plugin rows. */
+#download-list li {
+  min-height: calc(var(--row) + 10px);
+  padding: 0 16px;
+}
+
+/* ---------- bar colours: the light theme ---------- */
+
+html[data-theme="light"][data-bars="slate"] .titlebar {
+  background: linear-gradient(180deg, #35424c 0%, #232d35 100%);
+}
+
+html[data-theme="light"][data-bars="slate"] .rail {
+  background: linear-gradient(180deg, #2f3b44 0%, #1f2830 100%);
+}
+
+html[data-theme="light"][data-bars="slate"] .pane-head {
+  background: linear-gradient(180deg, #3e4d58 0%, #2b363f 100%);
+}
+
+html[data-theme="light"][data-bars="forest"] .titlebar {
+  background: linear-gradient(180deg, #26553a 0%, #183a26 100%);
+}
+
+html[data-theme="light"][data-bars="forest"] .rail {
+  background: linear-gradient(180deg, #224d34 0%, #15301f 100%);
+}
+
+html[data-theme="light"][data-bars="forest"] .pane-head {
+  background: linear-gradient(180deg, #2f6344 0%, #1d4229 100%);
+}
+
+html[data-theme="light"][data-bars="plum"] .titlebar {
+  background: linear-gradient(180deg, #4b3059 0%, #33203e 100%);
+}
+
+html[data-theme="light"][data-bars="plum"] .rail {
+  background: linear-gradient(180deg, #442b50 0%, #2c1a36 100%);
+}
+
+html[data-theme="light"][data-bars="plum"] .pane-head {
+  background: linear-gradient(180deg, #573a66 0%, #3b2747 100%);
+}
+
+html[data-theme="light"][data-bars="rust"] .titlebar {
+  background: linear-gradient(180deg, #5d3626 0%, #3f2418 100%);
+}
+
+html[data-theme="light"][data-bars="rust"] .rail {
+  background: linear-gradient(180deg, #54301f 0%, #372014 100%);
+}
+
+html[data-theme="light"][data-bars="rust"] .pane-head {
+  background: linear-gradient(180deg, #6a3f2c 0%, #482819 100%);
+}
+
+/* ---------- bar colours: the dark theme ---------- */
+
+html[data-theme="dark"][data-bars="black"] .titlebar {
+  background: linear-gradient(180deg, #101010 0%, #050505 100%);
+}
+
+html[data-theme="dark"][data-bars="black"] .rail {
+  background: linear-gradient(180deg, #0c0c0c 0%, #000000 100%);
+}
+
+html[data-theme="dark"][data-bars="black"] .pane-head {
+  background: linear-gradient(180deg, #151515 0%, #0a0a0a 100%);
+}
+
+html[data-theme="dark"][data-bars="steel"] .titlebar {
+  background: linear-gradient(180deg, #1c2a33 0%, #121b21 100%);
+}
+
+html[data-theme="dark"][data-bars="steel"] .rail {
+  background: linear-gradient(180deg, #18242c 0%, #0f171c 100%);
+}
+
+html[data-theme="dark"][data-bars="steel"] .pane-head {
+  background: linear-gradient(180deg, #22323d 0%, #16222a 100%);
+}
+
+html[data-theme="dark"][data-bars="teal"] .titlebar {
+  background: linear-gradient(180deg, #123f3e 0%, #0a2b2a 100%);
+}
+
+html[data-theme="dark"][data-bars="teal"] .rail {
+  background: linear-gradient(180deg, #103736 0%, #082523 100%);
+}
+
+html[data-theme="dark"][data-bars="teal"] .pane-head {
+  background: linear-gradient(180deg, #184d4b 0%, #0d3735 100%);
+}
+
+html[data-theme="dark"][data-bars="plum"] .titlebar {
+  background: linear-gradient(180deg, #35233f 0%, #241630 100%);
+}
+
+html[data-theme="dark"][data-bars="plum"] .rail {
+  background: linear-gradient(180deg, #2e1e37 0%, #1d1225 100%);
+}
+
+html[data-theme="dark"][data-bars="plum"] .pane-head {
+  background: linear-gradient(180deg, #3f2a4c 0%, #2a1a34 100%);
+}
+
+/* ---------- the dots for the bar colours ---------- */
+
+#set-light-bars .swatch[data-bar="vault"] {
+  background: linear-gradient(160deg, #20577f, #173f60);
+}
+
+#set-light-bars .swatch[data-bar="slate"] {
+  background: linear-gradient(160deg, #35424c, #232d35);
+}
+
+#set-light-bars .swatch[data-bar="forest"] {
+  background: linear-gradient(160deg, #26553a, #183a26);
+}
+
+#set-light-bars .swatch[data-bar="plum"] {
+  background: linear-gradient(160deg, #4b3059, #33203e);
+}
+
+#set-light-bars .swatch[data-bar="rust"] {
+  background: linear-gradient(160deg, #5d3626, #3f2418);
+}
+
+#set-dark-bars .swatch[data-bar="pip"] {
+  background: linear-gradient(160deg, #10231a, #070b09);
+}
+
+#set-dark-bars .swatch[data-bar="black"] {
+  background: linear-gradient(160deg, #151515, #000000);
+}
+
+#set-dark-bars .swatch[data-bar="steel"] {
+  background: linear-gradient(160deg, #1c2a33, #121b21);
+}
+
+#set-dark-bars .swatch[data-bar="teal"] {
+  background: linear-gradient(160deg, #123f3e, #0a2b2a);
+}
+
+#set-dark-bars .swatch[data-bar="plum"] {
+  background: linear-gradient(160deg, #35233f, #241630);
 }

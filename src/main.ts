@@ -1111,7 +1111,8 @@ function registerHandlers(): void {
             lightSurface: "sand",
             darkSurface: "green",
             rowSize: "normal",
-            barTone: "vault",
+            lightBars: "vault",
+            darkBars: "pip",
           }
         : {
             scale: data.scale === undefined ? current.scale : Number(data.scale),
@@ -1120,7 +1121,8 @@ function registerHandlers(): void {
             lightSurface: data.lightSurface === undefined ? current.lightSurface : STR(data.lightSurface),
             darkSurface: data.darkSurface === undefined ? current.darkSurface : STR(data.darkSurface),
             rowSize: data.rowSize === undefined ? current.rowSize : STR(data.rowSize),
-            barTone: data.barTone === undefined ? current.barTone : STR(data.barTone),
+            lightBars: data.lightBars === undefined ? current.lightBars : STR(data.lightBars),
+            darkBars: data.darkBars === undefined ? current.darkBars : STR(data.darkBars),
           },
     );
     win?.webContents.setZoomFactor(zoomFactor(next.scale));

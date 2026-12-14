@@ -59,15 +59,23 @@ const SURFACES = {
 
 const ROW_SIZES = ["compact", "normal", "roomy"];
 
-// One colour set for the sidebar, the title bar and the pane heads.
-const BARS = [
-  { id: "vault", name: "Vault Blue" },
-  { id: "steel", name: "Steel" },
-  { id: "teal", name: "Teal" },
-  { id: "forest", name: "Forest" },
-  { id: "plum", name: "Plum" },
-  { id: "rust", name: "Rust" },
-];
+// The colour of the sidebar, the title bar and the pane heads, per theme.
+const BARS = {
+  light: [
+    { id: "vault", name: "Vault Blue" },
+    { id: "slate", name: "Slate" },
+    { id: "forest", name: "Forest" },
+    { id: "plum", name: "Plum" },
+    { id: "rust", name: "Rust" },
+  ],
+  dark: [
+    { id: "pip", name: "Pip Green" },
+    { id: "black", name: "Black" },
+    { id: "steel", name: "Steel" },
+    { id: "teal", name: "Teal" },
+    { id: "plum", name: "Plum" },
+  ],
+};
 
 function pickOf(value, list, fallback) {
   const text = String(value ?? "").toLowerCase();
@@ -133,11 +141,9 @@ function applyLook() {
     ? pickOf(settings.darkSurface, SURFACES.dark.map((one) => one.id), "green")
     : pickOf(settings.lightSurface, SURFACES.light.map((one) => one.id), "sand");
   html.dataset.rows = pickOf(settings.rowSize, ROW_SIZES, "normal");
-  html.dataset.bars = pickOf(
-    settings.barTone,
-    BARS.map((one) => one.id),
-    "vault",
-  );
+  html.dataset.bars = themeDark
+    ? pickOf(settings.darkBars, BARS.dark.map((one) => one.id), "pip")
+    : pickOf(settings.lightBars, BARS.light.map((one) => one.id), "vault");
 }
 
 // The moon shows in the light theme and the sun in the dark one. The choice
@@ -2457,12 +2463,16 @@ function buildSwatches() {
         .join("");
     }
   }
-  const bars = $("set-bars");
-  if (bars) {
-    bars.innerHTML = BARS.map(
-      (one) =>
-        `<button class="swatch bar" data-bar="${one.id}" title="${one.name}" aria-label="${one.name}"></button>`,
-    ).join("");
+  for (const theme of ["light", "dark"]) {
+    const bars = $(`set-${theme}-bars`);
+    if (bars) {
+      bars.innerHTML = BARS[theme]
+        .map(
+          (one) =>
+            `<button class="swatch bar" data-bar="${one.id}" title="${one.name}" aria-label="${one.name}"></button>`,
+        )
+        .join("");
+    }
   }
 }
 
@@ -2490,13 +2500,15 @@ function paintAppearance() {
   for (const one of document.querySelectorAll("#set-rows .seg")) {
     one.classList.toggle("is-on", one.dataset.rows === rows);
   }
-  const bars = pickOf(
-    settings.barTone,
-    BARS.map((one) => one.id),
-    "vault",
-  );
-  for (const one of document.querySelectorAll("#set-bars .swatch")) {
-    one.classList.toggle("is-on", one.dataset.bar === bars);
+  for (const theme of ["light", "dark"]) {
+    const bars = pickOf(
+      theme === "dark" ? settings.darkBars : settings.lightBars,
+      BARS[theme].map((one) => one.id),
+      theme === "dark" ? "pip" : "vault",
+    );
+    for (const one of document.querySelectorAll(`#set-${theme}-bars .swatch`)) {
+      one.classList.toggle("is-on", one.dataset.bar === bars);
+    }
   }
 }
 
@@ -2507,7 +2519,8 @@ const SWATCH_GROUPS = [
   { box: "set-dark-accent", channel: "darkAccent", kind: "accent" },
   { box: "set-light-surface", channel: "lightSurface", kind: "surface" },
   { box: "set-dark-surface", channel: "darkSurface", kind: "surface" },
-  { box: "set-bars", channel: "barTone", kind: "bar" },
+  { box: "set-light-bars", channel: "lightBars", kind: "bar" },
+  { box: "set-dark-bars", channel: "darkBars", kind: "bar" },
 ];
 
 for (const group of SWATCH_GROUPS) {
@@ -2686,7 +2699,7 @@ function renderUpdate(info, busy = "") {
     line.textContent = `You Have ${info.currentVersion}. The Update File Lists ${info.version}, So It Has No Newer Version For You.`;
     line.classList.add("bad");
   } else {
-    line.textContent = `You Have The Latest Version (${info.currentVersion}).`;
+    line.textContent = `You Have The Latest Version ${info.currentVersion}.`;
     line.classList.add("ok");
   }
 

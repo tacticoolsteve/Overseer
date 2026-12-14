@@ -1,3 +1,18 @@
+# 0.21.1
+
+## Mods
+- A clear line divides Installed Mods and Plugins. It runs behind the actions bar as well.
+
+## Settings
+- Row Scale is the new name for Rows. The archive rows follow it too.
+- The bar colour sits inside Light and Dark now, with its own choices for each theme.
+
+## Update
+- The update text shows the version number without brackets.
+
+## Download
+- The release carries the setup file on its own: Vault-Tec-Manager-0.21.1-Setup.exe.
+
 # 0.21.0
 
 ## Mods
