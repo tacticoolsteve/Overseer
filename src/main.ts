@@ -166,7 +166,7 @@ async function handleNxm(link: string): Promise<void> {
     await dialog.showMessageBox({
       type: "warning",
       title: "Nexus link",
-      message: "This link is for another game. Vault Manager handles Fallout 4 only.",
+      message: "This link is for another game. Vault-Tec Manager handles Fallout 4 only.",
     });
     return;
   }
@@ -337,6 +337,47 @@ function cleanStaging(root: string): void {
     }
   } catch {
     /* the folder goes on the next start */
+  }
+}
+
+/** The desktop and Start Menu shortcuts follow a renamed app file. */
+function repairShortcuts(): void {
+  const folder = appRoot();
+  const exe = app.getPath("exe");
+  const lowExe = exe.toLowerCase();
+  const lowFolder = folder.toLowerCase();
+  const menus = [
+    app.getPath("desktop"),
+    join(app.getPath("appData"), "Microsoft", "Windows", "Start Menu", "Programs"),
+  ];
+
+  for (const menu of menus) {
+    let names: string[] = [];
+    try {
+      names = readdirSync(menu).filter((one) => one.toLowerCase().endsWith(".lnk"));
+    } catch {
+      continue;
+    }
+    for (const name of names) {
+      const file = join(menu, name);
+      try {
+        const link = shell.readShortcutLink(file);
+        const target = String(link.target ?? "");
+        if (!target || !target.toLowerCase().startsWith(lowFolder)) continue;
+        if (name.toLowerCase() === "vault-tec manager.lnk" && target.toLowerCase() === lowExe) continue;
+        const next = join(menu, "Vault-Tec Manager.lnk");
+        shell.writeShortcutLink(next, "create", {
+          target: exe,
+          cwd: folder,
+          icon: exe,
+          iconIndex: 0,
+          description: "Vault-Tec Manager",
+        });
+        if (name.toLowerCase() !== "vault-tec manager.lnk") rmSync(file, { force: true });
+      } catch {
+        /* A link the app cannot read stays as it is. */
+      }
+    }
   }
 }
 
@@ -1070,6 +1111,7 @@ function registerHandlers(): void {
             lightSurface: "sand",
             darkSurface: "green",
             rowSize: "normal",
+            barTone: "vault",
           }
         : {
             scale: data.scale === undefined ? current.scale : Number(data.scale),
@@ -1078,6 +1120,7 @@ function registerHandlers(): void {
             lightSurface: data.lightSurface === undefined ? current.lightSurface : STR(data.lightSurface),
             darkSurface: data.darkSurface === undefined ? current.darkSurface : STR(data.darkSurface),
             rowSize: data.rowSize === undefined ? current.rowSize : STR(data.rowSize),
+            barTone: data.barTone === undefined ? current.barTone : STR(data.barTone),
           },
     );
     win?.webContents.setZoomFactor(zoomFactor(next.scale));
@@ -1749,7 +1792,7 @@ function createWindow(show = true): BrowserWindow {
     autoHideMenuBar: true,
     frame: false,
     show: false,
-    title: "Vault Manager",
+    title: "Vault-Tec Manager",
     webPreferences: {
       preload: join(app.getAppPath(), "build", "preload.js"),
       contextIsolation: true,
@@ -1824,7 +1867,7 @@ function openSplash(): void {
     alwaysOnTop: true,
     backgroundColor: "#fdf6da",
     show: false,
-    title: "Vault Manager",
+    title: "Vault-Tec Manager",
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -1861,7 +1904,10 @@ function waitForSplash(): Promise<void> {
 app.whenReady().then(async () => {
   if (!singleInstance) return;
   setRoot(chooseRoot());
-  if (app.isPackaged) restoreUserData(appRoot());
+  if (app.isPackaged) {
+    restoreUserData(appRoot());
+    repairShortcuts();
+  }
   ensureFolders();
   ensureSettings();
   cleanUpdateLeftovers(appRoot());

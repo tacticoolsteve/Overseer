@@ -6,7 +6,7 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self';"
     />
-    <title>Vault Manager</title>
+    <title>Vault-Tec Manager</title>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
@@ -140,7 +140,7 @@
 
             <section class="pane" id="plugins-pane">
               <div class="pane-head">
-                <h2>Load Order <span class="tally" id="plugins-count">0</span></h2>
+                <h2>Plugins <span class="tally" id="plugins-count">0</span></h2>
                 <div class="pane-tools">
                   <input id="plugin-filter" type="search" placeholder="Search Plugins" autocomplete="off" />
                 </div>
@@ -234,9 +234,8 @@
                   </div>
 
                   <div class="card">
-                    <h2>Nexus Mods</h2>
+                    <h2>API Key</h2>
                     <label class="field">
-                      <span>API Key</span>
                       <span class="row">
                         <input id="set-nexus" type="password" spellcheck="false" placeholder="Paste Your Personal API Key" />
                         <button class="btn small ghost" id="btn-nexus-key">Get Key</button>
@@ -257,6 +256,15 @@
                       <button class="seg" data-scale="100">Normal</button>
                       <button class="seg" data-scale="115">Large</button>
                       <button class="seg" data-scale="130">Huge</button>
+                    </div>
+                  </div>
+
+                  <div class="card">
+                    <h2>Rows</h2>
+                    <div class="segmented" id="set-rows">
+                      <button class="seg" data-rows="compact">Compact</button>
+                      <button class="seg" data-rows="normal">Normal</button>
+                      <button class="seg" data-rows="roomy">Roomy</button>
                     </div>
                   </div>
 
@@ -285,11 +293,10 @@
                   </div>
 
                   <div class="card">
-                    <h2>Rows</h2>
-                    <div class="segmented" id="set-rows">
-                      <button class="seg" data-rows="compact">Compact</button>
-                      <button class="seg" data-rows="normal">Normal</button>
-                      <button class="seg" data-rows="roomy">Roomy</button>
+                    <h2>Bars</h2>
+                    <div class="look-row">
+                      <span class="look-label">Colour</span>
+                      <div class="swatches" id="set-bars"></div>
                     </div>
                   </div>
 

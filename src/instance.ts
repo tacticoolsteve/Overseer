@@ -16,6 +16,7 @@ export type Settings = {
   lightSurface: string;
   darkSurface: string;
   rowSize: string;
+  barTone: string;
 };
 
 /** A colour in #rrggbb form, or the fallback. */
@@ -101,6 +102,7 @@ export function emptySettings(): Settings {
     lightSurface: "sand",
     darkSurface: "green",
     rowSize: "normal",
+    barTone: "vault",
   };
 }
 
@@ -130,6 +132,7 @@ export function loadSettings(root = appRoot()): Settings {
       lightSurface: pickOr(raw.lightSurface, ["sand", "cream", "white"], fallback.lightSurface),
       darkSurface: pickOr(raw.darkSurface, ["green", "black", "charcoal"], fallback.darkSurface),
       rowSize: pickOr(raw.rowSize, ["compact", "normal", "roomy"], fallback.rowSize),
+      barTone: pickOr(raw.barTone, ["vault", "steel", "teal", "forest", "plum", "rust"], fallback.barTone),
     };
   } catch {
     return fallback;
@@ -152,6 +155,7 @@ export function saveSettings(root: string, input: Partial<Settings>): Settings {
     lightSurface: pickOr(input.lightSurface ?? current.lightSurface, ["sand", "cream", "white"], "sand"),
     darkSurface: pickOr(input.darkSurface ?? current.darkSurface, ["green", "black", "charcoal"], "green"),
     rowSize: pickOr(input.rowSize ?? current.rowSize, ["compact", "normal", "roomy"], "normal"),
+    barTone: pickOr(input.barTone ?? current.barTone, ["vault", "steel", "teal", "forest", "plum", "rust"], "vault"),
   };
   // A picked game folder is enough: Data follows from it.
   if (settings.gameDir && !settings.dataDir) settings.dataDir = join(settings.gameDir, "Data");

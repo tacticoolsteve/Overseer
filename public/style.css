@@ -4314,3 +4314,176 @@ html[data-theme="dark"][data-surface="charcoal"] input[type="password"] {
   max-width: none;
   margin: 0;
 }
+
+/* =========================================================
+   0.21.0 MODS PAGE, BAR COLOURS AND CONTRAST
+   ========================================================= */
+
+/* ---------- mods: edge to edge like Downloads ---------- */
+
+#view-mods.view.split {
+  padding: 0;
+  gap: 0;
+}
+
+#view-mods .pane {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+#mods-pane {
+  border-right: 1px solid var(--line-soft);
+}
+
+#view-mods .pane-head,
+#view-mods .pane-actions,
+#view-mods .pane-foot {
+  padding: 0 16px;
+}
+
+#view-mods .pane-body {
+  padding: 0;
+}
+
+#mod-list,
+#plugin-list {
+  padding: 0;
+}
+
+#mod-list .row-item,
+#plugin-list .row-item {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+/* ---------- a picked item keeps the accent on every surface ---------- */
+
+html[data-theme="light"][data-surface] .seg.is-on {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--accent-on, #14202c);
+}
+
+html[data-theme="dark"][data-surface] .seg.is-on {
+  color: var(--accent-ink);
+}
+
+html[data-theme][data-surface] .row-item.is-selected,
+html[data-theme][data-surface] .downloads li.is-selected,
+html[data-theme][data-surface] .row-item.is-selected.wins-file,
+html[data-theme][data-surface] .row-item.is-selected.loses-file {
+  background: var(--amber-dim);
+  border-color: var(--accent-line);
+  box-shadow: inset 3px 0 var(--amber);
+  color: var(--text);
+}
+
+/* ---------- a primary button keeps the accent on every dark surface ---------- */
+
+html[data-theme="dark"][data-surface="black"] .btn.primary,
+html[data-theme="dark"][data-surface="charcoal"] .btn.primary {
+  background: linear-gradient(180deg, var(--accent-soft), var(--accent-deep));
+  border-color: var(--accent-line);
+  color: var(--accent-ink);
+}
+
+/* ---------- the bar colour: sidebar, title bar and pane heads ---------- */
+
+html[data-bars="steel"][data-theme] .titlebar {
+  background: linear-gradient(180deg, #2c3f4e 0%, #1e2c37 100%);
+}
+
+html[data-bars="teal"][data-theme] .titlebar {
+  background: linear-gradient(180deg, #1a4d4c 0%, #123a39 100%);
+}
+
+html[data-bars="forest"][data-theme] .titlebar {
+  background: linear-gradient(180deg, #22492f 0%, #17351f 100%);
+}
+
+html[data-bars="plum"][data-theme] .titlebar {
+  background: linear-gradient(180deg, #402a52 0%, #2f1d3e 100%);
+}
+
+html[data-bars="rust"][data-theme] .titlebar {
+  background: linear-gradient(180deg, #553024 0%, #3f2219 100%);
+}
+
+html[data-bars="steel"][data-theme] .rail {
+  background: linear-gradient(180deg, #293a47 0%, #1b2833 100%);
+}
+
+html[data-bars="teal"][data-theme] .rail {
+  background: linear-gradient(180deg, #184544 0%, #103331 100%);
+}
+
+html[data-bars="forest"][data-theme] .rail {
+  background: linear-gradient(180deg, #1f4129 0%, #152e1c 100%);
+}
+
+html[data-bars="plum"][data-theme] .rail {
+  background: linear-gradient(180deg, #382446 0%, #281735 100%);
+}
+
+html[data-bars="rust"][data-theme] .rail {
+  background: linear-gradient(180deg, #4a2a20 0%, #361e16 100%);
+}
+
+html[data-bars="steel"][data-theme] .pane-head {
+  background: linear-gradient(180deg, #35495a 0%, #24343f 100%);
+}
+
+html[data-bars="teal"][data-theme] .pane-head {
+  background: linear-gradient(180deg, #205a58 0%, #164544 100%);
+}
+
+html[data-bars="forest"][data-theme] .pane-head {
+  background: linear-gradient(180deg, #2a5539 0%, #1c3d26 100%);
+}
+
+html[data-bars="plum"][data-theme] .pane-head {
+  background: linear-gradient(180deg, #4a3260 0%, #352348 100%);
+}
+
+html[data-bars="rust"][data-theme] .pane-head {
+  background: linear-gradient(180deg, #60382a 0%, #452619 100%);
+}
+
+/* The dots for the bar colour. */
+.swatch.bar {
+  border-radius: 8px;
+}
+
+.swatch[data-bar="vault"] {
+  background: linear-gradient(160deg, #20577f, #173f60);
+}
+
+.swatch[data-bar="steel"] {
+  background: linear-gradient(160deg, #2c3f4e, #1e2c37);
+}
+
+.swatch[data-bar="teal"] {
+  background: linear-gradient(160deg, #1a4d4c, #123a39);
+}
+
+.swatch[data-bar="forest"] {
+  background: linear-gradient(160deg, #22492f, #17351f);
+}
+
+.swatch[data-bar="plum"] {
+  background: linear-gradient(160deg, #402a52, #2f1d3e);
+}
+
+.swatch[data-bar="rust"] {
+  background: linear-gradient(160deg, #553024, #3f2219);
+}
+
+/* A picked button keeps the accent on the dark surfaces too. */
+html[data-theme="dark"][data-surface] .seg.is-on {
+  background: linear-gradient(180deg, var(--accent-soft), var(--accent-deep));
+  border-color: var(--accent-line);
+  color: var(--accent-ink);
+}

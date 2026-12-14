@@ -3,7 +3,7 @@
 //   bun run manifest
 //   bun run manifest -- --url="https://.../Vault Manager 0.8.0.zip"
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
@@ -13,9 +13,14 @@ const OUT = join(ROOT, "dist", "update");
 const TAR = "C:\\Windows\\System32\\tar.exe";
 const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 const version = String(pkg.version);
-const exe = join(PACK, "Vault Manager.exe");
+// The app file is the one .exe in the pack that is not a helper.
+const helpers = ["VaultUpdater.exe", "VaultVfsHost.exe"];
+const exe =
+  existsSync(PACK)
+    ? (readdirSync(PACK).find((one) => one.toLowerCase().endsWith(".exe") && !helpers.includes(one)) ?? "")
+    : "";
 
-if (!existsSync(exe)) {
+if (!exe || !existsSync(join(PACK, exe))) {
   console.error(`No app build for ${version}. Run "bun run dist" first.`);
   process.exit(1);
 }
@@ -31,7 +36,7 @@ for (const name of ["mods", "downloads", "profiles", "data", "logs", "overwrite"
 
 mkdirSync(OUT, { recursive: true });
 // No spaces: a release keeps this name as it is.
-const fileName = `Vault-Manager-${version}.zip`;
+const fileName = `Vault-Tec-Manager-${version}.zip`;
 const zip = join(OUT, fileName);
 rmSync(zip, { force: true });
 

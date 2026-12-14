@@ -59,6 +59,16 @@ const SURFACES = {
 
 const ROW_SIZES = ["compact", "normal", "roomy"];
 
+// One colour set for the sidebar, the title bar and the pane heads.
+const BARS = [
+  { id: "vault", name: "Vault Blue" },
+  { id: "steel", name: "Steel" },
+  { id: "teal", name: "Teal" },
+  { id: "forest", name: "Forest" },
+  { id: "plum", name: "Plum" },
+  { id: "rust", name: "Rust" },
+];
+
 function pickOf(value, list, fallback) {
   const text = String(value ?? "").toLowerCase();
   return list.includes(text) ? text : fallback;
@@ -93,6 +103,15 @@ function inkFor(hex) {
   return 0.299 * red + 0.587 * green + 0.114 * blue > 150 ? "#101a14" : "#f6fff9";
 }
 
+/** The ink for a blend of two colours, such as a pale tint. */
+function inkOfMix(hex, other, amount) {
+  const a = rgbOf(hex);
+  const b = rgbOf(other);
+  const list = a.map((one, at) => Math.round(one + (b[at] - one) * amount));
+  const code = `#${list.map((one) => one.toString(16).padStart(2, "0")).join("")}`;
+  return inkFor(code);
+}
+
 /** The accent of the theme in use, and the tints that go with it. */
 function applyLook() {
   const settings = state.data?.settings ?? {};
@@ -107,11 +126,18 @@ function applyLook() {
   root.setProperty("--accent-deep", shadeHex(accent, 0.12));
   root.setProperty("--accent-line", shadeHex(accent, 0.24));
   root.setProperty("--accent-ink", inkFor(accent));
+  // Ink for the pale tint the picked items sit on.
+  root.setProperty("--accent-on", inkOfMix(accent, "#ffffff", 0.45));
   const html = document.documentElement;
   html.dataset.surface = themeDark
     ? pickOf(settings.darkSurface, SURFACES.dark.map((one) => one.id), "green")
     : pickOf(settings.lightSurface, SURFACES.light.map((one) => one.id), "sand");
   html.dataset.rows = pickOf(settings.rowSize, ROW_SIZES, "normal");
+  html.dataset.bars = pickOf(
+    settings.barTone,
+    BARS.map((one) => one.id),
+    "vault",
+  );
 }
 
 // The moon shows in the light theme and the sun in the dark one. The choice
@@ -1973,7 +1999,7 @@ $("btn-loot").addEventListener("click", async () => {
   button.disabled = true;
   const label = button.textContent;
   button.textContent = "Sorting…";
-  toast("Sorting The Load Order…");
+  toast("Sorting The Plugins…");
   try {
     const result = await api("plugins:loot");
     state.data = result;
@@ -2431,6 +2457,13 @@ function buildSwatches() {
         .join("");
     }
   }
+  const bars = $("set-bars");
+  if (bars) {
+    bars.innerHTML = BARS.map(
+      (one) =>
+        `<button class="swatch bar" data-bar="${one.id}" title="${one.name}" aria-label="${one.name}"></button>`,
+    ).join("");
+  }
 }
 
 function paintAppearance() {
@@ -2457,6 +2490,14 @@ function paintAppearance() {
   for (const one of document.querySelectorAll("#set-rows .seg")) {
     one.classList.toggle("is-on", one.dataset.rows === rows);
   }
+  const bars = pickOf(
+    settings.barTone,
+    BARS.map((one) => one.id),
+    "vault",
+  );
+  for (const one of document.querySelectorAll("#set-bars .swatch")) {
+    one.classList.toggle("is-on", one.dataset.bar === bars);
+  }
 }
 
 buildSwatches();
@@ -2466,13 +2507,19 @@ const SWATCH_GROUPS = [
   { box: "set-dark-accent", channel: "darkAccent", kind: "accent" },
   { box: "set-light-surface", channel: "lightSurface", kind: "surface" },
   { box: "set-dark-surface", channel: "darkSurface", kind: "surface" },
+  { box: "set-bars", channel: "barTone", kind: "bar" },
 ];
 
 for (const group of SWATCH_GROUPS) {
   $(group.box).addEventListener("click", async (event) => {
     const dot = event.target.closest(".swatch");
     if (!dot) return;
-    const value = group.kind === "accent" ? dot.dataset.accent : dot.dataset.surface;
+    const value =
+      group.kind === "accent"
+        ? dot.dataset.accent
+        : group.kind === "surface"
+          ? dot.dataset.surface
+          : dot.dataset.bar;
     try {
       const result = await api("look", { [group.channel]: value });
       state.data = result;
@@ -2735,7 +2782,7 @@ window.vault.onUpdateProgress(({ percent }) => {
 $("update-install").addEventListener("click", async () => {
   $("update-install").disabled = true;
   $("update-line").classList.remove("ok", "bad");
-  $("update-line").textContent = "Vault Manager Closes And The Update Installs.";
+  $("update-line").textContent = "Vault-Tec Manager Closes And The Update Installs.";
   try {
     await api("update:install");
     toast("The Update Installs Now. The App Starts Again When It Is Done.");

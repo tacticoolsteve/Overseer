@@ -1,3 +1,21 @@
+# 0.21.0
+
+## Mods
+- The Mods page fills the window like Downloads: no band on any side, and the rows run edge to edge.
+- The Plugins pane has the name Plugins.
+
+## Settings
+- Rows sits under UI Scale, then Light, Dark and the new Bars colour.
+- The Nexus card has API Key as its title, with no small label above the box.
+- Bars sets the colour of the sidebar, the title bar and the pane heads: Vault Blue, Steel, Teal, Forest, Plum or Rust.
+- A picked colour stays on the picked items on every surface. Before, a cream or white surface hid the text.
+- Connect and the other main buttons keep the accent colour on the black and charcoal surfaces.
+
+## Name
+- The app is now Vault-Tec Manager: the setup, the app file, the shortcuts and the Start Menu name all use the new name.
+- The install folder keeps its old path, so your mods and profiles stay where they are.
+- Files and links from the old name go on the first update.
+
 # 0.20.2
 
 ## Update

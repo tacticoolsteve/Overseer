@@ -158,6 +158,19 @@ static class Program
             Note("Update done. Start the app again.");
             Thread.Sleep(1200);
 
+            // The app changed its name once. Start the new file and remove the old one.
+            string renamed = Path.Combine(dir, "Vault-Tec Manager.exe");
+            if (File.Exists(renamed))
+            {
+                string oldName = Path.Combine(dir, "Vault Manager.exe");
+                if (File.Exists(oldName))
+                {
+                    try { File.Delete(oldName); }
+                    catch { }
+                }
+                exe = renamed;
+            }
+
             string startExe = Path.Combine(dir, exe);
             for (int attempt = 0; attempt < 5; attempt++)
             {
