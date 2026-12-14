@@ -1,3 +1,9 @@
+# 0.18.1
+
+## Install Window
+- The Data and Root drop buttons are gone. Each top row keeps its Data or Root menu.
+- Drop a row on Drop Here To Move Out to lift it out of its folder. Before, a row inside F4SE could not leave it.
+
 # 0.18.0
 
 ## Install Window

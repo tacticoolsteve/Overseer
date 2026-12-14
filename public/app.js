@@ -1297,17 +1297,15 @@ function showInstall(setup) {
     add(roots);
 
     body.innerHTML = `
-      <div class="install-scopes">
-        <span class="install-scopes-label">Drag To</span>
-        <button class="install-scope" data-scope="data">Data</button>
-        <button class="install-scope" data-scope="root">Root</button>
+      <div class="install-tools">
         <button class="btn small ghost" data-install-new>New Folder</button>
       </div>
       <div class="install-new"${creating ? "" : " hidden"}>
         <input id="install-new-name" type="text" spellcheck="false" placeholder="Folder Name" />
         <button class="btn small primary" data-install-create>Create</button>
       </div>
-      <div class="install-rows">${rows.join("")}</div>`;
+      <div class="install-rows">${rows.join("")}</div>
+      <div class="install-out" data-drop-top>Drop Here To Move Out</div>`;
 
     if (creating) $("install-new-name")?.focus();
   };
@@ -1349,7 +1347,9 @@ function showInstall(setup) {
     return false;
   };
 
-  const moveToTop = (node, scope) => {
+  const moveToTop = (node) => {
+    // The row keeps the place its top row had, so it stays Data or Root.
+    const scope = scopeOf(node);
     detach(node);
     node.parent = null;
     setDepth(node, 0);
@@ -1471,11 +1471,11 @@ function showInstall(setup) {
 
   body.ondragover = (event) => {
     if (!dragging) return;
-    const zone = event.target.closest("[data-scope]");
-    if (zone) {
+    const out = event.target.closest("[data-drop-top]");
+    if (out) {
       event.preventDefault();
       clearDrops();
-      zone.classList.add("drop");
+      out.classList.add("drop");
       return;
     }
     const row = event.target.closest(".install-row");
@@ -1495,13 +1495,13 @@ function showInstall(setup) {
     if (!dragging) return;
     event.preventDefault();
     const moving = dragging;
-    const zone = event.target.closest("[data-scope]");
+    const out = event.target.closest("[data-drop-top]");
     const row = event.target.closest(".install-row");
     const target = row ? find(row.dataset.id) : null;
     dragging = null;
     clearDrops();
-    if (zone) {
-      moveToTop(moving, zone.dataset.scope === "root" ? "root" : "data");
+    if (out) {
+      moveToTop(moving);
       paint();
       return;
     }

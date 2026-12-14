@@ -1159,33 +1159,20 @@ main {
   font-size: 11px;
 }
 
-.install-scopes {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-
-.install-scopes-label {
-  margin-right: auto;
+/* The strip under the rows takes a row out of its folder. */
+.install-out {
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px dashed #d6c7a8;
+  border-radius: 8px;
+  text-align: center;
   font-size: 10px;
   letter-spacing: 0.6px;
   text-transform: uppercase;
-  color: #687b87;
+  color: #8b7a5e;
 }
 
-.install-scope {
-  padding: 4px 10px;
-  border: 1px dashed #d6c7a8;
-  border-radius: 6px;
-  background: #fffaf0;
-  color: #30495b;
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.install-scope.drop {
+.install-out.drop {
   border-color: #2f8f5b;
   background: #eaf6ee;
   color: #2f7a52;
