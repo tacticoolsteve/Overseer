@@ -33,11 +33,11 @@ contextBridge.exposeInMainWorld("vault", {
   onNxmStart: (handler: () => void) => {
     ipcRenderer.on("nxm:start", () => handler());
   },
-  onNxmProgress: (handler: (info: { percent: number }) => void) => {
-    ipcRenderer.on("nxm:progress", (_event, info: { percent: number }) => handler(info));
+  onDownloadJobs: (handler: (jobs: unknown) => void) => {
+    ipcRenderer.on("downloads:jobs", (_event, jobs: unknown) => handler(jobs));
   },
-  onNxmDone: (handler: (info: { name: string }) => void) => {
-    ipcRenderer.on("nxm:done", (_event, info: { name: string }) => handler(info));
+  onNxmDone: (handler: (info: { name: string; failed?: boolean; error?: string }) => void) => {
+    ipcRenderer.on("nxm:done", (_event, info: { name: string; failed?: boolean; error?: string }) => handler(info));
   },
   onUpdateProgress: (handler: (info: { received: number; total: number; percent: number }) => void) => {
     ipcRenderer.on("update:progress", (_event, info: { received: number; total: number; percent: number }) =>

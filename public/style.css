@@ -5181,3 +5181,115 @@ html[data-theme="dark"][data-accent-tone="deep"] .settings-pane .card h2,
 html[data-theme="dark"][data-accent-tone="deep"] .wordmark {
   color: var(--accent-soft);
 }
+
+/* =========================================================
+   0.22.0 DOWNLOAD JOBS AND KEPT FOMOD OPTIONS
+   ========================================================= */
+
+/* ---------- active downloads ---------- */
+
+.dl-jobs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 12px 0;
+}
+
+.dl-jobs[hidden] {
+  display: none;
+}
+
+.dl-job {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+  box-shadow: inset 3px 0 var(--amber);
+}
+
+.dl-job-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dl-job-title {
+  color: var(--text);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dl-job-pct {
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dl-job-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--panel-3);
+  overflow: hidden;
+}
+
+.dl-job-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--amber);
+  transition: width 0.2s linear;
+}
+
+.dl-job-meta {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.dl-job-meta.bad {
+  color: var(--red);
+}
+
+.dl-job.is-error {
+  border-color: var(--red);
+  box-shadow: inset 3px 0 var(--red);
+}
+
+/* ---------- kept FOMOD options ---------- */
+
+/* An option picked last time takes the accent edge and a soft fill in both
+   themes, plus a Kept chip after its name. */
+html[data-theme][data-surface] .fomod-option.is-kept {
+  background: var(--tint-12);
+  border-color: var(--accent-line);
+  box-shadow: inset 3px 0 0 var(--amber);
+}
+
+html[data-theme][data-surface] .fomod-option.is-kept:hover {
+  background: var(--tint-18);
+}
+
+html[data-theme][data-surface] .fomod-option .fomod-kept {
+  display: inline-block;
+  margin-left: 7px;
+  padding: 1px 7px;
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  background: var(--amber);
+  color: var(--accent-ink);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+
+html[data-theme][data-accent-tone="deep"] .fomod-option .fomod-kept {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--accent-ink);
+}

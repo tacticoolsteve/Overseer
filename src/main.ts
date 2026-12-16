@@ -144,6 +144,51 @@ function chooseRoot(): string {
   }
 }
 
+/** One Nexus download that is active now, or one that failed and waits to be dismissed. */
+type DownloadJob = {
+  id: string;
+  modId: string;
+  name: string;
+  title: string;
+  version: string;
+  received: number;
+  total: number;
+  percent: number;
+  bytesPerSecond: number;
+  secondsLeft: number;
+  status: "starting" | "downloading" | "error";
+  error: string;
+  startedAt: number;
+  sampleAt: number;
+  sampleBytes: number;
+};
+
+const downloadJobs = new Map<string, DownloadJob>();
+let jobsTimer: ReturnType<typeof setTimeout> | null = null;
+
+function jobsSnapshot(): DownloadJob[] {
+  return [...downloadJobs.values()]
+    .sort((a, b) => a.startedAt - b.startedAt)
+    .map((job) => ({ ...job }));
+}
+
+/** Send every job to the window. Progress bursts are held to one send per 150 ms. */
+function emitJobs(now = false): void {
+  if (now) {
+    if (jobsTimer) {
+      clearTimeout(jobsTimer);
+      jobsTimer = null;
+    }
+    win?.webContents.send("downloads:jobs", jobsSnapshot());
+    return;
+  }
+  if (jobsTimer) return;
+  jobsTimer = setTimeout(() => {
+    jobsTimer = null;
+    win?.webContents.send("downloads:jobs", jobsSnapshot());
+  }, 150);
+}
+
 /** A click on a Nexus "Mod manager download" link comes in as an nxm:// link. */
 async function handleNxm(link: string): Promise<void> {
   const parsed = parseNxm(link);
@@ -183,27 +228,75 @@ async function handleNxm(link: string): Promise<void> {
     return;
   }
 
+  // The same file link twice runs one download, not two over the same name.
+  const id = `${parsed.modId}-${parsed.fileId}`;
+  const existing = downloadJobs.get(id);
+  if (existing && existing.status !== "error") return;
+  if (existing) downloadJobs.delete(id);
+
+  const now = Date.now();
+  const job: DownloadJob = {
+    id,
+    modId: parsed.modId,
+    name: "",
+    title: `Nexus Mod ${parsed.modId}`,
+    version: "",
+    received: 0,
+    total: 0,
+    percent: 0,
+    bytesPerSecond: 0,
+    secondsLeft: 0,
+    status: "starting",
+    error: "",
+    startedAt: now,
+    sampleAt: now,
+    sampleBytes: 0,
+  };
+  downloadJobs.set(id, job);
+  win?.webContents.send("nxm:start", { modId: parsed.modId, id });
+  emitJobs(true);
+
   try {
-    win?.webContents.send("nxm:start", { modId: parsed.modId });
     const result = await downloadNxm({
       link: parsed,
       apiKey,
       destDir: folders(root).downloads,
+      onInfo: (info) => {
+        job.name = info.name;
+        job.title = info.title || info.name;
+        job.version = info.version;
+        emitJobs(true);
+      },
       onProgress: (received, total) => {
-        win?.webContents.send("nxm:progress", {
-          received,
-          total,
-          percent: total ? Math.min(100, Math.round((received / total) * 100)) : 0,
-        });
+        const at = Date.now();
+        if (total) job.total = total;
+        job.received = received;
+        const elapsed = (at - job.sampleAt) / 1000;
+        if (elapsed >= 0.4) {
+          const speed = Math.max(0, (received - job.sampleBytes) / elapsed);
+          job.bytesPerSecond = job.bytesPerSecond ? job.bytesPerSecond * 0.65 + speed * 0.35 : speed;
+          job.sampleAt = at;
+          job.sampleBytes = received;
+          job.secondsLeft =
+            job.bytesPerSecond > 1 && job.total > received
+              ? Math.ceil((job.total - received) / job.bytesPerSecond)
+              : 0;
+        }
+        job.percent = job.total ? Math.min(100, Math.round((received / job.total) * 100)) : 0;
+        job.status = "downloading";
+        emitJobs();
       },
     });
+    downloadJobs.delete(job.id);
+    emitJobs(true);
     win?.webContents.send("nxm:done", { name: result.name });
   } catch (error) {
-    await dialog.showMessageBox({
-      type: "error",
-      title: "Nexus download",
-      message: (error as Error).message,
-    });
+    job.status = "error";
+    job.error = (error as Error).message;
+    job.bytesPerSecond = 0;
+    job.secondsLeft = 0;
+    emitJobs(true);
+    win?.webContents.send("nxm:done", { name: job.name, failed: true, error: job.error });
   }
 }
 
@@ -326,6 +419,18 @@ function backfillTags(root: string): void {
   }
 
   if (changed) saveTags(root, tags);
+}
+
+/** Remove half-written downloads left from a close or a crash. */
+function cleanDownloadParts(root: string): void {
+  try {
+    const dir = folders(root).downloads;
+    for (const entry of readdirSync(dir)) {
+      if (entry.toLowerCase().endsWith(".part")) rmSync(join(dir, entry), { force: true });
+    }
+  } catch {
+    /* the folder may not exist yet */
+  }
 }
 
 /** Remove the unpacked archives of install options that were left open. */
@@ -1074,6 +1179,18 @@ function registerHandlers(): void {
   // The refresh button reads every mod folder again, so it is never stale.
   handle("state", () => buildState(true));
 
+  handle("downloads:jobs", () => jobsSnapshot());
+
+  handle("downloads:dismiss", (data) => {
+    const id = STR(data.id);
+    const job = downloadJobs.get(id);
+    if (job && job.status === "error") {
+      downloadJobs.delete(id);
+      emitJobs(true);
+    }
+    return { ok: true };
+  });
+
   handle("settings", (data) => {
     const root = appRoot();
     const current = loadSettings(root);
@@ -1086,6 +1203,8 @@ function registerHandlers(): void {
       myGamesDir: current.myGamesDir,
       updateFeed: current.updateFeed,
       nexusApiKey: current.nexusApiKey,
+      fomodAutoPick:
+        data.fomodAutoPick === undefined ? current.fomodAutoPick : Boolean(data.fomodAutoPick),
     });
     return buildState();
   });
@@ -1914,6 +2033,7 @@ app.whenReady().then(async () => {
   ensureSettings();
   cleanUpdateLeftovers(appRoot());
   cleanStaging(appRoot());
+  cleanDownloadParts(appRoot());
 
   if (smoke) {
     const state = buildState();

@@ -1,3 +1,20 @@
+# 0.22.0
+
+## Launch
+- The game counts as running until Fallout 4 itself closes, not when the Script Extender loader exits. Before, the app said the game had stopped while Fallout 4 kept going.
+- The Script Extender files leave the game folder when Fallout 4 closes. Before, the runtime DLL could stay behind.
+
+## Downloads
+- Nexus Mods downloads run at the same time, so a second file starts while the first one is still going.
+- The Downloads page shows each active file with its own progress bar, size, speed and time left.
+- A failed download stays on the page with its message. Press Dismiss to remove it.
+- A file lands in the Downloads list only when it is complete.
+
+## Settings
+- FOMOD Options is a new card in General. It has the Tick Kept Options switch, which is off by default.
+- An option you picked last time shows a Kept chip and an accent edge in both themes.
+- With Tick Kept Options on, those options come back ticked. With it off, they are only marked, so you tick them yourself.
+
 # 0.21.10
 
 ## Settings

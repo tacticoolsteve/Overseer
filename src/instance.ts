@@ -18,6 +18,7 @@ export type Settings = {
   rowSize: string;
   lightBars: string;
   darkBars: string;
+  fomodAutoPick: boolean;
 };
 
 /** A colour in #rrggbb form, or the fallback. */
@@ -105,6 +106,7 @@ export function emptySettings(): Settings {
     rowSize: "normal",
     lightBars: "vault",
     darkBars: "pip",
+    fomodAutoPick: false,
   };
 }
 
@@ -176,6 +178,7 @@ export function loadSettings(root = appRoot()): Settings {
       rowSize: pickOr(raw.rowSize, ["compact", "normal", "roomy"], fallback.rowSize),
       lightBars: barOr(raw.lightBars, LIGHT_BARS, fallback.lightBars),
       darkBars: barOr(raw.darkBars, DARK_BARS, fallback.darkBars),
+      fomodAutoPick: raw.fomodAutoPick === true,
     };
   } catch {
     return fallback;
@@ -200,6 +203,7 @@ export function saveSettings(root: string, input: Partial<Settings>): Settings {
     rowSize: pickOr(input.rowSize ?? current.rowSize, ["compact", "normal", "roomy"], "normal"),
     lightBars: barOr(input.lightBars ?? current.lightBars, LIGHT_BARS, "vault"),
     darkBars: barOr(input.darkBars ?? current.darkBars, DARK_BARS, "pip"),
+    fomodAutoPick: input.fomodAutoPick === undefined ? current.fomodAutoPick : Boolean(input.fomodAutoPick),
   };
   // A picked game folder is enough: Data follows from it.
   if (settings.gameDir && !settings.dataDir) settings.dataDir = join(settings.gameDir, "Data");

@@ -1,5 +1,5 @@
 import { app, net } from "electron";
-import { createWriteStream, existsSync, mkdirSync, rmSync } from "node:fs";
+import { createWriteStream, existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -63,11 +63,52 @@ function safeName(name: string, fallback: string): string {
   return text || fallback;
 }
 
+/**
+ * Fetch a file to a `.part` name, then rename it to its real name. The list
+ * never shows a half-written archive, and two files can download at once.
+ */
+export async function saveDownload(
+  url: string,
+  dest: string,
+  onProgress?: (received: number, total: number) => void,
+): Promise<void> {
+  const part = `${dest}.part`;
+  let response: Response;
+  try {
+    response = await net.fetch(url, { cache: "no-store" });
+  } catch {
+    throw new Error("The Nexus download server did not answer.");
+  }
+  if (!response.ok || !response.body) throw new Error(`The download failed (${response.status}).`);
+
+  const total = Number(response.headers.get("content-length") ?? 0) || 0;
+  let received = 0;
+  try {
+    await pipeline(
+      Readable.fromWeb(response.body as never),
+      new Transform({
+        transform(chunk: Buffer, _encoding, done) {
+          received += chunk.length;
+          onProgress?.(received, total);
+          done(null, chunk);
+        },
+      }),
+      createWriteStream(part),
+    );
+  } catch (error) {
+    rmSync(part, { force: true });
+    throw error;
+  }
+  rmSync(dest, { force: true });
+  renameSync(part, dest);
+}
+
 /** Ask Nexus for the file, then save it in the downloads folder. */
 export async function downloadNxm(options: {
   link: NxmLink;
   apiKey: string;
   destDir: string;
+  onInfo?: (info: { name: string; title: string; version: string }) => void;
   onProgress?: (received: number, total: number) => void;
 }): Promise<{ name: string; path: string }> {
   const { link, apiKey, destDir } = options;
@@ -89,6 +130,7 @@ export async function downloadNxm(options: {
     /* the file name is enough */
   }
   const version = String(details.mod_version ?? details.version ?? "");
+  options.onInfo?.({ name, title, version });
 
   const links = await apiJson<{ URI: string }[]>(
     `${API}/games/${link.game}/mods/${link.modId}/files/${link.fileId}/download_link.json${keyQuery(link)}`,
@@ -99,33 +141,7 @@ export async function downloadNxm(options: {
 
   mkdirSync(destDir, { recursive: true });
   const file = join(destDir, name);
-
-  let response: Response;
-  try {
-    response = await net.fetch(url, { cache: "no-store" });
-  } catch {
-    throw new Error("The Nexus download server did not answer.");
-  }
-  if (!response.ok || !response.body) throw new Error(`The download failed (${response.status}).`);
-
-  const total = Number(response.headers.get("content-length") ?? 0) || 0;
-  let received = 0;
-  try {
-    await pipeline(
-      Readable.fromWeb(response.body as never),
-      new Transform({
-        transform(chunk: Buffer, _encoding, done) {
-          received += chunk.length;
-          options.onProgress?.(received, total);
-          done(null, chunk);
-        },
-      }),
-      createWriteStream(file),
-    );
-  } catch (error) {
-    rmSync(file, { force: true });
-    throw error;
-  }
+  await saveDownload(url, file, options.onProgress);
 
   if (!existsSync(file)) throw new Error("The download did not land in the downloads folder.");
   writeMeta(destDir, name, {

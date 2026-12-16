@@ -12,6 +12,7 @@ const state = {
   anchor: null,
   showHidden: false,
   downloadSort: "name",
+  jobs: [],
   selected: { mods: new Set(), plugins: new Set(), downloads: new Set() },
 };
 
@@ -383,9 +384,21 @@ function toast(message, bad = false) {
 }
 
 function bytes(value) {
+  if (value >= 1073741824) return `${(value / 1073741824).toFixed(2)} GB`;
   if (value > 1048576) return `${(value / 1048576).toFixed(1)} MB`;
   if (value > 1024) return `${(value / 1024).toFixed(0)} KB`;
   return `${value} B`;
+}
+
+/** The time a download still needs, in short words. */
+function timeLeftText(seconds) {
+  if (!seconds || seconds < 1) return "";
+  if (seconds < 60) return `${Math.ceil(seconds)} Sec Left`;
+  const minutes = Math.ceil(seconds / 60);
+  if (minutes < 60) return `${minutes} Min Left`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `${hours} Hr ${rest} Min Left` : `${hours} Hr Left`;
 }
 
 function problemMap() {
@@ -722,6 +735,42 @@ function renderDownloads() {
 
   const hiddenCount = data.downloads.filter((file) => file.hidden).length;
 
+  const jobs = state.jobs ?? [];
+  const jobBox = $("download-jobs");
+  jobBox.hidden = !jobs.length;
+  jobBox.innerHTML = jobs
+    .map((job) => {
+      const title = job.title || job.name || "Nexus Download";
+      const pct = Math.max(0, Math.min(100, Number(job.percent) || 0));
+      const failed = job.status === "error";
+      const info = [];
+      if (job.status === "starting") info.push("Starting…");
+      else if (!failed) {
+        info.push(`${bytes(job.received)} Of ${job.total ? bytes(job.total) : "…"}`);
+        if (job.bytesPerSecond > 0) info.push(`${bytes(job.bytesPerSecond)}/s`);
+        const left = timeLeftText(job.secondsLeft);
+        if (left) info.push(left);
+      }
+      return `<div class="dl-job${failed ? " is-error" : ""}" data-job="${escapeHtml(job.id)}">
+        <div class="dl-job-top">
+          <span class="dl-job-title" title="${escapeHtml(job.name || title)}">${escapeHtml(title)}</span>
+          <span class="spacer"></span>
+          ${
+            failed
+              ? `<button class="btn small ghost" data-dismiss-job="${escapeHtml(job.id)}">Dismiss</button>`
+              : `<span class="dl-job-pct">${pct}%</span>`
+          }
+        </div>
+        ${failed ? "" : `<div class="dl-job-bar"><span data-width="${pct}"></span></div>`}
+        <div class="dl-job-meta${failed ? " bad" : ""}">${escapeHtml(failed ? job.error || "The Download Failed." : info.join(" · "))}</div>
+      </div>`;
+    })
+    .join("");
+  // The page blocks inline style attributes, so the fill width is set here.
+  for (const fill of jobBox.querySelectorAll("[data-width]")) {
+    fill.style.width = `${fill.dataset.width}%`;
+  }
+
   $("downloads-count").textContent = String(files.length);
   $("toggle-hidden").checked = state.showHidden;
   $("downloads-foot").textContent = hiddenCount
@@ -784,6 +833,8 @@ function renderSettings() {
   if (document.activeElement?.id !== "set-nexus") $("set-nexus").value = settings.nexusApiKey;
   paintNexusStatus();
   paintAppearance();
+  const autoBox = $("set-fomod-auto");
+  if (autoBox) autoBox.checked = Boolean(settings.fomodAutoPick);
   $("settings-note").textContent = data.checks.ok
     ? ""
     : data.checks.game.ok
@@ -1496,7 +1547,7 @@ $("win-close").addEventListener("click", () => api("window:close"));
 // ---------- install window ----------
 
 /** The option groups of a FOMOD archive, shown inside the install window. */
-function installOptions(plan, picks = []) {
+function installOptions(plan, picks = [], autoTick = false) {
   const steps = plan.steps ?? [];
   const chosen = new Set(picks);
   if (!steps.length) {
@@ -1510,18 +1561,28 @@ function installOptions(plan, picks = []) {
           .map((group, groupIndex) => {
             // One choice only: radio buttons. Every other group: tick boxes.
             const one = group.type === "SelectExactlyOne" || group.type === "SelectAtMostOne";
+            const options = (group.options ?? []).map((option) => ({
+              ...option,
+              kept: !option.disabled && chosen.has(option.id),
+            }));
+            const keptPick = autoTick && one ? options.find((option) => option.kept) : null;
             return `<div class="fomod-group">
               ${group.title ? `<p class="fomod-group-title">${escapeHtml(group.title)}</p>` : ""}
-              ${group.options
-                .map(
-                  (option) => `<label class="fomod-option${option.disabled ? " is-off" : ""}${chosen.has(option.id) ? " is-kept" : ""}">
-                    <input type="${one ? "radio" : "checkbox"}" name="fomod-${stepIndex}-${groupIndex}" value="${escapeHtml(option.id)}"${option.selected || chosen.has(option.id) ? " checked" : ""}${option.disabled ? " disabled" : ""} />
+              ${options
+                .map((option) => {
+                  const checked = keptPick
+                    ? option === keptPick
+                    : one
+                      ? option.selected
+                      : option.selected || (autoTick && option.kept);
+                  return `<label class="fomod-option${option.disabled ? " is-off" : ""}${option.kept ? " is-kept" : ""}">
+                    <input type="${one ? "radio" : "checkbox"}" name="fomod-${stepIndex}-${groupIndex}" value="${escapeHtml(option.id)}"${checked ? " checked" : ""}${option.disabled ? " disabled" : ""} />
                     <span class="fomod-text">
-                      <span class="fomod-name">${escapeHtml(option.name)}</span>
+                      <span class="fomod-name">${escapeHtml(option.name)}${option.kept ? '<span class="fomod-kept">Kept</span>' : ""}</span>
                       ${option.description ? `<span class="fomod-desc">${escapeHtml(option.description)}</span>` : ""}
                     </span>
-                  </label>`,
-                )
+                  </label>`;
+                })
                 .join("")}
             </div>`;
           })
@@ -1566,6 +1627,7 @@ function showInstall(setup) {
   const nameInput = $("install-name");
   const fomod = setup.fomod || null;
   const fomodPicks = setup.fomodPicks ?? [];
+  const fomodAutoPick = Boolean(state.data?.settings?.fomodAutoPick);
   const roots = (setup.entries ?? []).map((entry) => installTreeNode(entry, 0, null));
   const all = new Map();
   let creating = false;
@@ -1654,7 +1716,7 @@ function showInstall(setup) {
 
   const paint = () => {
     if (fomod) {
-      body.innerHTML = installOptions(fomod, fomodPicks);
+      body.innerHTML = installOptions(fomod, fomodPicks, fomodAutoPick);
       status.className = "install-status ok";
       status.innerHTML = '<span class="install-dot"></span><span>Install Options Ready</span>';
       return;
@@ -2131,6 +2193,18 @@ $("download-list").addEventListener("dblclick", async (event) => {
   try {
     await installOne(file.name, file.title);
     refreshTags();
+  } catch (error) {
+    toast(error.message, true);
+  }
+});
+
+$("download-jobs").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-dismiss-job]");
+  if (!button) return;
+  try {
+    await api("downloads:dismiss", { id: button.dataset.dismissJob });
+    state.jobs = (state.jobs ?? []).filter((job) => job.id !== button.dataset.dismissJob);
+    renderDownloads();
   } catch (error) {
     toast(error.message, true);
   }
@@ -2756,6 +2830,17 @@ $("btn-reset-look").addEventListener("click", async () => {
   }
 });
 
+$("set-fomod-auto").addEventListener("change", async (event) => {
+  try {
+    const result = await api("settings", { fomodAutoPick: event.target.checked });
+    state.data = result;
+    render();
+  } catch (error) {
+    toast(error.message, true);
+    renderSettings();
+  }
+});
+
 $("set-scale").addEventListener("click", async (event) => {
   const one = event.target.closest(".seg");
   if (!one) return;
@@ -2958,21 +3043,22 @@ $("update-download").addEventListener("click", async () => {
 
 window.vault.onNxmStart(() => {
   showView("downloads");
-  toast("Downloading From Nexus…");
 });
 
-window.vault.onNxmProgress(({ percent }) => {
-  toast(percent ? `Downloading from Nexus… ${percent}%` : "Downloading from Nexus…");
+window.vault.onDownloadJobs((jobs) => {
+  state.jobs = Array.isArray(jobs) ? jobs : [];
+  renderDownloads();
 });
 
-window.vault.onNxmDone(async ({ name }) => {
+window.vault.onNxmDone(async ({ name, failed, error }) => {
   try {
     state.data = await api("state");
     render();
     showView("downloads");
-    toast(`${name} Is In Downloads. Double Click It To Install.`);
-  } catch (error) {
-    toast(error.message, true);
+    if (failed) toast(error || "The Nexus Download Failed.", true);
+    else toast(`${name} Is In Downloads. Double Click It To Install.`);
+  } catch (err) {
+    toast(err.message, true);
   }
 });
 
@@ -3060,6 +3146,12 @@ api("state")
   .then((data) => {
     state.data = data;
     render();
+    api("downloads:jobs")
+      .then((jobs) => {
+        state.jobs = Array.isArray(jobs) ? jobs : [];
+        renderDownloads();
+      })
+      .catch(() => {});
     checkUpdates(false);
     checkSavedNexusKey();
     refreshTags();

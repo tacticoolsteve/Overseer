@@ -12,6 +12,7 @@
 //   map=<source folder>|<Data folder>|1     (1 = writes go to the source folder)
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -54,7 +55,9 @@ internal static class VaultVfsHost
 
     private const uint LINKFLAG_CREATETARGET = 0x00000004;
     private const uint LINKFLAG_RECURSIVE = 0x00000008;
+    private const uint CREATE_SUSPENDED = 0x00000004;
     private const uint CREATE_UNICODE_ENVIRONMENT = 0x00000400;
+    private const int JOB_BASIC_ACCOUNTING_INFORMATION = 1;
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern bool SetDllDirectory(string path);
@@ -73,6 +76,75 @@ internal static class VaultVfsHost
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool CloseHandle(IntPtr handle);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr CreateJobObject(IntPtr attributes, string name);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool QueryInformationJobObject(IntPtr job, int infoClass, IntPtr info, int length, out int returned);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern uint ResumeThread(IntPtr thread);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct JOBOBJECT_BASIC_ACCOUNTING_INFORMATION
+    {
+        public long TotalUserTime;
+        public long TotalKernelTime;
+        public long ThisPeriodTotalUserTime;
+        public long ThisPeriodTotalKernelTime;
+        public uint TotalPageFaultCount;
+        public uint TotalProcesses;
+        public uint ActiveProcesses;
+        public uint TotalTerminatedProcesses;
+    }
+
+    /** How many processes are alive in the job. 0 when the query fails. */
+    private static uint JobActiveProcesses(IntPtr job)
+    {
+        int size = Marshal.SizeOf(typeof(JOBOBJECT_BASIC_ACCOUNTING_INFORMATION));
+        IntPtr buffer = Marshal.AllocHGlobal(size);
+        try
+        {
+            int returned;
+            if (!QueryInformationJobObject(job, JOB_BASIC_ACCOUNTING_INFORMATION, buffer, size, out returned)) return 0;
+            var info = (JOBOBJECT_BASIC_ACCOUNTING_INFORMATION)Marshal.PtrToStructure(buffer, typeof(JOBOBJECT_BASIC_ACCOUNTING_INFORMATION));
+            return info.ActiveProcesses;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+        }
+    }
+
+    /** Fallback: wait for a Fallout 4 process that started with this launch. */
+    private static void WaitForGameByName(DateTime startedAt)
+    {
+        while (true)
+        {
+            bool alive = false;
+            foreach (Process game in Process.GetProcessesByName("Fallout4"))
+            {
+                try
+                {
+                    if (game.StartTime >= startedAt) alive = true;
+                }
+                catch
+                {
+                    // The process ended while it was read.
+                }
+                finally
+                {
+                    game.Dispose();
+                }
+            }
+            if (!alive) return;
+            Thread.Sleep(500);
+        }
+    }
 
     [DllImport("usvfs_x64.dll", CharSet = CharSet.Ansi, CallingConvention = CallingConvention.Winapi)]
     private static extern IntPtr usvfsCreateParameters();
@@ -190,6 +262,7 @@ internal static class VaultVfsHost
             ? config["cwd"]
             : Path.GetDirectoryName(executable);
 
+        DateTime launchedAt = DateTime.Now;
         try
         {
             IntPtr parameters = usvfsCreateParameters();
@@ -255,7 +328,7 @@ internal static class VaultVfsHost
                 IntPtr.Zero,
                 IntPtr.Zero,
                 false,
-                CREATE_UNICODE_ENVIRONMENT,
+                CREATE_UNICODE_ENVIRONMENT | CREATE_SUSPENDED,
                 IntPtr.Zero,
                 workingDirectory,
                 ref startup,
@@ -268,13 +341,42 @@ internal static class VaultVfsHost
                 return 7;
             }
 
-            Log("started pid " + process.dwProcessId);
+            // A loader such as f4se_loader.exe starts Fallout4.exe and then exits.
+            // The job keeps the whole process tree, so the host stays alive until
+            // the game itself ends and the VFS stays up for the whole session.
+            IntPtr job = CreateJobObject(IntPtr.Zero, null);
+            bool inJob = false;
+            if (job != IntPtr.Zero)
+            {
+                inJob = AssignProcessToJobObject(job, process.hProcess);
+                if (!inJob)
+                {
+                    Log("job assign failed, win32 error " + Marshal.GetLastWin32Error());
+                    CloseHandle(job);
+                    job = IntPtr.Zero;
+                }
+            }
+            ResumeThread(process.hThread);
+
+            Log("started pid " + process.dwProcessId + (inJob ? " in job" : " without job"));
             WaitForSingleObject(process.hProcess, 0xFFFFFFFF);
             uint exitCode;
             GetExitCodeProcess(process.hProcess, out exitCode);
             CloseHandle(process.hThread);
             CloseHandle(process.hProcess);
             Log("program ended with code " + exitCode);
+
+            if (job != IntPtr.Zero)
+            {
+                while (JobActiveProcesses(job) > 0) Thread.Sleep(300);
+                CloseHandle(job);
+                Log("all child processes ended");
+            }
+            else
+            {
+                WaitForGameByName(launchedAt);
+                Log("fallback game wait done");
+            }
 
             usvfsDisconnectVFS();
             Log("host done");

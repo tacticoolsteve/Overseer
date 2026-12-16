@@ -137,19 +137,24 @@ export function placeRootFiles(mods: ModInfo[], gameDir: string): string[] {
 /** Take the loader files out again, so the game folder keeps no extra copy. */
 export function clearLoader(added: string[]): void {
   if (!added.length) return;
-  // Windows can hold a file for a moment after the game closes, so try again.
+  // Windows can hold a DLL for a moment after the game closes, so keep trying
+  // until every file is gone instead of giving up after a few seconds.
+  let left = [...added];
+  let tries = 0;
   const remove = (): void => {
-    for (const path of added) {
+    left = left.filter((path) => {
       try {
+        if (!existsSync(path)) return false;
         rmSync(path, { force: true });
       } catch {
-        /* a file the game still holds goes on the next try */
+        return true;
       }
-    }
+      return existsSync(path);
+    });
+    tries += 1;
+    if (left.length && tries < 20) setTimeout(remove, 700);
   };
   remove();
-  setTimeout(remove, 1200);
-  setTimeout(remove, 3000);
 }
 
 async function apiGet<T>(path: string, key: string): Promise<T> {
