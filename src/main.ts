@@ -28,9 +28,12 @@ import {
   folders,
   listDownloads,
   loadSettings,
+  OVERSEER_DARK,
+  OVERSEER_LIGHT,
   saveSettings,
   setRoot,
   type Check,
+  type Palette,
 } from "./instance";
 import {
   conflicts,
@@ -642,8 +645,8 @@ function buildState(fresh = false) {
   const byName = new Map(mods.map((mod) => [mod.name, mod]));
   const owners = pluginOwners(mods);
   const enabled = profile.mods.filter((entry) => !entry.separator && entry.enabled);
-  const enabledMods = [...enabled]
-    .reverse()
+  // The list runs top to bottom and the bottom mod loads last, so it wins a shared file.
+  const enabledMods = enabled
     .map((entry) => byName.get(entry.name))
     .filter((mod): mod is ModInfo => Boolean(mod));
   // The overwrite folder wins every file it shares with a mod.
@@ -1217,7 +1220,7 @@ function registerHandlers(): void {
     return { theme };
   });
 
-  // The Appearance page keeps the UI scale and the two accent colours.
+  // The Appearance page keeps the UI scale, the row scale and the theme preset.
   handle("look", (data) => {
     const root = appRoot();
     const current = loadSettings(root);
@@ -1226,23 +1229,17 @@ function registerHandlers(): void {
       data.reset
         ? {
             scale: 100,
-            lightAccent: "#f4c644",
-            darkAccent: "#5bff9b",
-            lightSurface: "sand",
-            darkSurface: "green",
             rowSize: "normal",
-            lightBars: "vault",
-            darkBars: "pip",
+            themePreset: "overseer",
+            customLight: { ...OVERSEER_LIGHT },
+            customDark: { ...OVERSEER_DARK },
           }
         : {
             scale: data.scale === undefined ? current.scale : Number(data.scale),
-            lightAccent: data.lightAccent === undefined ? current.lightAccent : STR(data.lightAccent),
-            darkAccent: data.darkAccent === undefined ? current.darkAccent : STR(data.darkAccent),
-            lightSurface: data.lightSurface === undefined ? current.lightSurface : STR(data.lightSurface),
-            darkSurface: data.darkSurface === undefined ? current.darkSurface : STR(data.darkSurface),
             rowSize: data.rowSize === undefined ? current.rowSize : STR(data.rowSize),
-            lightBars: data.lightBars === undefined ? current.lightBars : STR(data.lightBars),
-            darkBars: data.darkBars === undefined ? current.darkBars : STR(data.darkBars),
+            themePreset: data.themePreset === undefined ? current.themePreset : STR(data.themePreset),
+            customLight: data.customLight === undefined ? current.customLight : (data.customLight as Palette),
+            customDark: data.customDark === undefined ? current.customDark : (data.customDark as Palette),
           },
     );
     win?.webContents.setZoomFactor(zoomFactor(next.scale));
@@ -1367,8 +1364,8 @@ function registerHandlers(): void {
       rootFiles: [],
     };
     const enabledEntries = profile.mods.filter((entry) => !entry.separator && entry.enabled);
-    const enabledMods = [...enabledEntries]
-      .reverse()
+    // Top to bottom: the bottom mod is last in the list and wins a shared file.
+    const enabledMods = enabledEntries
       .map((entry) => mods.find((mod) => mod.name === entry.name))
       .filter((mod): mod is ModInfo => Boolean(mod));
 
@@ -1795,8 +1792,8 @@ function registerHandlers(): void {
       ({ profile, mods } = loadRootProfile());
     }
 
-    const enabledMods = [...profile.mods.filter((entry) => entry.enabled)]
-      .reverse()
+    const enabledMods = profile.mods
+      .filter((entry) => entry.enabled)
       .map((entry) => mods.find((mod) => mod.name === entry.name))
       .filter((mod): mod is ModInfo => Boolean(mod));
 
@@ -1948,7 +1945,7 @@ function createWindow(show = true): BrowserWindow {
     ...start.place,
     minWidth: 980,
     minHeight: 620,
-    backgroundColor: "#08090a",
+    backgroundColor: loadSettings(appRoot()).theme === "dark" ? "#101512" : "#f1f5f2",
     autoHideMenuBar: true,
     frame: false,
     show: false,
@@ -1997,7 +1994,8 @@ function createWindow(show = true): BrowserWindow {
     // The app window waits, so the splash has the screen to itself.
     void (async () => {
       await waitForSplash();
-      if (splash) splash.close();
+      await finishSplash();
+      if (splash && !splash.isDestroyed()) splash.close();
       self.show();
       if (start.maximized) self.maximize();
     })();
@@ -2008,7 +2006,7 @@ function createWindow(show = true): BrowserWindow {
 
 const smoke = process.argv.includes("--smoke");
 
-// A short splash with the running Vault-Tec boy, while the app window gets ready.
+// The start window: the logo, the name and the tagline, while the app loads.
 let splash: BrowserWindow | null = null;
 let splashShownAt = 0;
 const SPLASH_MIN_MS = 900;
@@ -2025,7 +2023,7 @@ function openSplash(): void {
     fullscreenable: false,
     center: true,
     alwaysOnTop: true,
-    backgroundColor: "#fdf6da",
+    backgroundColor: "#101512",
     show: false,
     title: "Vault-Tec Manager",
     webPreferences: {
@@ -2034,17 +2032,19 @@ function openSplash(): void {
       sandbox: false,
     },
   });
-  splash.once("ready-to-show", () => {
+  const startSplash = splash;
+  startSplash.once("ready-to-show", () => {
+    if (splash !== startSplash || startSplash.isDestroyed()) return;
     splashShownAt = Date.now();
-    splash?.show();
+    startSplash.show();
   });
-  splash.on("closed", () => {
-    splash = null;
+  startSplash.on("closed", () => {
+    if (splash === startSplash) splash = null;
   });
-  void splash.loadFile(join(app.getAppPath(), "public", "splash.html"));
+  void startSplash.loadFile(join(app.getAppPath(), "public", "splash.html"));
   // A page that never loads must not keep the splash on the screen.
   setTimeout(() => {
-    if (splash) splash.close();
+    if (splash === startSplash && !startSplash.isDestroyed()) startSplash.close();
   }, 15000);
 }
 
@@ -2054,11 +2054,56 @@ function openNexusKey(): void {
 }
 
 
-/** True after the splash has been on the screen for long enough. */
+/** True once the splash has been on the screen for long enough, or has gone. */
 function waitForSplash(): Promise<void> {
   if (!splash) return Promise.resolve();
-  const wait = Math.max(0, SPLASH_MIN_MS - (Date.now() - splashShownAt));
-  return new Promise((done) => setTimeout(done, wait));
+  const started = Date.now();
+  return new Promise((done) => {
+    const check = (): void => {
+      // A splash that never shows or closes must not hold the app window back.
+      if (!splash || Date.now() - started > 4000) {
+        done();
+        return;
+      }
+      if (!splashShownAt) {
+        setTimeout(check, 40);
+        return;
+      }
+      const left = SPLASH_MIN_MS - (Date.now() - splashShownAt);
+      if (left > 0) setTimeout(check, Math.min(left, 80));
+      else done();
+    };
+    check();
+  });
+}
+
+/** Fill the loading bar to the end, so the bar closes as the app shows. */
+function finishSplash(): Promise<void> {
+  const current = splash;
+  if (!current || current.isDestroyed()) return Promise.resolve();
+  return new Promise((done) => {
+    let settled = false;
+    const timer = setTimeout(finish, 900);
+    function finish(): void {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      done();
+    }
+    const run = (): void => {
+      if (current.isDestroyed()) {
+        finish();
+        return;
+      }
+      current.webContents
+        .executeJavaScript("window.finishLoad ? window.finishLoad() : null")
+        .then(() => finish())
+        .catch(() => finish());
+    };
+    // The page may still be loading its script, so wait for it before the call.
+    if (current.webContents.isLoading()) current.webContents.once("did-finish-load", run);
+    else run();
+  });
 }
 
 app.whenReady().then(async () => {

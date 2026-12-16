@@ -37,7 +37,7 @@ function profileDir(root: string, name: string): string {
   return join(folders(root).profiles, name);
 }
 
-/** modlist.txt: one mod per line, "+" enabled, "-" disabled, highest priority first. */
+/** modlist.txt: one mod per line, "+" enabled, "-" disabled, top of the list first. The bottom mod loads last and wins. */
 function readModlist(file: string): ModEntry[] {
   if (!existsSync(file)) return [];
   const out: ModEntry[] = [];

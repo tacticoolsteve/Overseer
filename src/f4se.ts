@@ -108,27 +108,33 @@ function placeLoader(modPath: string, gameDir: string): { loader: string; added:
 
 /**
  * Copy the game root files of the enabled mods beside Fallout4.exe for a run.
- * A file that is already there with other bytes is the user's, so it stays.
- * The copies come out again when the game stops.
+ * The mods come top to bottom, so the bottom mod wins a shared file, like a
+ * Data file. A file that is already there with other bytes is the user's, so
+ * it stays. The copies come out again when the game stops.
  */
 export function placeRootFiles(mods: ModInfo[], gameDir: string): string[] {
-  const added: string[] = [];
+  const winners = new Map<string, { from: string; dest: string }>();
   for (const mod of mods) {
     for (const rel of mod.rootFiles) {
-      const from = join(mod.path, ROOT_DIR, rel.replace(/\//g, "\\"));
-      const dest = join(gameDir, rel.replace(/\//g, "\\"));
+      const clean = rel.replace(/\\/g, "/");
+      const from = join(mod.path, ROOT_DIR, clean.replace(/\//g, "\\"));
+      const dest = join(gameDir, clean.replace(/\//g, "\\"));
       if (!existsSync(from)) continue;
-      const there = existsSync(dest);
-      if (there && !sameFile(from, dest)) continue;
-      try {
-        if (!there) {
-          mkdirSync(dirname(dest), { recursive: true });
-          copyFileSync(from, dest);
-        }
-        added.push(dest);
-      } catch {
-        /* a file the game holds right now stays for the next run */
+      winners.set(dest.toLowerCase(), { from, dest });
+    }
+  }
+  const added: string[] = [];
+  for (const { from, dest } of winners.values()) {
+    const there = existsSync(dest);
+    if (there && !sameFile(from, dest)) continue;
+    try {
+      if (!there) {
+        mkdirSync(dirname(dest), { recursive: true });
+        copyFileSync(from, dest);
       }
+      added.push(dest);
+    } catch {
+      /* a file the game holds right now stays for the next run */
     }
   }
   return added;

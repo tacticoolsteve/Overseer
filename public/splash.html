@@ -5,12 +5,13 @@
     <title>Vault-Tec Manager</title>
     <style>
       :root {
-        --cream: #fdf5e0;
-        --navy: #1b4d70;
-        --navy-light: #28658e;
-        --gold: #e8bd45;
-        --ink: #1b3448;
-        --line: #c9b68d;
+        --background: #101512;
+        --surface: #19221d;
+        --elevated: #243129;
+        --accent: #82dba0;
+        --text: #e4eae6;
+        --muted: #a0b0a5;
+        --border: #304239;
       }
 
       * {
@@ -22,200 +23,231 @@
         height: 100%;
         margin: 0;
         overflow: hidden;
-        background: var(--cream);
+        background: var(--background);
         font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-        color: var(--ink);
+        color: var(--text);
         user-select: none;
         cursor: default;
       }
 
       .splash {
+        position: relative;
         display: flex;
         flex-direction: column;
-        height: 100%;
-        border: 2px solid var(--gold);
-      }
-
-      .head {
-        display: flex;
         align-items: center;
-        gap: 12px;
-        height: 46px;
-        padding: 0 16px;
-        background: linear-gradient(180deg, var(--navy-light), var(--navy));
-        border-bottom: 2px solid var(--gold);
-      }
-
-      .head strong {
-        color: #f8d15a;
-        font-size: 17px;
-        font-weight: 800;
-        letter-spacing: 2.6px;
-      }
-
-      .head span {
-        color: #e8f1f8;
-        font-size: 9px;
-        letter-spacing: 1.6px;
-        opacity: 0.8;
-      }
-
-      .stage {
-        position: relative;
-        flex: 1 1 auto;
-        display: flex;
-        align-items: flex-end;
         justify-content: center;
+        height: 100%;
+        gap: 0;
+        padding-bottom: 18px;
+        border: 1px solid var(--border);
+        background:
+          radial-gradient(120% 85% at 50% 0%, #1a2820 0%, var(--background) 56%, #0a0f0c 100%);
         overflow: hidden;
       }
 
-      /* Short streaks run behind the boy so he reads as moving. */
-      .streaks {
-        position: absolute;
-        left: 22px;
-        right: 58%;
-        top: 30%;
-        height: 50%;
-        background-image: repeating-linear-gradient(
-          180deg,
-          transparent 0 18px,
-          rgba(27, 77, 112, 0.3) 18px 20px,
-          transparent 20px 38px
-        );
-        -webkit-mask-image: linear-gradient(90deg, transparent, #000 75%);
-        animation: streak 0.4s linear infinite;
-      }
-
-      .floor {
+      /* A thin accent line along the top edge, like the title bar line. */
+      .splash::before {
+        content: "";
         position: absolute;
         left: 0;
         right: 0;
-        bottom: 18px;
+        top: 0;
         height: 2px;
-        background: linear-gradient(90deg, transparent, var(--line) 22%, var(--line) 78%, transparent);
+        background: linear-gradient(90deg, transparent, var(--accent) 30%, var(--accent) 70%, transparent);
+        opacity: 0.85;
       }
 
-      .shadow {
+      .glow {
         position: absolute;
-        bottom: 14px;
         left: 50%;
-        width: 120px;
-        height: 12px;
-        margin-left: -60px;
-        border-radius: 50%;
-        background: rgba(27, 52, 72, 0.16);
-        animation: shadow 0.36s ease-in-out infinite alternate;
+        top: 42%;
+        width: 300px;
+        height: 220px;
+        margin: -110px 0 0 -150px;
+        background: radial-gradient(closest-side, rgba(130, 219, 160, 0.16), transparent);
+        pointer-events: none;
       }
 
-      .runner {
+      .logo {
         position: relative;
-        width: 215px;
-        height: 210px;
-        margin-bottom: 12px;
-        background-image: url("splash/runner.png");
-        background-repeat: no-repeat;
-        background-size: contain;
-        background-position: center bottom;
-        transform-origin: 50% 100%;
-        animation: bob 0.36s ease-in-out infinite alternate;
+        width: 82px;
+        height: 82px;
+        margin-bottom: 16px;
+        color: var(--accent);
+        fill: currentColor;
+        stroke: none;
+        filter: drop-shadow(0 0 18px rgba(130, 219, 160, 0.38));
+        animation: mark-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
       }
 
-      .foot {
+      .logo path {
+        fill: currentColor;
+        stroke: none;
+      }
+
+      .name {
+        position: relative;
+        margin: 0;
+        font-size: 17px;
+        font-weight: 800;
+        letter-spacing: 4.2px;
+        text-transform: uppercase;
+        color: var(--text);
+        animation: rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.12s both;
+      }
+
+      .line {
+        position: relative;
+        width: 132px;
+        height: 1px;
+        margin: 10px 0 9px;
+        background: linear-gradient(90deg, transparent, var(--border), transparent);
+        animation: rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
+      }
+
+      .tagline {
+        position: relative;
+        font-size: 9px;
+        font-weight: 600;
+        letter-spacing: 2.9px;
+        text-transform: uppercase;
+        color: var(--muted);
+        animation: rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.22s both;
+      }
+
+      .load {
+        position: absolute;
+        left: 62px;
+        right: 62px;
+        bottom: 34px;
         display: flex;
-        align-items: center;
-        gap: 10px;
-        padding: 0 16px 12px;
+        flex-direction: column;
+        gap: 8px;
+        animation: rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.3s both;
       }
 
-      .foot b {
-        color: var(--navy);
-        font-size: 10px;
+      .load-label {
+        display: flex;
+        justify-content: space-between;
+        font-size: 8px;
+        font-weight: 700;
         letter-spacing: 2.2px;
-        white-space: nowrap;
+        text-transform: uppercase;
+        color: var(--muted);
       }
 
       .track {
-        flex: 1 1 auto;
-        height: 6px;
-        background: rgba(27, 77, 112, 0.16);
-        border-radius: 3px;
+        height: 4px;
+        border-radius: 999px;
+        background: var(--elevated);
         overflow: hidden;
       }
 
       .track i {
         display: block;
-        width: 100%;
+        width: 0;
         height: 100%;
-        background: linear-gradient(90deg, #f0cf63, #d9a92e);
-        transform-origin: left center;
-        animation: load 1.35s cubic-bezier(0.3, 0.8, 0.3, 1) both;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #4fae76, var(--accent));
+        box-shadow: 0 0 10px rgba(130, 219, 160, 0.55);
+        transition: width 0.14s linear;
       }
 
-      /* One drawing, moved like a sprint: a light bounce, and the floor shadow follows. */
-      @keyframes bob {
+      @keyframes mark-in {
         from {
-          transform: translateY(0) scaleY(1);
+          opacity: 0;
+          transform: translateY(8px) scale(0.86);
         }
         to {
-          transform: translateY(-7px) scaleY(1.015);
-        }
-      }
-
-      @keyframes shadow {
-        from {
-          transform: scaleX(1);
           opacity: 1;
-        }
-        to {
-          transform: scaleX(0.82);
-          opacity: 0.6;
+          transform: translateY(0) scale(1);
         }
       }
 
-      @keyframes streak {
+      @keyframes rise {
         from {
-          background-position-y: 0;
+          opacity: 0;
+          transform: translateY(7px);
         }
         to {
-          background-position-y: 38px;
-        }
-      }
-
-      @keyframes load {
-        from {
-          transform: scaleX(0);
-        }
-        to {
-          transform: scaleX(1);
+          opacity: 1;
+          transform: translateY(0);
         }
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .runner,
-        .streaks,
-        .shadow,
-        .track i {
+        .logo,
+        .name,
+        .line,
+        .tagline,
+        .load {
           animation: none;
+        }
+
+        .track i {
+          transition: none;
         }
       }
     </style>
   </head>
   <body>
     <div class="splash">
-      <div class="head">
-        <strong>VAULT-TEC</strong>
-        <span>PREPARED FOR THE FUTURE</span>
-      </div>
-      <div class="stage">
-        <div class="streaks"></div>
-        <div class="floor"></div>
-        <div class="shadow"></div>
-        <div class="runner"></div>
-      </div>
-      <div class="foot">
-        <b>VAULT MANAGER</b>
-        <div class="track"><i></i></div>
+      <div class="glow"></div>
+      <svg class="logo" viewBox="0 0 100 100" aria-hidden="true">
+        <path d="M50 6 93 31 50 56 7 31Z M50 19 29 31 50 43 71 31Z" fill-rule="evenodd" />
+        <path d="M7 43 50 68 93 43V56L50 81 7 56ZM7 64 50 89 93 64V77L50 102 7 77Z" transform="translate(0 -3) scale(1 .95)" />
+      </svg>
+      <h1 class="name">Vault-Tec Manager</h1>
+      <div class="line"></div>
+      <div class="tagline">Prepared For The Future</div>
+      <div class="load">
+        <div class="load-label">
+          <span>Loading</span>
+          <span id="pct">0%</span>
+        </div>
+        <div class="track"><i id="fill"></i></div>
       </div>
     </div>
+    <script>
+      const fill = document.getElementById("fill");
+      const pct = document.getElementById("pct");
+      let shown = 0;
+      let frame = 0;
+      let done = false;
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      function paint() {
+        const value = Math.round(shown);
+        fill.style.width = shown.toFixed(1) + "%";
+        pct.textContent = value + "%";
+      }
+
+      function step() {
+        if (done) return;
+        const target = 90;
+        shown += Math.max(0.3, (target - shown) * 0.05);
+        if (shown > target) shown = target;
+        paint();
+        frame = requestAnimationFrame(step);
+      }
+
+      if (reduce) {
+        shown = 90;
+        paint();
+      } else {
+        frame = requestAnimationFrame(step);
+      }
+
+      // The app window calls this as it shows, so the bar ends with the load.
+      window.finishLoad = function () {
+        return new Promise(function (resolve) {
+          done = true;
+          cancelAnimationFrame(frame);
+          shown = 100;
+          paint();
+          setTimeout(resolve, 260);
+        });
+      };
+    </script>
   </body>
 </html>

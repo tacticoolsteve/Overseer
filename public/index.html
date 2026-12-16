@@ -13,9 +13,11 @@
     <div class="app">
       <header class="titlebar" id="titlebar">
         <div class="title-left">
-          <span class="brand">
-            <span class="wordmark">VAULT-TEC</span>
-            <span class="tagline">Prepared For The Future</span>
+          <span class="brand" title="Vault-Tec Manager" aria-label="Vault-Tec Manager">
+            <svg class="brand-mark" viewBox="0 0 100 100" aria-hidden="true">
+              <path d="M50 6 93 31 50 56 7 31Z M50 19 29 31 50 43 71 31Z" fill-rule="evenodd" />
+              <path d="M7 43 50 68 93 43V56L50 81 7 56ZM7 64 50 89 93 64V77L50 102 7 77Z" transform="translate(0 -3) scale(1 .95)" />
+            </svg>
           </span>
           <span class="title-split"></span>
         </div>
@@ -277,35 +279,29 @@
                   </div>
 
                   <div class="card">
-                    <h2>Light</h2>
-                    <div class="look-row">
-                      <span class="look-label">Accents</span>
-                      <div class="swatches" id="set-light-accent"></div>
-                    </div>
-                    <div class="look-row">
-                      <span class="look-label">Surface</span>
-                      <div class="swatches" id="set-light-surface"></div>
-                    </div>
-                    <div class="look-row">
-                      <span class="look-label">Bars</span>
-                      <div class="swatches" id="set-light-bars"></div>
-                    </div>
+                    <h2>Theme</h2>
+                    <label class="field">
+                      <span class="row">
+                        <select id="set-theme-preset" class="theme-pick" aria-label="Theme">
+                          <option value="overseer">Overseer</option>
+                          <option value="vault-tec">Vault-Tec</option>
+                          <option value="nordic">Nordic</option>
+                          <option value="imperial">Imperial</option>
+                          <option value="constellation">Constellation</option>
+                          <option value="custom">Custom</option>
+                        </select>
+                      </span>
+                    </label>
                   </div>
 
-                  <div class="card">
-                    <h2>Dark</h2>
-                    <div class="look-row">
-                      <span class="look-label">Accents</span>
-                      <div class="swatches" id="set-dark-accent"></div>
-                    </div>
-                    <div class="look-row">
-                      <span class="look-label">Surface</span>
-                      <div class="swatches" id="set-dark-surface"></div>
-                    </div>
-                    <div class="look-row">
-                      <span class="look-label">Bars</span>
-                      <div class="swatches" id="set-dark-bars"></div>
-                    </div>
+                  <div class="card custom-card" id="custom-light-card" hidden>
+                    <h2>Custom Light</h2>
+                    <div class="color-rows" id="set-custom-light"></div>
+                  </div>
+
+                  <div class="card custom-card" id="custom-dark-card" hidden>
+                    <h2>Custom Dark</h2>
+                    <div class="color-rows" id="set-custom-dark"></div>
                   </div>
 
                   <div class="settings-reset">

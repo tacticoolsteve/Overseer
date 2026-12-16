@@ -2,6 +2,16 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 
+export type Palette = {
+  background: string;
+  surface: string;
+  elevated: string;
+  accent: string;
+  text: string;
+  mutedText: string;
+  border: string;
+};
+
 export type Settings = {
   gameDir: string;
   dataDir: string;
@@ -10,16 +20,35 @@ export type Settings = {
   updateFeed: string;
   nexusApiKey: string;
   theme: string;
+  themePreset: string;
   scale: number;
-  lightAccent: string;
-  darkAccent: string;
-  lightSurface: string;
-  darkSurface: string;
   rowSize: string;
-  lightBars: string;
-  darkBars: string;
+  customLight: Palette;
+  customDark: Palette;
   fomodAutoPick: boolean;
 };
+
+export const OVERSEER_LIGHT: Palette = {
+  background: "#f1f5f2",
+  surface: "#ffffff",
+  elevated: "#e3ebe5",
+  accent: "#287a48",
+  text: "#192820",
+  mutedText: "#617369",
+  border: "#cbd9cf",
+};
+
+export const OVERSEER_DARK: Palette = {
+  background: "#101512",
+  surface: "#19221d",
+  elevated: "#243129",
+  accent: "#82dba0",
+  text: "#e4eae6",
+  mutedText: "#a0b0a5",
+  border: "#304239",
+};
+
+export const THEME_PRESETS = ["overseer", "vault-tec", "nordic", "imperial", "constellation", "custom"];
 
 /** A colour in #rrggbb form, or the fallback. */
 function hexOr(value: unknown, fallback: string): string {
@@ -98,14 +127,11 @@ export function emptySettings(): Settings {
     updateFeed: "",
     nexusApiKey: "",
     theme: "light",
+    themePreset: "overseer",
     scale: 100,
-    lightAccent: "#f4c644",
-    darkAccent: "#5bff9b",
-    lightSurface: "sand",
-    darkSurface: "green",
     rowSize: "normal",
-    lightBars: "vault",
-    darkBars: "pip",
+    customLight: { ...OVERSEER_LIGHT },
+    customDark: { ...OVERSEER_DARK },
     fomodAutoPick: false,
   };
 }
@@ -116,44 +142,18 @@ function pickOr(value: unknown, list: string[], fallback: string): string {
   return list.includes(text) ? text : fallback;
 }
 
-/** The bar colours of 0.21.1 and older, under their new names. */
-const BAR_ALIAS: Record<string, string> = {
-  slate: "steel",
-  forest: "rad",
-  plum: "violet",
-  rust: "amber",
-  black: "pip",
-  teal: "cyan",
-};
-
-const LIGHT_BARS = ["amber", "vault", "rad", "crimson", "violet", "steel", "bone"];
-const DARK_BARS = ["pip", "amber", "cyan", "magenta", "orange", "red", "void"];
-
-function barOr(value: unknown, list: string[], fallback: string): string {
-  const text = String(value ?? "").trim().toLowerCase();
-  return pickOr(BAR_ALIAS[text] ?? text, list, fallback);
-}
-
-/** The surface picks. Each one follows a bar colour of its theme. */
-const LIGHT_SURFACES = ["amber", "blue", "green", "crimson", "violet", "steel", "sand"];
-const DARK_SURFACES = ["green", "amber", "cyan", "magenta", "orange", "red", "black"];
-
-/** The surface names of 0.21.6 and older, under their new names. */
-const SURFACE_ALIAS: Record<string, string> = {
-  cream: "amber",
-  white: "sand",
-  ash: "steel",
-  slate: "steel",
-  moss: "green",
-  charcoal: "black",
-  navy: "cyan",
-  wine: "red",
-  umber: "amber",
-};
-
-function surfaceOr(value: unknown, list: string[], fallback: string): string {
-  const text = String(value ?? "").trim().toLowerCase();
-  return pickOr(SURFACE_ALIAS[text] ?? text, list, fallback);
+/** A custom palette with every colour checked; missing keys come from the fallback. */
+function paletteOr(value: unknown, fallback: Palette): Palette {
+  const raw = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  return {
+    background: hexOr(raw.background, fallback.background),
+    surface: hexOr(raw.surface, fallback.surface),
+    elevated: hexOr(raw.elevated, fallback.elevated),
+    accent: hexOr(raw.accent, fallback.accent),
+    text: hexOr(raw.text, fallback.text),
+    mutedText: hexOr(raw.mutedText, fallback.mutedText),
+    border: hexOr(raw.border, fallback.border),
+  };
 }
 
 export function loadSettings(root = appRoot()): Settings {
@@ -170,14 +170,11 @@ export function loadSettings(root = appRoot()): Settings {
       updateFeed: String(raw.updateFeed ?? ""),
       nexusApiKey: String(raw.nexusApiKey ?? ""),
       theme: raw.theme === "dark" ? "dark" : "light",
+      themePreset: pickOr(raw.themePreset, THEME_PRESETS, fallback.themePreset),
       scale: scaleOr(raw.scale, fallback.scale),
-      lightAccent: hexOr(raw.lightAccent, fallback.lightAccent),
-      darkAccent: hexOr(raw.darkAccent, fallback.darkAccent),
-      lightSurface: surfaceOr(raw.lightSurface, LIGHT_SURFACES, fallback.lightSurface),
-      darkSurface: surfaceOr(raw.darkSurface, DARK_SURFACES, fallback.darkSurface),
       rowSize: pickOr(raw.rowSize, ["compact", "normal", "roomy"], fallback.rowSize),
-      lightBars: barOr(raw.lightBars, LIGHT_BARS, fallback.lightBars),
-      darkBars: barOr(raw.darkBars, DARK_BARS, fallback.darkBars),
+      customLight: paletteOr(raw.customLight, fallback.customLight),
+      customDark: paletteOr(raw.customDark, fallback.customDark),
       fomodAutoPick: raw.fomodAutoPick === true,
     };
   } catch {
@@ -195,14 +192,11 @@ export function saveSettings(root: string, input: Partial<Settings>): Settings {
     updateFeed: String(input.updateFeed ?? current.updateFeed ?? "").trim(),
     nexusApiKey: String(input.nexusApiKey ?? current.nexusApiKey ?? "").trim(),
     theme: String(input.theme ?? current.theme ?? "light").trim() === "dark" ? "dark" : "light",
+    themePreset: pickOr(input.themePreset ?? current.themePreset, THEME_PRESETS, "overseer"),
     scale: scaleOr(input.scale ?? current.scale, 100),
-    lightAccent: hexOr(input.lightAccent ?? current.lightAccent, "#f4c644"),
-    darkAccent: hexOr(input.darkAccent ?? current.darkAccent, "#5bff9b"),
-    lightSurface: surfaceOr(input.lightSurface ?? current.lightSurface, LIGHT_SURFACES, "sand"),
-    darkSurface: surfaceOr(input.darkSurface ?? current.darkSurface, DARK_SURFACES, "green"),
     rowSize: pickOr(input.rowSize ?? current.rowSize, ["compact", "normal", "roomy"], "normal"),
-    lightBars: barOr(input.lightBars ?? current.lightBars, LIGHT_BARS, "vault"),
-    darkBars: barOr(input.darkBars ?? current.darkBars, DARK_BARS, "pip"),
+    customLight: paletteOr(input.customLight ?? current.customLight, current.customLight),
+    customDark: paletteOr(input.customDark ?? current.customDark, current.customDark),
     fomodAutoPick: input.fomodAutoPick === undefined ? current.fomodAutoPick : Boolean(input.fomodAutoPick),
   };
   // A picked game folder is enough: Data follows from it.

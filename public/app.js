@@ -24,223 +24,51 @@ async function api(channel, payload) {
 
 // ---------- look ----------
 
-// Each theme has its own accent colours. The pick sits in Settings.
-const ACCENTS = {
-  light: [
-    { hex: "#f4c644", name: "Amber" },
-    { hex: "#2d6e9d", name: "Vault Blue" },
-    { hex: "#3f8f5c", name: "Rad Green" },
-    { hex: "#c94a3c", name: "Crimson" },
-    { hex: "#7a5aa8", name: "Violet" },
-    { hex: "#4f7d8c", name: "Steel" },
-    { hex: "#f2ead8", name: "Bone" },
-  ],
-  dark: [
-    { hex: "#5bff9b", name: "Pip Green" },
-    { hex: "#ffd233", name: "Amber" },
-    { hex: "#4de3ff", name: "Cyan" },
-    { hex: "#ff6bd6", name: "Magenta" },
-    { hex: "#ff9a3c", name: "Orange" },
-    { hex: "#ff6b6b", name: "Red" },
-    { hex: "#2f3a36", name: "Coal" },
-  ],
-};
+// The theme names. Each preset has a Light and a Dark palette in style.css.
+// Custom uses the colours saved in the settings file.
+const THEME_PRESETS = [
+  { id: "overseer", name: "Overseer" },
+  { id: "vault-tec", name: "Vault-Tec" },
+  { id: "nordic", name: "Nordic" },
+  { id: "imperial", name: "Imperial" },
+  { id: "constellation", name: "Constellation" },
+  { id: "custom", name: "Custom" },
+];
 
-// Each theme also picks the tone of its surfaces.
-const SURFACES = {
-  light: [
-    { id: "amber", name: "Amber" },
-    { id: "blue", name: "Vault Blue" },
-    { id: "green", name: "Rad Green" },
-    { id: "crimson", name: "Crimson" },
-    { id: "violet", name: "Violet" },
-    { id: "steel", name: "Steel" },
-    { id: "sand", name: "Sand" },
-  ],
-  dark: [
-    { id: "green", name: "Pip Green" },
-    { id: "amber", name: "Amber" },
-    { id: "cyan", name: "Cyan" },
-    { id: "magenta", name: "Magenta" },
-    { id: "orange", name: "Orange" },
-    { id: "red", name: "Red" },
-    { id: "black", name: "Black" },
-  ],
-};
+// The seven colours of a palette, in the order the editor shows them.
+const PALETTE_KEYS = [
+  { key: "background", css: "--background", label: "Background" },
+  { key: "surface", css: "--surface", label: "Surface" },
+  { key: "elevated", css: "--elevated", label: "Elevated" },
+  { key: "accent", css: "--accent", label: "Accent" },
+  { key: "text", css: "--text", label: "Text" },
+  { key: "mutedText", css: "--muted-text", label: "Muted Text" },
+  { key: "border", css: "--border", label: "Border" },
+];
 
-// The base tone of each surface pick. The bar colour tints these tones, so a
-// bar pick repaints the panels, the lines and the fields.
-const SURFACE_TONES = {
+// A custom palette starts as the Overseer palette, the same as a new install.
+const DEFAULT_CUSTOM = {
   light: {
-    amber: {
-      bg: "#e4d3a6",
-      deep: "#d6c28d",
-      panel: "#f6efdc",
-      panel2: "#ede1c4",
-      panel3: "#ddcda4",
-      line: "#bca87a",
-      lineSoft: "#d8c8a0",
-      field: "#fffcf0",
-    },
-    blue: {
-      bg: "#bfd0de",
-      deep: "#aec3d5",
-      panel: "#e9f1f8",
-      panel2: "#d8e4f0",
-      panel3: "#c4d5e5",
-      line: "#94aabd",
-      lineSoft: "#b9cbd9",
-      field: "#f7fbff",
-    },
-    green: {
-      bg: "#bfdec9",
-      deep: "#aed2ba",
-      panel: "#eaf5ee",
-      panel2: "#dceee2",
-      panel3: "#c7dfd0",
-      line: "#8fb09a",
-      lineSoft: "#b8d3c1",
-      field: "#f8fdf9",
-    },
-    crimson: {
-      bg: "#e0c5c2",
-      deep: "#d2b3af",
-      panel: "#f8efed",
-      panel2: "#efe0dd",
-      panel3: "#e1cbc8",
-      line: "#bda19c",
-      lineSoft: "#d9c2be",
-      field: "#fffaf9",
-    },
-    violet: {
-      bg: "#d4cbdf",
-      deep: "#c4b8d3",
-      panel: "#f2eefa",
-      panel2: "#e6dff2",
-      panel3: "#d4cae4",
-      line: "#ada0c1",
-      lineSoft: "#cac0da",
-      field: "#fcfaff",
-    },
-    steel: {
-      bg: "#c8d8dc",
-      deep: "#b6c8cd",
-      panel: "#eaf2f4",
-      panel2: "#dbe7ea",
-      panel3: "#c8d9dd",
-      line: "#9ab0b5",
-      lineSoft: "#bccfd3",
-      field: "#f9fdfe",
-    },
-    sand: {
-      bg: "#e2dac6",
-      deep: "#d4cab3",
-      panel: "#f5f0e4",
-      panel2: "#ebe3d3",
-      panel3: "#dcd0bb",
-      line: "#b9ac91",
-      lineSoft: "#d5cbb9",
-      field: "#fffcf6",
-    },
+    background: "#f1f5f2",
+    surface: "#ffffff",
+    elevated: "#e3ebe5",
+    accent: "#287a48",
+    text: "#192820",
+    mutedText: "#617369",
+    border: "#cbd9cf",
   },
   dark: {
-    green: {
-      bg: "#07090a",
-      deep: "#050807",
-      panel: "#0e1512",
-      panel2: "#141d18",
-      panel3: "#1b2a21",
-      line: "#27402f",
-      lineSoft: "#1c2f24",
-      field: "#141d18",
-    },
-    black: {
-      bg: "#000000",
-      deep: "#000000",
-      panel: "#080808",
-      panel2: "#0d0d0d",
-      panel3: "#121212",
-      line: "#1d1d1d",
-      lineSoft: "#161616",
-      field: "#0d0d0d",
-    },
-    amber: {
-      bg: "#0b0803",
-      deep: "#080603",
-      panel: "#171309",
-      panel2: "#201a0d",
-      panel3: "#2b2312",
-      line: "#4a3b1d",
-      lineSoft: "#33280f",
-      field: "#201a0d",
-    },
-    cyan: {
-      bg: "#050a0b",
-      deep: "#040809",
-      panel: "#0a1416",
-      panel2: "#0f1d20",
-      panel3: "#15282c",
-      line: "#24444a",
-      lineSoft: "#183034",
-      field: "#0f1d20",
-    },
-    magenta: {
-      bg: "#0a0509",
-      deep: "#070407",
-      panel: "#150a15",
-      panel2: "#1d0f1d",
-      panel3: "#281428",
-      line: "#472447",
-      lineSoft: "#33192f",
-      field: "#1d0f1d",
-    },
-    orange: {
-      bg: "#0b0704",
-      deep: "#080503",
-      panel: "#170e08",
-      panel2: "#20140b",
-      panel3: "#2b1c10",
-      line: "#4a2c18",
-      lineSoft: "#33200f",
-      field: "#20140b",
-    },
-    red: {
-      bg: "#0b0607",
-      deep: "#070404",
-      panel: "#150a0a",
-      panel2: "#1e0e0e",
-      panel3: "#291414",
-      line: "#482323",
-      lineSoft: "#331a1a",
-      field: "#1e0e0e",
-    },
+    background: "#101512",
+    surface: "#19221d",
+    elevated: "#243129",
+    accent: "#82dba0",
+    text: "#e4eae6",
+    mutedText: "#a0b0a5",
+    border: "#304239",
   },
 };
 
 const ROW_SIZES = ["compact", "normal", "roomy"];
-
-// The colour of the sidebar, the title bar and the pane heads, per theme.
-// The names follow the accents, so each theme has one set of six colours.
-const BARS = {
-  light: [
-    { id: "amber", name: "Amber", top: "#6f5413", bottom: "#4d3a0c" },
-    { id: "vault", name: "Vault Blue", top: "#20577f", bottom: "#173f60" },
-    { id: "rad", name: "Rad Green", top: "#26553a", bottom: "#183a26" },
-    { id: "crimson", name: "Crimson", top: "#5d2a24", bottom: "#401c18" },
-    { id: "violet", name: "Violet", top: "#4b3059", bottom: "#33203e" },
-    { id: "steel", name: "Steel", top: "#274a55", bottom: "#173039" },
-    { id: "bone", name: "Bone", top: "#f2ebdc", bottom: "#dcd3c0" },
-  ],
-  dark: [
-    { id: "pip", name: "Pip Green", top: "#14301f", bottom: "#0a1a11" },
-    { id: "amber", name: "Amber", top: "#4a3a10", bottom: "#2e240a" },
-    { id: "cyan", name: "Cyan", top: "#123f46", bottom: "#0a2b30" },
-    { id: "magenta", name: "Magenta", top: "#3a1e33", bottom: "#25131f" },
-    { id: "orange", name: "Orange", top: "#4a2a12", bottom: "#2d180a" },
-    { id: "red", name: "Red", top: "#3d1c1c", bottom: "#261111" },
-    { id: "void", name: "Void", top: "#0a0b0b", bottom: "#000000" },
-  ],
-};
 
 function pickOf(value, list, fallback) {
   const text = String(value ?? "").toLowerCase();
@@ -259,15 +87,16 @@ function rgbOf(hex) {
   return [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
 }
 
-function mixHex(hex, other, amount) {
+/** Two hex colours mixed into one hex colour. */
+function blendHex(hex, other, amount) {
   const a = rgbOf(hex);
   const b = rgbOf(other);
   const list = a.map((one, at) => Math.round(one + (b[at] - one) * amount));
-  return `rgb(${list.join(", ")})`;
+  return `#${list.map((one) => Math.min(255, Math.max(0, one)).toString(16).padStart(2, "0")).join("")}`;
 }
 
-const tintHex = (hex, amount) => mixHex(hex, "#ffffff", amount);
-const shadeHex = (hex, amount) => mixHex(hex, "#000000", amount);
+const tintHex = (hex, amount) => blendHex(hex, "#ffffff", amount);
+const shadeHex = (hex, amount) => blendHex(hex, "#000000", amount);
 const alphaHex = (hex, alpha) => `rgba(${rgbOf(hex).join(", ")}, ${alpha})`;
 
 /** Dark ink reads on a bright accent, light ink on a deep one. */
@@ -276,76 +105,91 @@ function inkFor(hex) {
   return 0.299 * red + 0.587 * green + 0.114 * blue > 150 ? "#101a14" : "#f6fff9";
 }
 
-/** The ink for a blend of two colours, such as a pale tint. */
-function inkOfMix(hex, other, amount) {
-  const a = rgbOf(hex);
-  const b = rgbOf(other);
-  const list = a.map((one, at) => Math.round(one + (b[at] - one) * amount));
-  const code = `#${list.map((one) => one.toString(16).padStart(2, "0")).join("")}`;
-  return inkFor(code);
-}
-
-/** The accent of the theme in use, and the tints that go with it. */
+/** The accent of the theme in use, and every tone the window paints with it. */
 function applyLook() {
   const settings = state.data?.settings ?? {};
-  const accent = hexOf(
-    themeDark ? settings.darkAccent : settings.lightAccent,
-    themeDark ? ACCENTS.dark[0].hex : ACCENTS.light[0].hex,
-  );
-  const root = document.documentElement.style;
-  root.setProperty("--amber", accent);
-  root.setProperty("--amber-dim", alphaHex(accent, themeDark ? 0.14 : 0.2));
-  root.setProperty("--accent-soft", tintHex(accent, 0.42));
-  root.setProperty("--accent-deep", shadeHex(accent, 0.12));
-  root.setProperty("--accent-line", shadeHex(accent, 0.24));
-  root.setProperty("--accent-ink", inkFor(accent));
-  // The primary button lifts off the surface on every accent, so it never
-  // sinks into a panel of the same colour.
-  root.setProperty("--accent-btn-top", tintHex(accent, themeDark ? 0.55 : 0.5));
-  root.setProperty("--accent-glow", alphaHex(accent, themeDark ? 0.45 : 0.3));
-  // Ink for the pale tint the picked items sit on.
-  root.setProperty("--accent-on", inkOfMix(accent, "#ffffff", 0.45));
-  // Tints of the accent, so a hover, a picked row and a border all follow it.
-  root.setProperty("--tint-08", alphaHex(accent, themeDark ? 0.08 : 0.1));
-  root.setProperty("--tint-12", alphaHex(accent, themeDark ? 0.12 : 0.16));
-  root.setProperty("--tint-18", alphaHex(accent, themeDark ? 0.18 : 0.24));
-  root.setProperty("--tint-35", alphaHex(accent, themeDark ? 0.35 : 0.42));
-  root.setProperty("--tint-70", alphaHex(accent, themeDark ? 0.7 : 0.75));
   const html = document.documentElement;
-  // A deep accent needs a lifted box behind it, so its own words stay readable.
-  html.dataset.accentTone = inkFor(accent) === "#101a14" ? "bright" : "deep";
-  html.dataset.surface = themeDark
-    ? pickOf(settings.darkSurface, SURFACES.dark.map((one) => one.id), "green")
-    : pickOf(settings.lightSurface, SURFACES.light.map((one) => one.id), "sand");
-  html.dataset.rows = pickOf(settings.rowSize, ROW_SIZES, "normal");
-  html.dataset.bars = themeDark
-    ? pickOf(settings.darkBars, BARS.dark.map((one) => one.id), "pip")
-    : pickOf(settings.lightBars, BARS.light.map((one) => one.id), "vault");
+  const root = html.style;
+  const dark = themeDark;
+  html.dataset.mode = dark ? "dark" : "light";
+  const preset = THEME_PRESETS.some((one) => one.id === settings.themePreset)
+    ? settings.themePreset
+    : "overseer";
+  html.dataset.theme = preset;
 
-  // The bar colour tints the surfaces, so one pick repaints the whole window.
-  const tones = SURFACE_TONES[themeDark ? "dark" : "light"];
-  const bars = BARS[themeDark ? "dark" : "light"];
-  const bar = bars.find((one) => one.id === html.dataset.bars) ?? bars[0];
-  const tone = tones[html.dataset.surface] ?? Object.values(tones)[0];
-  const tint = themeDark ? 0.16 : 0.05;
-  const edge = themeDark ? 0.45 : 0.2;
-  root.setProperty("--bar-top", bar.top);
-  root.setProperty("--bar-bottom", bar.bottom);
-  root.setProperty("--bg", mixHex(tone.bg, bar.bottom, tint));
-  root.setProperty("--bg-deep", mixHex(tone.deep, bar.bottom, tint));
-  root.setProperty("--panel", mixHex(tone.panel, bar.bottom, tint));
-  root.setProperty("--panel-top", mixHex(tone.panel, bar.top, tint * 0.8));
-  root.setProperty("--panel-2", mixHex(tone.panel2, bar.top, tint));
-  root.setProperty("--panel-3", mixHex(tone.panel3, bar.top, tint * 1.2));
-  root.setProperty("--line", mixHex(tone.line, bar.top, edge));
-  root.setProperty("--line-soft", mixHex(tone.lineSoft, bar.bottom, edge));
-  root.setProperty("--field", mixHex(tone.field, bar.top, tint));
+  let tokens = null;
+  if (preset === "custom") {
+    const picked = (dark ? settings.customDark : settings.customLight) ?? {};
+    tokens = {};
+    for (const one of PALETTE_KEYS) {
+      const value = hexOf(picked[one.key], DEFAULT_CUSTOM[dark ? "dark" : "light"][one.key]);
+      root.setProperty(one.css, value);
+      tokens[one.key] = value;
+    }
+  } else {
+    // A preset takes its colours from style.css.
+    for (const one of PALETTE_KEYS) root.removeProperty(one.css);
+  }
+  if (!tokens) {
+    const style = getComputedStyle(html);
+    tokens = {};
+    for (const one of PALETTE_KEYS) {
+      tokens[one.key] = hexOf(style.getPropertyValue(one.css).trim().toLowerCase(), "#000000");
+    }
+  }
+
+  const accent = tokens.accent;
+  const ink = inkFor(accent);
+  root.setProperty("--amber", accent);
+  root.setProperty("--amber-dim", alphaHex(accent, dark ? 0.16 : 0.12));
+  root.setProperty("--accent-soft", tintHex(accent, dark ? 0.3 : 0.82));
+  root.setProperty("--accent-deep", shadeHex(accent, 0.15));
+  root.setProperty("--accent-line", shadeHex(accent, 0.24));
+  root.setProperty("--accent-ink", ink);
+  root.setProperty(
+    "--accent-on",
+    inkFor(tintHex(accent, dark ? 0.3 : 0.82)),
+  );
+  root.setProperty(
+    "--accent-btn-top",
+    ink === "#101a14" ? tintHex(accent, 0.32) : tintHex(accent, 0.07),
+  );
+  root.setProperty("--accent-glow", alphaHex(accent, dark ? 0.4 : 0.26));
+  root.setProperty("--tint-08", alphaHex(accent, dark ? 0.08 : 0.1));
+  root.setProperty("--tint-12", alphaHex(accent, dark ? 0.12 : 0.16));
+  root.setProperty("--tint-18", alphaHex(accent, dark ? 0.18 : 0.24));
+  root.setProperty("--tint-35", alphaHex(accent, dark ? 0.35 : 0.42));
+  root.setProperty("--tint-70", alphaHex(accent, dark ? 0.7 : 0.75));
+
+  const { background, surface, elevated, border, text, mutedText } = tokens;
+  root.setProperty("--bg", background);
+  root.setProperty("--bg-deep", blendHex(background, border, dark ? 0.35 : 0.55));
+  root.setProperty("--panel", surface);
+  root.setProperty("--panel-top", surface);
+  root.setProperty("--panel-2", elevated);
+  root.setProperty("--panel-3", blendHex(elevated, text, dark ? 0.09 : 0.07));
+  root.setProperty("--line", border);
+  root.setProperty("--line-soft", blendHex(border, surface, dark ? 0.42 : 0.5));
+  root.setProperty("--field", dark ? elevated : surface);
+  root.setProperty("--rail", background);
+  root.setProperty("--bar", background);
+  root.setProperty("--text", text);
+  root.setProperty("--text-2", blendHex(text, mutedText, 0.45));
+  root.setProperty("--muted", mutedText);
+  root.setProperty("--cream", text);
+  root.setProperty("--blue-deep", shadeHex(accent, 0.15));
+  root.setProperty("--blue-soft", tintHex(accent, dark ? 0.3 : 0.82));
+  root.setProperty("--blue-dim", alphaHex(accent, dark ? 0.16 : 0.12));
+  // Colours that carry a meaning keep their own tone in every theme.
+  root.setProperty("--green", dark ? "#4ecf8b" : "#39845b");
+  root.setProperty("--red", dark ? "#ff6b6b" : "#bd493d");
+  html.dataset.rows = pickOf(settings.rowSize, ROW_SIZES, "normal");
 }
 
 // The moon shows in the light theme and the sun in the dark one. The choice
 // goes in the settings file, so it comes back after a restart.
 function applyTheme(dark) {
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  document.documentElement.dataset.mode = dark ? "dark" : "light";
   const button = $("theme-toggle");
   if (button) {
     const label = dark ? "Light Mode" : "Dark Mode";
@@ -2768,54 +2612,46 @@ $("btn-nexus-key").addEventListener("click", () =>
 
 // ---------- appearance ----------
 
-function buildSwatches() {
-  for (const theme of ["light", "dark"]) {
-    const accents = $(`set-${theme}-accent`);
-    if (accents) {
-      accents.innerHTML = ACCENTS[theme]
-        .map(
-          (one) =>
-            `<button class="swatch" data-accent="${one.hex}" title="${one.name}" aria-label="${one.name}"></button>`,
-        )
-        .join("");
-    }
-    const surfaces = $(`set-${theme}-surface`);
-    if (surfaces) {
-      surfaces.innerHTML = SURFACES[theme]
-        .map(
-          (one) =>
-            `<button class="swatch surface" data-surface="${one.id}" title="${one.name} Surface" aria-label="${one.name} Surface"></button>`,
-        )
-        .join("");
-    }
-  }
-  for (const theme of ["light", "dark"]) {
-    const bars = $(`set-${theme}-bars`);
-    if (bars) {
-      bars.innerHTML = BARS[theme]
-        .map(
-          (one) =>
-            `<button class="swatch bar" data-bar="${one.id}" title="${one.name}" aria-label="${one.name}"></button>`,
-        )
-        .join("");
-    }
+function buildCustomEditors() {
+  for (const mode of ["light", "dark"]) {
+    const box = $(`set-custom-${mode}`);
+    if (!box) continue;
+    box.innerHTML = PALETTE_KEYS.map(
+      (one) => `<label class="color-row">
+        <span class="color-name">${one.label}</span>
+        <input type="color" data-token="${one.key}" aria-label="${one.label} ${mode === "light" ? "Light" : "Dark"}" />
+        <span class="color-hex" data-hex="${mode}-${one.key}"></span>
+      </label>`,
+    ).join("");
   }
 }
 
 function paintAppearance() {
   const settings = state.data?.settings ?? {};
-  for (const theme of ["light", "dark"]) {
-    const picked = hexOf(theme === "dark" ? settings.darkAccent : settings.lightAccent, ACCENTS[theme][0].hex);
-    for (const dot of document.querySelectorAll(`#set-${theme}-accent .swatch`)) {
-      dot.classList.toggle("is-on", dot.dataset.accent.toLowerCase() === picked);
-    }
-    const surface = pickOf(
-      theme === "dark" ? settings.darkSurface : settings.lightSurface,
-      SURFACES[theme].map((one) => one.id),
-      theme === "dark" ? "green" : "sand",
-    );
-    for (const dot of document.querySelectorAll(`#set-${theme}-surface .swatch`)) {
-      dot.classList.toggle("is-on", dot.dataset.surface === surface);
+  const preset = THEME_PRESETS.some((one) => one.id === settings.themePreset)
+    ? settings.themePreset
+    : "overseer";
+  const pick = $("set-theme-preset");
+  if (pick && document.activeElement !== pick) pick.value = preset;
+  const custom = preset === "custom";
+  $("custom-light-card").hidden = !custom;
+  $("custom-dark-card").hidden = !custom;
+  // The card for the palette on the screen comes first, so its colours sit above the fold.
+  const lightCard = $("custom-light-card");
+  const darkCard = $("custom-dark-card");
+  const firstCard = document.documentElement.dataset.mode === "dark" ? darkCard : lightCard;
+  const secondCard = firstCard === darkCard ? lightCard : darkCard;
+  if (firstCard && secondCard && firstCard.nextElementSibling !== secondCard) {
+    firstCard.parentElement.insertBefore(firstCard, secondCard);
+  }
+  for (const mode of ["light", "dark"]) {
+    const palette = (mode === "dark" ? settings.customDark : settings.customLight) ?? {};
+    for (const one of PALETTE_KEYS) {
+      const input = document.querySelector(`#set-custom-${mode} input[data-token="${one.key}"]`);
+      const label = document.querySelector(`#set-custom-${mode} [data-hex="${mode}-${one.key}"]`);
+      const value = hexOf(palette[one.key], DEFAULT_CUSTOM[mode][one.key]);
+      if (input && document.activeElement !== input) input.value = value;
+      if (label) label.textContent = value.toUpperCase();
     }
   }
   const scale = Number(settings.scale) || 100;
@@ -2826,46 +2662,85 @@ function paintAppearance() {
   for (const one of document.querySelectorAll("#set-rows .seg")) {
     one.classList.toggle("is-on", one.dataset.rows === rows);
   }
-  for (const theme of ["light", "dark"]) {
-    const bars = pickOf(
-      theme === "dark" ? settings.darkBars : settings.lightBars,
-      BARS[theme].map((one) => one.id),
-      theme === "dark" ? "pip" : "vault",
-    );
-    for (const one of document.querySelectorAll(`#set-${theme}-bars .swatch`)) {
-      one.classList.toggle("is-on", one.dataset.bar === bars);
-    }
-  }
 }
 
-buildSwatches();
+buildCustomEditors();
 
-const SWATCH_GROUPS = [
-  { box: "set-light-accent", channel: "lightAccent", kind: "accent" },
-  { box: "set-dark-accent", channel: "darkAccent", kind: "accent" },
-  { box: "set-light-surface", channel: "lightSurface", kind: "surface" },
-  { box: "set-dark-surface", channel: "darkSurface", kind: "surface" },
-  { box: "set-light-bars", channel: "lightBars", kind: "bar" },
-  { box: "set-dark-bars", channel: "darkBars", kind: "bar" },
-];
+function samePalette(a, b) {
+  return PALETTE_KEYS.every((one) => hexOf(a?.[one.key], "") === hexOf(b?.[one.key], ""));
+}
 
-for (const group of SWATCH_GROUPS) {
-  $(group.box).addEventListener("click", async (event) => {
-    const dot = event.target.closest(".swatch");
-    if (!dot) return;
-    const value =
-      group.kind === "accent"
-        ? dot.dataset.accent
-        : group.kind === "surface"
-          ? dot.dataset.surface
-          : dot.dataset.bar;
-    try {
-      const result = await api("look", { [group.channel]: value });
-      state.data = result;
-      render();
-    } catch (error) {
-      toast(error.message, true);
+/** Read a preset palette straight from style.css. */
+function readPresetPalette(preset, mode) {
+  const html = document.documentElement;
+  const keepTheme = html.dataset.theme;
+  const keepMode = html.dataset.mode;
+  const saved = PALETTE_KEYS.map((one) => [one.css, html.style.getPropertyValue(one.css)]);
+  for (const one of PALETTE_KEYS) html.style.removeProperty(one.css);
+  html.dataset.theme = preset;
+  html.dataset.mode = mode;
+  const style = getComputedStyle(html);
+  const palette = {};
+  for (const one of PALETTE_KEYS) {
+    palette[one.key] = hexOf(
+      style.getPropertyValue(one.css).trim().toLowerCase(),
+      DEFAULT_CUSTOM[mode][one.key],
+    );
+  }
+  for (const [name, value] of saved) if (value) html.style.setProperty(name, value);
+  html.dataset.theme = keepTheme;
+  html.dataset.mode = keepMode;
+  return palette;
+}
+
+$("set-theme-preset").addEventListener("change", async (event) => {
+  const preset = event.target.value;
+  try {
+    const current = state.data?.settings ?? {};
+    const payload = { themePreset: preset };
+    // The first switch to Custom starts from the preset on the screen.
+    if (
+      preset === "custom" &&
+      current.themePreset &&
+      current.themePreset !== "custom" &&
+      current.themePreset !== "overseer" &&
+      samePalette(current.customLight, DEFAULT_CUSTOM.light) &&
+      samePalette(current.customDark, DEFAULT_CUSTOM.dark)
+    ) {
+      payload.customLight = readPresetPalette(current.themePreset, "light");
+      payload.customDark = readPresetPalette(current.themePreset, "dark");
     }
+    const result = await api("look", payload);
+    state.data = result;
+    render();
+  } catch (error) {
+    toast(error.message, true);
+    event.target.blur?.();
+    renderSettings();
+  }
+});
+
+const customTimers = { light: null, dark: null };
+for (const mode of ["light", "dark"]) {
+  const box = $(`set-custom-${mode}`);
+  box.addEventListener("input", (event) => {
+    const input = event.target.closest("input[data-token]");
+    if (!input) return;
+    const label = box.querySelector(`[data-hex="${mode}-${input.dataset.token}"]`);
+    if (label) label.textContent = input.value.toUpperCase();
+    const channel = mode === "dark" ? "customDark" : "customLight";
+    clearTimeout(customTimers[mode]);
+    customTimers[mode] = setTimeout(async () => {
+      try {
+        const result = await api("look", { [channel]: { [input.dataset.token]: input.value } });
+        state.data = result;
+        applyLook();
+      } catch (error) {
+        toast(error.message, true);
+        input.blur();
+        renderSettings();
+      }
+    }, 160);
   });
 }
 

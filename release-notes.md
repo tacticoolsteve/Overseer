@@ -1,3 +1,25 @@
+# 0.24.0
+
+## Mods
+- A mod lower in the list wins a shared file now, because it loads last. Before, the top mod won.
+- The + and - marks, the row colours, the Conflicts window and the Mod Conflicts window follow the same order as plugins.
+- Launch Game mounts the mods in that order too, so the bottom mod wins in the game. Files in a mod .root folder follow the same order.
+
+## Appearance
+- The Appearance tab has a Theme list with five presets: Overseer, Vault-Tec, Nordic, Imperial and Constellation. Each preset has a Light and a Dark palette.
+- Pick Custom in the Theme list to set the seven colours of the Light palette and the Dark palette yourself.
+- The first pick of Custom starts from the preset on the screen.
+- The title bar, the rail, the panes, the dialogs and the buttons take the colours of the picked theme.
+- The old Accents, Surface and Bars picks are gone. The Theme list replaces them.
+- Reset To Default sets the Overseer preset, the Normal scale and the Normal rows.
+
+## Logo
+- The title bar shows the new logo at the left in the accent colour. The old wordmark and tagline are gone from the bar.
+- The start window shows the logo, the Vault-Tec Manager name, the Prepared For The Future tagline and a loading bar that fills as the app loads.
+
+## Keep
+- A good version, a warning and an old version keep their own colour in every theme.
+
 # 0.23.0
 
 ## Mods
