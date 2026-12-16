@@ -1,3 +1,18 @@
+# 0.22.1
+
+## Mods
+- A mod that wins a file against the picked mod is green again in the dark theme, as it is in the light theme. Before, it took the accent colour.
+- Hover on mods, plugins and downloads uses the light surface tone now, as the game files do. Before, it used one fixed paper colour that looked wrong on other themes.
+
+## Settings
+- The General tab has a gear icon now, so it no longer shares the sun with the theme switch.
+- The FOMOD card is called FOMOD.
+- The switch is called Remember Installation Choices.
+- A remembered FOMOD option shows its accent edge and fill with no Kept label.
+
+## Pages
+- Downloads and Settings slide up into place from below. Before, they slid down from above and covered the strip under the title bar for a moment.
+
 # 0.22.0
 
 ## Launch

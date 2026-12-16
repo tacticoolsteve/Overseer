@@ -632,6 +632,8 @@ main {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
+  /* A page that slides in is cut at the edge of the work area. */
+  overflow: hidden;
 }
 
 .view {
@@ -1878,7 +1880,7 @@ main {
 }
 
 .row-item:hover {
-  background: #e5d8bc;
+  background: var(--panel-2);
 }
 
 .row-item.off .name {
@@ -2257,8 +2259,8 @@ input:focus, select:focus {
 }
 
 .downloads li:hover {
-  background: #fffdf7;
-  border-color: #bba77f;
+  background: var(--panel-2);
+  border-color: var(--line);
 }
 
 .downloads li.is-selected {
@@ -3410,9 +3412,9 @@ html[data-theme="dark"] .drag-ghost {
 }
 
 html[data-theme="dark"] .row-item.wins-file {
-  background: var(--tint-18);
-  border-color: var(--tint-35);
-  box-shadow: inset 2px 0 0 var(--amber);
+  background: rgba(78, 207, 139, 0.14);
+  border-color: rgba(78, 207, 139, 0.42);
+  box-shadow: inset 2px 0 0 var(--green);
 }
 
 html[data-theme="dark"] .row-item.loses-file {
@@ -3964,8 +3966,8 @@ html[data-theme="dark"] .settings-page {
 }
 
 #download-list li:hover {
-  background: #fffaf0;
-  border-color: #d6c7a8;
+  background: var(--panel-2);
+  border-color: var(--line-soft);
   box-shadow: none;
 }
 
@@ -5262,7 +5264,7 @@ html[data-theme="dark"][data-accent-tone="deep"] .wordmark {
 /* ---------- kept FOMOD options ---------- */
 
 /* An option picked last time takes the accent edge and a soft fill in both
-   themes, plus a Kept chip after its name. */
+   themes. */
 html[data-theme][data-surface] .fomod-option.is-kept {
   background: var(--tint-12);
   border-color: var(--accent-line);
@@ -5271,25 +5273,4 @@ html[data-theme][data-surface] .fomod-option.is-kept {
 
 html[data-theme][data-surface] .fomod-option.is-kept:hover {
   background: var(--tint-18);
-}
-
-html[data-theme][data-surface] .fomod-option .fomod-kept {
-  display: inline-block;
-  margin-left: 7px;
-  padding: 1px 7px;
-  border: 1px solid var(--accent-line);
-  border-radius: 999px;
-  background: var(--amber);
-  color: var(--accent-ink);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.8px;
-  text-transform: uppercase;
-  vertical-align: 1px;
-}
-
-html[data-theme][data-accent-tone="deep"] .fomod-option .fomod-kept {
-  background: var(--accent-soft);
-  border-color: var(--accent-line);
-  color: var(--accent-ink);
 }

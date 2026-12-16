@@ -1578,7 +1578,7 @@ function installOptions(plan, picks = [], autoTick = false) {
                   return `<label class="fomod-option${option.disabled ? " is-off" : ""}${option.kept ? " is-kept" : ""}">
                     <input type="${one ? "radio" : "checkbox"}" name="fomod-${stepIndex}-${groupIndex}" value="${escapeHtml(option.id)}"${checked ? " checked" : ""}${option.disabled ? " disabled" : ""} />
                     <span class="fomod-text">
-                      <span class="fomod-name">${escapeHtml(option.name)}${option.kept ? '<span class="fomod-kept">Kept</span>' : ""}</span>
+                      <span class="fomod-name">${escapeHtml(option.name)}</span>
                       ${option.description ? `<span class="fomod-desc">${escapeHtml(option.description)}</span>` : ""}
                     </span>
                   </label>`;
@@ -2623,7 +2623,7 @@ $("name-ok").addEventListener("click", async () => {
 
 // ---------- views ----------
 
-// The rail order. A page below slides down, a page above slides up.
+// The rail order. A page below slides up into place, a page above slides down.
 const VIEW_ORDER = ["mods", "downloads", "settings"];
 
 function showView(name) {
@@ -2637,7 +2637,7 @@ function showView(name) {
     const on = view.id === `view-${name}`;
     view.classList.toggle("is-on", on);
     view.classList.remove("enter-bottom");
-    if (on && from >= 0 && to >= 0 && to < from) view.classList.add("enter-bottom");
+    if (on && from >= 0 && to >= 0 && to > from) view.classList.add("enter-bottom");
   });
 }
 
