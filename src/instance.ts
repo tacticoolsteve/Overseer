@@ -124,7 +124,7 @@ const BAR_ALIAS: Record<string, string> = {
   teal: "cyan",
 };
 
-const LIGHT_BARS = ["vault", "amber", "rad", "crimson", "violet", "steel", "bone"];
+const LIGHT_BARS = ["amber", "vault", "rad", "crimson", "violet", "steel", "bone"];
 const DARK_BARS = ["pip", "amber", "cyan", "magenta", "orange", "red", "void"];
 
 function barOr(value: unknown, list: string[], fallback: string): string {
@@ -133,7 +133,7 @@ function barOr(value: unknown, list: string[], fallback: string): string {
 }
 
 /** The surface picks. Each one follows a bar colour of its theme. */
-const LIGHT_SURFACES = ["sand", "blue", "amber", "green", "crimson", "violet", "steel"];
+const LIGHT_SURFACES = ["amber", "blue", "green", "crimson", "violet", "steel", "sand"];
 const DARK_SURFACES = ["green", "amber", "cyan", "magenta", "orange", "red", "black"];
 
 /** The surface names of 0.21.6 and older, under their new names. */

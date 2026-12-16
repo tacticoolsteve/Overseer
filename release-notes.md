@@ -1,3 +1,10 @@
+# 0.21.10
+
+## Settings
+- The Light picks line up in columns now. Each column is one colour: Amber, Vault Blue, Rad Green, Crimson, Violet, Steel and Bone.
+- Each Light surface takes a clearer tint of its colour, so the seven surfaces look different from one another.
+- The Steel bar is a deep teal now, so it matches the Steel accent and the Steel surface.
+
 # 0.21.9
 
 ## Settings

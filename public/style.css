@@ -1642,14 +1642,14 @@ main {
    ========================================================= */
 
 :root {
-  --bg: #d8c9aa;
+  --bg: #e2dac6;
   --rail: #173f60;
   --bar: #173f60;
-  --panel: #f3e8d1;
-  --panel-2: #e9dbc0;
-  --panel-3: #d9c7a4;
-  --line: #b8a47e;
-  --line-soft: #d6c7a8;
+  --panel: #f5f0e4;
+  --panel-2: #ebe3d3;
+  --panel-3: #dcd0bb;
+  --line: #b9ac91;
+  --line-soft: #d5cbb9;
   --text: #1b3040;
   --text-2: #344d60;
   --muted: #687b87;
@@ -1674,7 +1674,7 @@ body {
   color: var(--text);
   background:
     radial-gradient(ellipse at 55% -25%, rgba(255,255,255,.38), transparent 58%),
-    linear-gradient(145deg, #d8c9aa, #cbb995);
+    linear-gradient(145deg, #e2dac6, #d4cab3);
 }
 
 /* Header: blue enamel Vault-Tec fascia */
@@ -4522,10 +4522,10 @@ html[data-theme="light"][data-bars="steel"] .titlebar,
 html[data-theme="light"][data-bars="steel"] .rail,
 html[data-theme="light"][data-bars="steel"] .pane-head,
 html[data-theme="light"][data-bars="steel"] .card-head {
-  background: linear-gradient(180deg, #35424c 0%, #232d35 100%);
+  background: linear-gradient(180deg, #274a55 0%, #173039 100%);
 }
 #set-light-bars .swatch[data-bar="steel"] {
-  background: linear-gradient(160deg, #35424c, #232d35);
+  background: linear-gradient(160deg, #274a55, #173039);
 }
 
 /* ---------- bar colours: the dark theme ---------- */
@@ -4777,25 +4777,25 @@ html[data-theme][data-surface] .pane-foot {
 
 /* A surface pick shows the tone that it paints, under its own theme group. */
 #set-light-surface .swatch[data-surface="sand"] {
-  background: #d8c9aa;
+  background: #e2dac6;
 }
 #set-light-surface .swatch[data-surface="blue"] {
-  background: #c3d0dc;
+  background: #bfd0de;
 }
 #set-light-surface .swatch[data-surface="amber"] {
-  background: #ded3b6;
+  background: #e4d3a6;
 }
 #set-light-surface .swatch[data-surface="green"] {
-  background: #ccd8c9;
+  background: #bfdec9;
 }
 #set-light-surface .swatch[data-surface="crimson"] {
-  background: #dccbc6;
+  background: #e0c5c2;
 }
 #set-light-surface .swatch[data-surface="violet"] {
-  background: #d7d0e0;
+  background: #d4cbdf;
 }
 #set-light-surface .swatch[data-surface="steel"] {
-  background: #d2d7db;
+  background: #c8d8dc;
 }
 #set-dark-surface .swatch[data-surface="green"] {
   background: #141d18;
