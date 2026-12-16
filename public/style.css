@@ -5274,3 +5274,136 @@ html[data-theme][data-surface] .fomod-option.is-kept {
 html[data-theme][data-surface] .fomod-option.is-kept:hover {
   background: var(--tint-18);
 }
+
+/* =========================================================
+   0.22.2 MOD CONFLICT WINDOW
+   ========================================================= */
+
+.mod-conflicts-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.mod-conflicts-head h2 {
+  margin: 0;
+  flex: 0 0 auto;
+}
+
+.mod-conflicts-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mod-conflicts-off {
+  margin: 6px 0 0;
+}
+
+.mod-conflicts {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 12px;
+  max-height: 56vh;
+  overflow: auto;
+  padding-right: 2px;
+}
+
+.conflict-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.conflict-group h3::before {
+  content: "";
+  width: 3px;
+  height: 11px;
+  border-radius: 1px;
+  background: var(--line);
+}
+
+.conflict-group.win h3 {
+  color: var(--green);
+}
+
+.conflict-group.win h3::before {
+  background: var(--green);
+}
+
+.conflict-group.lose h3 {
+  color: var(--red);
+}
+
+.conflict-group.lose h3::before {
+  background: var(--red);
+}
+
+.conflict-group h3 .tally {
+  margin-left: 0;
+}
+
+.conflict-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 12px;
+}
+
+.conflict-files li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line-soft);
+  border-left: 2px solid transparent;
+}
+
+.conflict-group.win .conflict-files li {
+  border-left-color: var(--green);
+}
+
+.conflict-group.lose .conflict-files li {
+  border-left-color: var(--red);
+}
+
+.conflict-files .path {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conflict-files .side {
+  flex: 0 1 42%;
+  min-width: 0;
+  text-align: right;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conflict-files .side.winner {
+  color: var(--green);
+}
+
+.conflict-none {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}

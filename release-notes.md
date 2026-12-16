@@ -1,3 +1,13 @@
+# 0.23.0
+
+## Mods
+- Double click a mod row to open the Mod Conflicts window.
+- Winning Files shows each file this mod supplies over another mod, and names the mods it beats.
+- Losing Files shows each file another mod replaces, and names the winner.
+- No Conflicts shows the files only this mod supplies.
+- Overwrite shows in the window when it holds files. A file in a fomod folder is installer data, so it does not count as a conflict.
+- A mod that is off shows This Mod Is Off. and lists all its files under No Conflicts.
+
 # 0.22.1
 
 ## Mods

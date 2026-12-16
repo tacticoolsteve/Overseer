@@ -41,6 +41,7 @@ import {
   OVERWRITE_NAME,
   invalidateModScan,
   installScriptExtender,
+  modConflicts,
   modInfo,
   prepareArchive,
   scanMods,
@@ -1346,6 +1347,44 @@ function registerHandlers(): void {
       await resolveVersions(root, loadSettings(root).nexusApiKey, { force: true, names: [name] });
     }
     return buildState();
+  });
+
+  // The double click on a mod shows its winning, losing and safe files.
+  handle("mods:conflicts", (data) => {
+    const root = appRoot();
+    const { profile, mods } = loadRootProfile();
+    const name = STR(data.name).trim();
+    if (!name) throw new Error("Pick A Mod First.");
+
+    const overwriteDir = folders(root).overwrite;
+    const overwriteFiles = folderFiles(overwriteDir);
+    const overwriteMod: ModInfo = {
+      name: OVERWRITE_NAME,
+      path: overwriteDir,
+      files: overwriteFiles,
+      plugins: [],
+      usesDataFolder: false,
+      rootFiles: [],
+    };
+    const enabledEntries = profile.mods.filter((entry) => !entry.separator && entry.enabled);
+    const enabledMods = [...enabledEntries]
+      .reverse()
+      .map((entry) => mods.find((mod) => mod.name === entry.name))
+      .filter((mod): mod is ModInfo => Boolean(mod));
+
+    if (name === OVERWRITE_NAME) {
+      if (!overwriteFiles.length) {
+        return { name: OVERWRITE_NAME, enabled: true, wins: [], loses: [], only: [], total: 0 };
+      }
+      return modConflicts(overwriteMod, [...enabledMods, overwriteMod], true);
+    }
+
+    const target = mods.find((mod) => mod.name === name);
+    if (!target) throw new Error("This Mod Is Not On Disk.");
+    // The overwrite folder sits on top of every mod, so it joins the list when it has files.
+    const list = overwriteFiles.length ? [...enabledMods, overwriteMod] : enabledMods;
+    const on = enabledEntries.some((entry) => entry.name === name);
+    return modConflicts(target, list, on);
   });
 
   handle("mods:reinstall", (data) => {

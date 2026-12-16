@@ -447,6 +447,73 @@ export function conflicts(enabledMods: ModInfo[]): {
   return { list, perMod, beats, loses };
 }
 
+export type ModConflictFile = {
+  path: string;
+  /** The other mods that share this file. */
+  others: string[];
+  /** The mod whose copy the game uses. */
+  winner: string;
+};
+
+export type ModConflictReport = {
+  name: string;
+  enabled: boolean;
+  /** Files this mod wins against another enabled mod. */
+  wins: ModConflictFile[];
+  /** Files another enabled mod wins against this mod. */
+  loses: ModConflictFile[];
+  /** Files that no other enabled mod shares. */
+  only: string[];
+  total: number;
+};
+
+/**
+ * Sort every file of one mod into winning, losing and no conflicts, against
+ * the enabled mods and the overwrite folder. A mod that is off has no
+ * conflicts, so its files all sit in the no conflicts group.
+ */
+export function modConflicts(
+  target: ModInfo,
+  enabledMods: ModInfo[],
+  targetEnabled: boolean,
+): ModConflictReport {
+  const files = [...target.files].sort((a, b) => a.localeCompare(b));
+  if (!targetEnabled) {
+    return { name: target.name, enabled: false, wins: [], loses: [], only: files, total: files.length };
+  }
+
+  const owners = new Map<string, string[]>();
+  for (const mod of enabledMods) {
+    for (const file of mod.files) {
+      if (installerFile(file)) continue;
+      const key = file.toLowerCase();
+      const list = owners.get(key) ?? [];
+      list.push(mod.name);
+      owners.set(key, list);
+    }
+  }
+
+  const wins: ModConflictFile[] = [];
+  const loses: ModConflictFile[] = [];
+  const only: string[] = [];
+  for (const file of files) {
+    if (installerFile(file)) {
+      only.push(file);
+      continue;
+    }
+    const ownersOf = owners.get(file.toLowerCase()) ?? [target.name];
+    if (ownersOf.length < 2) {
+      only.push(file);
+      continue;
+    }
+    const winner = ownersOf[ownersOf.length - 1];
+    const others = ownersOf.filter((name) => name !== target.name);
+    if (winner === target.name) wins.push({ path: file, others, winner });
+    else loses.push({ path: file, others, winner });
+  }
+  return { name: target.name, enabled: true, wins, loses, only, total: files.length };
+}
+
 export function modFolder(modsDir: string, name: string): string {
   return join(modsDir, name);
 }

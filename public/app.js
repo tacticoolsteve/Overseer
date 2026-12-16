@@ -2304,6 +2304,54 @@ $("btn-conflicts").addEventListener("click", () => {
 
 $("conflict-close").addEventListener("click", () => $("conflict-dialog").close());
 
+function modLabel(name) {
+  return name === "__overwrite" ? "Overwrite" : String(name ?? "");
+}
+
+function conflictFileRows(entries, kind) {
+  return entries
+    .map((entry) => {
+      if (kind === "win") {
+        const names = entry.others.map(modLabel).join(", ");
+        return `<li>
+          <span class="path" title="${escapeHtml(entry.path)}">${escapeHtml(entry.path)}</span>
+          <span class="side" title="Beats ${escapeHtml(names)}">Beats ${escapeHtml(names)}</span>
+        </li>`;
+      }
+      if (kind === "lose") {
+        const winner = modLabel(entry.winner);
+        return `<li>
+          <span class="path" title="${escapeHtml(entry.path)}">${escapeHtml(entry.path)}</span>
+          <span class="side winner" title="Winner: ${escapeHtml(winner)}">Winner: ${escapeHtml(winner)}</span>
+        </li>`;
+      }
+      return `<li>
+        <span class="path" title="${escapeHtml(entry)}">${escapeHtml(entry)}</span>
+      </li>`;
+    })
+    .join("");
+}
+
+function showModConflicts(report) {
+  $("mod-conflicts-name").textContent = modLabel(report?.name ?? "");
+  $("mod-conflicts-off").hidden = Boolean(report?.enabled);
+  const wins = report?.wins ?? [];
+  const loses = report?.loses ?? [];
+  const only = report?.only ?? [];
+  const group = (kind, title, rows, count) => `<section class="conflict-group ${kind}">
+    <h3>${title}<span class="tally">${count}</span></h3>
+    ${count ? `<ul class="conflict-files">${rows}</ul>` : '<p class="conflict-none">None.</p>'}
+  </section>`;
+  $("mod-conflicts-body").innerHTML = [
+    group("win", "Winning Files", conflictFileRows(wins, "win"), wins.length),
+    group("lose", "Losing Files", conflictFileRows(loses, "lose"), loses.length),
+    group("only", "No Conflicts", conflictFileRows(only, "only"), only.length),
+  ].join("");
+  $("mod-conflicts-dialog").showModal();
+}
+
+$("mod-conflicts-close").addEventListener("click", () => $("mod-conflicts-dialog").close());
+
 // ---------- launch ----------
 
 $("btn-launch").addEventListener("click", async () => {
@@ -2564,12 +2612,26 @@ $("mod-list").addEventListener("click", (event) => {
   run(api("mods:separatorCollapse", { name, collapsed: !entry?.collapsed }));
 });
 
-// A double click on a separator opens or closes it, the same as the arrow.
-$("mod-list").addEventListener("dblclick", (event) => {
-  const row = event.target.closest(".row-item[data-sep]");
-  if (!row || event.target.closest("[data-act='sep-toggle']")) return;
-  const forRow = (state.data?.profile?.mods ?? []).find((one) => one.name === row.dataset.name);
-  run(api("mods:separatorCollapse", { name: row.dataset.name, collapsed: !forRow?.collapsed }));
+// A double click on a separator opens or closes it. A double click on a mod
+// opens its conflict window.
+$("mod-list").addEventListener("dblclick", async (event) => {
+  if (event.target.closest("button, input, label, [data-act='sep-toggle']")) return;
+  const sep = event.target.closest(".row-item[data-sep]");
+  if (sep) {
+    const forRow = (state.data?.profile?.mods ?? []).find((one) => one.name === sep.dataset.name);
+    run(api("mods:separatorCollapse", { name: sep.dataset.name, collapsed: !forRow?.collapsed }));
+    return;
+  }
+  const row = event.target.closest(".row-item[data-name]");
+  if (!row) return;
+  const name = row.dataset.name;
+  if (name === "__overwrite" && !(state.data?.overwrite?.files > 0)) return;
+  try {
+    const report = await api("mods:conflicts", { name });
+    showModConflicts(report);
+  } catch (error) {
+    toast(error.message, true);
+  }
 });
 
 $("sep-name").addEventListener("input", paintSeparatorPreview);
