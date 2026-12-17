@@ -10,6 +10,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { copyFile } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join } from "node:path";
 import {
   analyzeOrder,
@@ -21,21 +22,27 @@ import {
   type PluginFile,
 } from "./plugins";
 import {
+  activateGame,
   appRoot,
   checkSettings,
+  configuredGames,
   detectGame,
   ensureFolders,
   ensureSettings,
   folders,
+  gameWorkspace,
+  installRoot,
   layoutFor,
   listDownloads,
   loadSettings,
+  migrateLegacyData,
+  saveGameLayout,
   saveSettings,
   setRoot,
+  setWorkspace,
   VAULT_TEC_DARK,
   VAULT_TEC_LIGHT,
   type Check,
-  type Detection,
   type Palette,
   type Settings,
 } from "./instance";
@@ -93,6 +100,18 @@ let win: BrowserWindow | null = null;
 let setupWin: BrowserWindow | null = null;
 let running: { pid: number } | null = null;
 let pendingUpdate: { path: string; version: string } | null = null;
+
+type SetupMode = "first" | "add";
+type SetupDraft = {
+  gameId: string;
+  gameDir: string;
+  dataDir: string;
+  pluginsTxtDir: string;
+  myGamesDir: string;
+  theme: "light" | "dark";
+};
+let setupMode: SetupMode = "first";
+let setupDraft: SetupDraft | null = null;
 
 const singleInstance = app.requestSingleInstanceLock();
 if (!singleInstance) app.quit();
@@ -175,6 +194,10 @@ type DownloadJob = {
 
 const downloadJobs = new Map<string, DownloadJob>();
 let jobsTimer: ReturnType<typeof setTimeout> | null = null;
+
+function hasActiveDownloads(): boolean {
+  return [...downloadJobs.values()].some((job) => job.status !== "error");
+}
 
 function jobsSnapshot(): DownloadJob[] {
   return [...downloadJobs.values()]
@@ -459,7 +482,7 @@ function cleanStaging(root: string): void {
 
 /** The desktop and Start Menu shortcuts follow a renamed app file. */
 function repairShortcuts(): void {
-  const folder = appRoot();
+  const folder = installRoot();
   const exe = app.getPath("exe");
   const lowExe = exe.toLowerCase();
   const lowFolder = folder.toLowerCase();
@@ -818,6 +841,7 @@ function buildState(fresh = false) {
       hasLight: game.hasLight,
     },
     games: GAMES.map((one) => ({ id: one.id, name: one.name, theme: one.theme })),
+    configuredGames: configuredGames(root).map((one) => ({ id: one.id, name: one.name })),
     tools: readTools(),
     profiles: listProfiles(root),
     profile: {
@@ -854,7 +878,7 @@ function buildState(fresh = false) {
       logs: folders(root).logs,
     },
     running: Boolean(running),
-    shortcuts: loadShortcuts(root),
+    shortcuts: loadShortcuts(installRoot()),
   };
 }
 
@@ -1110,8 +1134,8 @@ type WindowState = {
   maximized?: boolean;
 };
 
-function windowStateFile(root = appRoot()): string {
-  return join(folders(root).data, "window.json");
+function windowStateFile(root = installRoot()): string {
+  return join(root, "data", "window.json");
 }
 
 function readWindowState(): WindowState | null {
@@ -1136,7 +1160,7 @@ function saveWindowState(): void {
     maximized: win.isMaximized(),
   };
   try {
-    mkdirSync(folders(appRoot()).data, { recursive: true });
+    mkdirSync(join(installRoot(), "data"), { recursive: true });
     writeFileSync(windowStateFile(), JSON.stringify(state));
   } catch {
     /* A window place is a nicety. Never stop the app for it. */
@@ -1225,40 +1249,58 @@ function registerHandlers(): void {
   });
 
   handle("settings", (data) => {
-    const root = appRoot();
+    const root = installRoot();
     const current = loadSettings(root);
-    const wantsGame = data.gameId === undefined ? current.gameId : STR(data.gameId).trim().toLowerCase();
-    const nextGame = isGameId(wantsGame) ? wantsGame : current.gameId;
-    const game = gameById(nextGame || "fallout4");
-    const gameChanged = nextGame !== current.gameId;
-    const typedDir = data.gameDir === undefined ? undefined : STR(data.gameDir).trim();
-    const gameDir = typedDir === undefined ? (gameChanged ? "" : current.gameDir) : typedDir;
-    let layout: Detection;
-    if (gameDir) {
-      layout = layoutFor(game, gameDir);
-    } else if (gameChanged || !current.gameDir) {
-      layout = detectGame(game.id);
-    } else {
-      layout = {
-        gameDir: current.gameDir,
-        dataDir: current.dataDir,
-        pluginsTxtDir: current.pluginsTxtDir,
-        myGamesDir: current.myGamesDir,
-        source: "",
-      };
+    if (data.gameDir !== undefined) {
+      if (!current.gameId) throw new Error("Pick A Game First.");
+      const game = gameById(current.gameId);
+      const typed = STR(data.gameDir).trim();
+      const layout = typed
+        ? layoutFor(game, typed)
+        : {
+            gameDir: "",
+            dataDir: "",
+            pluginsTxtDir: current.pluginsTxtDir,
+            myGamesDir: current.myGamesDir,
+            source: "",
+          };
+      saveGameLayout(root, current.gameId, layout);
     }
-    saveSettings(root, {
-      gameId: nextGame,
-      gameDir: layout.gameDir,
-      dataDir: layout.dataDir,
-      pluginsTxtDir: layout.pluginsTxtDir,
-      myGamesDir: layout.myGamesDir,
-      themePreset: gameChanged && nextGame ? game.theme : current.themePreset,
-      fomodAutoPick:
-        data.fomodAutoPick === undefined ? current.fomodAutoPick : Boolean(data.fomodAutoPick),
-    });
+    if (data.fomodAutoPick !== undefined) {
+      saveSettings(root, { fomodAutoPick: Boolean(data.fomodAutoPick) });
+    }
     return buildState();
   });
+
+  const setupDraftSettings = (draft: SetupDraft): Settings => {
+    const base = loadSettings(installRoot());
+    const game = gameById(draft.gameId || "fallout4");
+    const layout = layoutFor(game, draft.gameDir);
+    return {
+      ...base,
+      gameId: draft.gameId,
+      gameDir: draft.gameDir,
+      dataDir: draft.dataDir,
+      pluginsTxtDir: draft.pluginsTxtDir || layout.pluginsTxtDir,
+      myGamesDir: draft.myGamesDir || layout.myGamesDir,
+      theme: draft.theme,
+      themePreset: draft.gameId ? game.theme : base.themePreset,
+    };
+  };
+
+  const ensureDraft = (): SetupDraft => {
+    if (setupDraft) return setupDraft;
+    const current = loadSettings(installRoot());
+    setupDraft = {
+      gameId: current.setupDone ? current.gameId : "",
+      gameDir: current.setupDone ? current.gameDir : "",
+      dataDir: current.setupDone ? current.dataDir : "",
+      pluginsTxtDir: current.setupDone ? current.pluginsTxtDir : "",
+      myGamesDir: current.setupDone ? current.myGamesDir : "",
+      theme: current.theme === "dark" ? "dark" : "light",
+    };
+    return setupDraft;
+  };
 
   // The moon and sun button keeps its choice in the settings file.
   handle("theme", (data) => {
@@ -1293,23 +1335,28 @@ function registerHandlers(): void {
     return buildState();
   });
 
-  // First start: choose a game and check its folder before the app opens.
+  // First start and New Game: choose a game and check its folder before it is used.
   const setupPayload = () => {
-    const root = appRoot();
-    const settings = loadSettings(root);
-    const game = gameById(settings.gameId || "fallout4");
+    const draft = ensureDraft();
+    const settings = setupDraftSettings(draft);
+    const game = gameById(draft.gameId || "fallout4");
     const checks = checkSettings(settings);
+    const taken = new Set(configuredGames(installRoot()).map((one) => one.id));
+    const available = setupMode === "add" ? GAMES.filter((one) => !taken.has(one.id)) : GAMES;
     return {
       settings: {
-        gameId: settings.gameId,
-        theme: settings.theme,
+        gameId: draft.gameId,
+        theme: draft.theme,
         themePreset: settings.themePreset,
+        customLight: settings.customLight,
+        customDark: settings.customDark,
+        adding: setupMode === "add",
       },
-      games: GAMES.map((one) => ({
+      games: available.map((one) => ({
         id: one.id,
         name: one.name,
         theme: one.theme,
-        found: Boolean(settings.gameId === one.id ? settings.gameDir : detectGame(one.id).gameDir),
+        found: Boolean(draft.gameId === one.id ? draft.gameDir : detectGame(one.id).gameDir),
       })),
       game: {
         id: game.id,
@@ -1319,70 +1366,102 @@ function registerHandlers(): void {
         mainPlugin: game.mainPlugin,
       },
       folder: {
-        gameDir: settings.gameDir,
-        dataDir: settings.dataDir,
-        pluginsTxtDir: settings.pluginsTxtDir,
+        gameDir: draft.gameDir,
+        dataDir: draft.dataDir,
+        pluginsTxtDir: draft.pluginsTxtDir,
       },
       checks,
-      ready: Boolean(settings.gameId) && checks.ok,
+      ready: Boolean(draft.gameId) && checks.ok,
     };
   };
 
   handle("setup:state", () => setupPayload());
 
   handle("setup:pick", (data) => {
-    const root = appRoot();
-    const current = loadSettings(root);
+    const draft = ensureDraft();
     const gameId = STR(data.gameId).trim().toLowerCase();
     if (!isGameId(gameId)) throw new Error("Pick a game first.");
+    if (setupMode === "add" && configuredGames(installRoot()).some((one) => one.id === gameId)) {
+      throw new Error("This Game Is Already Added.");
+    }
     const game = gameById(gameId);
     const found = detectGame(game.id);
-    saveSettings(root, {
+    setupDraft = {
+      ...draft,
       gameId: game.id,
-      themePreset: game.theme,
       gameDir: found.gameDir,
       dataDir: found.dataDir,
       pluginsTxtDir: found.pluginsTxtDir,
       myGamesDir: found.myGamesDir,
       theme:
         data.theme === undefined
-          ? current.theme
+          ? draft.theme
           : STR(data.theme) === "dark"
             ? "dark"
             : "light",
-    });
+    };
     return setupPayload();
   });
 
   handle("setup:mode", (data) => {
-    saveSettings(appRoot(), { theme: STR(data.mode) === "dark" ? "dark" : "light" });
+    const draft = ensureDraft();
+    draft.theme = STR(data.mode) === "dark" ? "dark" : "light";
     return setupPayload();
   });
 
   handle("setup:folder", (data) => {
-    const root = appRoot();
-    const current = loadSettings(root);
-    const game = gameById(current.gameId || "fallout4");
+    const draft = ensureDraft();
+    if (!draft.gameId) throw new Error("Pick a game first.");
+    const game = gameById(draft.gameId);
     const picked = STR(data.gameDir).trim();
     if (!picked) throw new Error("Pick the game folder first.");
     if (!existsSync(picked)) throw new Error("That folder is not there.");
-    saveSettings(root, layoutFor(game, picked));
+    const layout = layoutFor(game, picked);
+    setupDraft = {
+      ...draft,
+      gameDir: layout.gameDir,
+      dataDir: layout.dataDir,
+      pluginsTxtDir: layout.pluginsTxtDir,
+      myGamesDir: layout.myGamesDir,
+    };
     return setupPayload();
   });
 
   handle("setup:finish", () => {
-    const root = appRoot();
-    const current = loadSettings(root);
-    const checks = checkSettings(current);
-    if (!current.gameId) throw new Error("Pick a game first.");
+    const draft = setupDraft;
+    if (!draft || !draft.gameId) throw new Error("Pick a game first.");
+    if (hasActiveDownloads()) throw new Error("Wait For Downloads To Finish.");
+    const game = gameById(draft.gameId);
+    if (setupMode === "add" && configuredGames(installRoot()).some((one) => one.id === game.id)) {
+      throw new Error("This Game Is Already Added.");
+    }
+    const checks = checkSettings(setupDraftSettings(draft));
     if (!checks.ok) throw new Error(checks.game.ok ? checks.data.message : checks.game.message);
-    saveSettings(root, { setupDone: true });
+    const root = installRoot();
+    saveGameLayout(root, game.id, {
+      gameDir: draft.gameDir,
+      dataDir: draft.dataDir,
+      pluginsTxtDir: draft.pluginsTxtDir,
+      myGamesDir: draft.myGamesDir,
+    });
+    if (setupMode === "first") {
+      saveSettings(root, { theme: draft.theme, themePreset: game.theme });
+    }
+    activateGame(root, game.id);
+    setWorkspace(gameWorkspace(game.id, root));
+    ensureFolders();
+    cleanStaging(appRoot());
+    cleanDownloadParts(appRoot());
+    invalidateModScan();
+    setupDraft = null;
     if (setupWin && !setupWin.isDestroyed()) {
       const closing = setupWin;
       setupWin = null;
       if (!win) {
         openSplash();
         createWindow();
+      } else {
+        win.webContents.send("state:changed", {});
       }
       closing.close();
     } else if (!win) {
@@ -1393,7 +1472,34 @@ function registerHandlers(): void {
   });
 
   handle("setup:close", () => {
+    setupDraft = null;
     setTimeout(() => setupWin?.close(), 60);
+    return { ok: true };
+  });
+
+  const switchGame = (gameId: string) => {
+    if (running) throw new Error("Close The Running Game First.");
+    if (hasActiveDownloads()) throw new Error("Wait For Downloads To Finish.");
+    if (!isGameId(gameId)) throw new Error("Pick A Game First.");
+    const root = installRoot();
+    if (!configuredGames(root).some((one) => one.id === gameId)) {
+      throw new Error("Set Up This Game First.");
+    }
+    const current = loadSettings(root);
+    if (current.gameId === gameId) return buildState();
+    activateGame(root, gameId);
+    setWorkspace(gameWorkspace(gameId, root));
+    ensureFolders();
+    cleanStaging(appRoot());
+    cleanDownloadParts(appRoot());
+    invalidateModScan();
+    return buildState();
+  };
+
+  handle("games:switch", (data) => switchGame(STR(data.gameId).trim().toLowerCase()));
+
+  handle("setup:open", () => {
+    openSetup("add");
     return { ok: true };
   });
 
@@ -1560,7 +1666,7 @@ function registerHandlers(): void {
   });
 
   handle("shortcuts:add", async () => {
-    const root = appRoot();
+    const root = installRoot();
     const options: Electron.OpenDialogOptions = {
       title: "Create Shortcut",
       defaultPath: root,
@@ -1585,7 +1691,7 @@ function registerHandlers(): void {
   });
 
   handle("shortcuts:remove", (data) => {
-    const root = appRoot();
+    const root = installRoot();
     const path = STR(data.path).toLowerCase();
     saveShortcuts(
       root,
@@ -1603,6 +1709,33 @@ function registerHandlers(): void {
       throw new Error("The shortcut did not start.");
     }
     return { ok: true };
+  });
+
+  handle("downloads:add", async (data) => {
+    const root = appRoot();
+    const downloads = folders(root).downloads;
+    mkdirSync(downloads, { recursive: true });
+    const list = Array.isArray(data.paths) ? data.paths.map(STR) : data.path ? [STR(data.path)] : [];
+    for (const typed of list) {
+      const source = typed.trim();
+      if (!source || !existsSync(source) || !/\.(zip|7z|rar)$/i.test(source)) continue;
+      const wanted = basename(source);
+      const same = join(downloads, wanted);
+      if (same.toLowerCase() === source.toLowerCase()) continue;
+      let dest = same;
+      if (existsSync(dest)) {
+        const ext = extname(wanted);
+        const base = basename(wanted, ext);
+        let index = 2;
+        while (existsSync(dest)) dest = join(downloads, `${base} (${index++})${ext}`);
+      }
+      try {
+        await copyFile(source, dest);
+      } catch {
+        throw new Error(`Could Not Copy ${wanted}.`);
+      }
+    }
+    return buildState();
   });
 
   handle("downloads:hidden", (data) => {
@@ -2047,10 +2180,10 @@ function registerHandlers(): void {
     return result.canceled ? [] : result.filePaths;
   });
 
-  handle("update:check", () => checkUpdate(updateFeed(appRoot()), app.getVersion()));
+  handle("update:check", () => checkUpdate(updateFeed(installRoot()), app.getVersion()));
 
   handle("update:download", async () => {
-    const root = appRoot();
+    const root = installRoot();
     const result = await downloadUpdate({
       feed: updateFeed(root),
       destDir: join(root, "updates"),
@@ -2074,7 +2207,7 @@ function registerHandlers(): void {
       installDir: installDir(),
       relaunch: app.getPath("exe"),
       pid: process.pid,
-      log: join(folders(appRoot()).logs, "update.log"),
+      log: join(folders(installRoot()).logs, "update.log"),
     });
     const version = pendingUpdate.version;
     pendingUpdate = null;
@@ -2185,14 +2318,15 @@ function createWindow(show = true): BrowserWindow {
   win.webContents.setZoomFactor(zoomFactor(loadSettings(appRoot()).scale));
   const self = win;
   // A right click on the title bar opens the app menu, not the Windows window menu.
+  // The top left mark is not a menu target: a right click there does nothing.
   self.on("system-context-menu", (event) => {
     event.preventDefault();
     const point = screen.getCursorScreenPoint();
     const box = self.getContentBounds();
-    self.webContents.send("titlebar:menu", {
-      x: Math.round(point.x - box.x),
-      y: Math.round(point.y - box.y),
-    });
+    const x = Math.round(point.x - box.x);
+    const y = Math.round(point.y - box.y);
+    if (x < 110 && y < 76) return;
+    self.webContents.send("titlebar:menu", { x, y });
   });
   win.once("ready-to-show", () => {
     if (!show) return;
@@ -2255,9 +2389,31 @@ function openSplash(): void {
   }, 15000);
 }
 
-// The first start: a clean window like the splash that picks the game and theme.
-function openSetup(): void {
+// The first start and New Game: a clean window like the splash that picks a game and theme.
+function openSetup(mode: SetupMode = "first"): void {
+  setupMode = mode;
+  const current = loadSettings(installRoot());
+  if (mode === "first") {
+    setupDraft = {
+      gameId: current.setupDone ? current.gameId : "",
+      gameDir: current.setupDone ? current.gameDir : "",
+      dataDir: current.setupDone ? current.dataDir : "",
+      pluginsTxtDir: current.setupDone ? current.pluginsTxtDir : "",
+      myGamesDir: current.setupDone ? current.myGamesDir : "",
+      theme: current.theme === "dark" ? "dark" : "light",
+    };
+  } else {
+    setupDraft = {
+      gameId: "",
+      gameDir: "",
+      dataDir: "",
+      pluginsTxtDir: "",
+      myGamesDir: "",
+      theme: current.theme === "dark" ? "dark" : "light",
+    };
+  }
   if (setupWin && !setupWin.isDestroyed()) {
+    setupWin.webContents.reload();
     setupWin.focus();
     return;
   }
@@ -2279,14 +2435,14 @@ function openSetup(): void {
       sandbox: false,
     },
   });
-  const current = setupWin;
-  current.once("ready-to-show", () => {
-    if (setupWin === current && !current.isDestroyed()) current.show();
+  const self = setupWin;
+  self.once("ready-to-show", () => {
+    if (setupWin === self && !self.isDestroyed()) self.show();
   });
-  current.on("closed", () => {
-    if (setupWin === current) setupWin = null;
+  self.on("closed", () => {
+    if (setupWin === self) setupWin = null;
   });
-  void current.loadFile(join(app.getAppPath(), "public", "setup.html"));
+  void self.loadFile(join(app.getAppPath(), "public", "setup.html"));
 }
 
 // The API key page belongs in the user own browser, where the login already is.
@@ -2349,16 +2505,23 @@ function finishSplash(): Promise<void> {
 
 app.whenReady().then(async () => {
   if (!singleInstance) return;
-  setRoot(chooseRoot());
+  const root = chooseRoot();
+  setRoot(root);
   if (app.isPackaged) {
-    restoreUserData(appRoot());
+    restoreUserData(root);
     repairShortcuts();
   }
-  ensureFolders();
-  ensureSettings();
-  cleanUpdateLeftovers(appRoot());
-  cleanStaging(appRoot());
-  cleanDownloadParts(appRoot());
+  migrateLegacyData(root);
+  const boot = ensureSettings(root);
+  if (boot.setupDone && boot.gameId) {
+    setWorkspace(gameWorkspace(boot.gameId, root));
+    ensureFolders();
+    cleanStaging(appRoot());
+    cleanDownloadParts(appRoot());
+  } else {
+    setWorkspace("");
+  }
+  cleanUpdateLeftovers(root);
 
   if (smoke) {
     const state = buildState();
@@ -2754,7 +2917,7 @@ app.whenReady().then(async () => {
     openSplash();
     createWindow();
   } else {
-    openSetup();
+    openSetup("first");
   }
 
   // Ask Nexus which mods have a newer version. The list updates when the answer is in.

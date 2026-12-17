@@ -15,14 +15,13 @@ const OUT = path.join(__dirname, "..", "build-resources");
 const PREVIEW = path.join(require("os").tmpdir(), "overseer-installer-art");
 const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8"));
 
+// Neutral art: white first, black second. The icon is a black mark on white.
 const palette = {
-  navy: "#174f91",
-  blue: "#123e73",
-  deep: "#0b2444",
-  line: "#0d2e56",
-  yellow: "#ffd447",
-  ink: "#f4f8fc",
-  muted: "#a8c4e0",
+  white: "#ffffff",
+  paper: "#fafafa",
+  line: "#d4d4d4",
+  black: "#111111",
+  muted: "#5c5c5c",
 };
 
 const mark = (cls) => `<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true">
@@ -56,33 +55,32 @@ const sidebarHtml = html(
   .side {
     position: relative; box-sizing: border-box; width: 164px; height: 314px;
     padding: 22px 16px 14px;
-    background: linear-gradient(180deg, ${palette.navy} 0%, ${palette.blue} 48%, ${palette.deep} 100%);
+    background: linear-gradient(180deg, ${palette.white} 0%, ${palette.paper} 100%);
     border-right: 1px solid ${palette.line};
-    color: ${palette.ink};
+    color: ${palette.black};
   }
   .top { display: flex; flex-direction: column; align-items: center; text-align: center; }
   .mark {
-    width: 78px; height: 78px; fill: ${palette.yellow};
-    filter: drop-shadow(0 0 14px rgba(255,212,71,.35));
+    width: 78px; height: 78px; fill: ${palette.black};
   }
   .wordmark {
     margin-top: 14px; font-size: 19px; font-weight: 800;
-    letter-spacing: 2.1px; color: #ffffff; line-height: 1;
+    letter-spacing: 2.1px; color: ${palette.black}; line-height: 1;
   }
   .tag {
     margin-top: 9px; font-size: 6.5px; font-weight: 700; letter-spacing: 1.5px;
-    color: ${palette.yellow}; line-height: 1.7; text-transform: uppercase;
+    color: ${palette.muted}; line-height: 1.7; text-transform: uppercase;
   }
   .rule {
-    height: 2px; margin: 20px 0 0;
-    background: linear-gradient(90deg, rgba(255,212,71,0), ${palette.yellow} 22%, ${palette.yellow} 78%, rgba(255,212,71,0));
+    height: 1px; margin: 20px 0 0;
+    background: ${palette.line};
   }
   .bottom { position: absolute; left: 16px; right: 16px; bottom: 16px; text-align: center; }
   .barcode {
-    height: 14px; opacity: .45; margin-bottom: 10px;
-    background: repeating-linear-gradient(90deg, ${palette.ink} 0 1px, transparent 1px 3px, ${palette.ink} 3px 5px, transparent 5px 7px, ${palette.ink} 7px 8px, transparent 8px 11px);
+    height: 14px; opacity: .22; margin-bottom: 10px;
+    background: repeating-linear-gradient(90deg, ${palette.black} 0 1px, transparent 1px 3px, ${palette.black} 3px 5px, transparent 5px 7px, ${palette.black} 7px 8px, transparent 8px 11px);
   }
-  .num { font-size: 6.5px; font-weight: 700; letter-spacing: 1.8px; color: ${palette.ink}; }
+  .num { font-size: 6.5px; font-weight: 700; letter-spacing: 1.8px; color: ${palette.black}; }
   .ver { margin-top: 4px; font-size: 6px; letter-spacing: 1.6px; color: ${palette.muted}; }
   `,
   164,
@@ -98,11 +96,11 @@ const headerHtml = html(
   .hdr {
     box-sizing: border-box; width: 150px; height: 57px;
     display: flex; align-items: center; gap: 8px; padding: 0 9px;
-    background: ${palette.blue}; border-left: 1px solid ${palette.line};
+    background: ${palette.white}; border-left: 1px solid ${palette.line};
   }
-  .mark { flex: 0 0 30px; width: 30px; height: 30px; fill: ${palette.yellow}; }
-  .t { font-size: 11px; font-weight: 800; letter-spacing: 1.2px; color: #ffffff; white-space: nowrap; }
-  .s { margin-top: 2px; font-size: 5.5px; font-weight: 700; letter-spacing: 1.4px; color: ${palette.yellow}; white-space: nowrap; }
+  .mark { flex: 0 0 30px; width: 30px; height: 30px; fill: ${palette.black}; }
+  .t { font-size: 11px; font-weight: 800; letter-spacing: 1.2px; color: ${palette.black}; white-space: nowrap; }
+  .s { margin-top: 2px; font-size: 5.5px; font-weight: 700; letter-spacing: 1.4px; color: ${palette.muted}; white-space: nowrap; }
   `,
   150,
   57,
@@ -113,12 +111,12 @@ const iconHtml = html(
   `
   .tile {
     box-sizing: border-box; width: 256px; height: 256px;
-    background: linear-gradient(155deg, ${palette.navy} 0%, ${palette.blue} 52%, ${palette.deep} 100%);
+    background: ${palette.white};
+    border: 2px solid ${palette.line};
     display: flex; align-items: center; justify-content: center;
   }
   .mark {
-    width: 176px; height: 176px; fill: ${palette.yellow};
-    filter: drop-shadow(0 4px 10px rgba(0,0,0,.35));
+    width: 184px; height: 184px; fill: ${palette.black};
   }
   `,
   256,
@@ -135,7 +133,7 @@ async function shot(body, width, height) {
     resizable: false,
     skipTaskbar: true,
     focusable: false,
-    backgroundColor: palette.blue,
+    backgroundColor: palette.white,
     webPreferences: { backgroundThrottling: false, zoomFactor: 1 },
   });
   const url = "data:text/html;charset=utf-8," + encodeURIComponent(body);

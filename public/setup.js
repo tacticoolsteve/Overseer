@@ -13,9 +13,9 @@
     if (!data) return;
     const settings = data.settings ?? {};
     const game = data.game ?? {};
-    // Before a game is picked the window shows the default light look.
-    const preset = state.picked ? Look.presetOf(settings) : "vault-tec";
-    Look.paint({ preset, mode: state.mode, gameId: state.picked || game.id });
+    // With no game picked the window keeps the saved theme. A picked game previews its own.
+    const preset = state.picked ? Look.presetOf(settings) : settings.themePreset || "vault-tec";
+    Look.paint({ ...settings, preset, mode: state.mode, gameId: state.picked || game.id });
   }
 
   function render() {
@@ -25,7 +25,10 @@
     const game = data.game ?? {};
     const folder = data.folder ?? {};
     const checks = data.checks ?? {};
+    const adding = Boolean(data.settings?.adding);
 
+    $("setup-title").textContent = adding ? "Add Game" : "First Time Setup";
+    $("btn-start").textContent = adding ? "Add Game" : "Open Overseer";
     $("folder-count").textContent = data.games.filter((one) => one.found).length
       ? `${data.games.filter((one) => one.found).length} Found`
       : "";
@@ -56,11 +59,15 @@
     }
 
     const start = $("btn-start");
+    const none = adding && !data.games.length;
     const ready = Boolean(picked) && Boolean(checks.ok);
     start.disabled = state.busy || !ready;
     const note = $("foot-note");
-    if (!picked) {
-      note.textContent = "Pick The Game You Want To Mod.";
+    if (none) {
+      note.textContent = "All Games Are Already Added.";
+      note.classList.remove("bad");
+    } else if (!picked) {
+      note.textContent = adding ? "Pick The Game You Want To Add." : "Pick The Game You Want To Mod.";
       note.classList.remove("bad");
     } else if (checks.ok) {
       note.textContent = `${game.name} Is Ready.`;

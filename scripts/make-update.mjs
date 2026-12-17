@@ -1,7 +1,7 @@
 // Build the update file: a zip of the app, plus latest.json for the update check.
 // Run after `bun run dist`:
 //   bun run manifest
-//   bun run manifest -- --url="https://.../Overseer-0.25.0.zip"
+//   bun run manifest -- --url="https://.../Overseer-<version>.zip"
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -29,8 +29,27 @@ if (!existsSync(TAR)) {
   process.exit(1);
 }
 
-// User data never goes into the update file.
-for (const name of ["mods", "downloads", "profiles", "data", "logs", "overwrite", "backups", "updates"]) {
+// User data never goes into the update file. Each game keeps its own folder too.
+const gameFolders = [
+  "Fallout 4",
+  "Fallout 3",
+  "Fallout New Vegas",
+  "Skyrim Special Edition",
+  "Oblivion",
+  "Oblivion Remastered",
+  "Starfield",
+];
+for (const name of [
+  "mods",
+  "downloads",
+  "profiles",
+  "data",
+  "logs",
+  "overwrite",
+  "backups",
+  "updates",
+  ...gameFolders,
+]) {
   rmSync(join(PACK, name), { recursive: true, force: true });
 }
 

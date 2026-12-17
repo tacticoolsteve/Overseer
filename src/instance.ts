@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { GAMES, gameById, isGameId, themeForGame, type GameDef } from "./games";
@@ -79,13 +79,29 @@ export type Folders = {
 };
 
 let rootPath = "";
+let workspacePath = "";
 
+/** The install folder. Settings, updates and window state live here. */
 export function setRoot(path: string): void {
   rootPath = path;
+  workspacePath = "";
+}
+
+export function installRoot(): string {
+  return rootPath;
+}
+
+/** The active game folder that holds mods, downloads, profiles and logs. */
+export function setWorkspace(path: string): void {
+  workspacePath = path;
+}
+
+export function gameWorkspace(gameId: string, root = rootPath): string {
+  return join(root, gameById(gameId).folder);
 }
 
 export function appRoot(): string {
-  return rootPath;
+  return workspacePath || rootPath;
 }
 
 export function folders(root = appRoot()): Folders {
@@ -116,7 +132,164 @@ function isDir(path: string): boolean {
 }
 
 function settingsFile(root: string): string {
-  return join(root, "data", "settings.json");
+  return join(rootPath || root, "data", "settings.json");
+}
+
+export type GameRecord = {
+  gameDir: string;
+  dataDir: string;
+  pluginsTxtDir: string;
+  myGamesDir: string;
+};
+
+type Store = {
+  activeGame: string;
+  setupDone: boolean;
+  theme: string;
+  themePreset: string;
+  scale: number;
+  rowSize: string;
+  customLight: Palette;
+  customDark: Palette;
+  updateFeed: string;
+  nexusApiKey: string;
+  fomodAutoPick: boolean;
+  games: Record<string, GameRecord>;
+};
+
+function layoutDefaults(game: GameDef): GameRecord {
+  const home = homeFolders(game);
+  return { gameDir: "", dataDir: "", pluginsTxtDir: home.localAppData, myGamesDir: home.myGames };
+}
+
+function recordOr(value: unknown, game: GameDef): GameRecord {
+  const raw = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  const defaults = layoutDefaults(game);
+  return {
+    gameDir: String(raw.gameDir ?? "").trim(),
+    dataDir: String(raw.dataDir ?? "").trim(),
+    pluginsTxtDir: String(raw.pluginsTxtDir ?? defaults.pluginsTxtDir).trim(),
+    myGamesDir: String(raw.myGamesDir ?? defaults.myGamesDir).trim(),
+  };
+}
+
+function readRawSettings(root: string): Record<string, unknown> | null {
+  const file = settingsFile(root);
+  if (!existsSync(file)) return null;
+  try {
+    const raw = JSON.parse(readFileSync(file, "utf8")) as unknown;
+    return raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function emptyStore(): Store {
+  const base = emptySettings();
+  return {
+    activeGame: "",
+    setupDone: false,
+    theme: base.theme,
+    themePreset: base.themePreset,
+    scale: base.scale,
+    rowSize: base.rowSize,
+    customLight: base.customLight,
+    customDark: base.customDark,
+    updateFeed: "",
+    nexusApiKey: "",
+    fomodAutoPick: false,
+    games: {},
+  };
+}
+
+/** Read the settings file, including the single game format of 0.25 and older. */
+function storeFrom(root = appRoot()): Store {
+  const base = emptyStore();
+  const raw = readRawSettings(root);
+  if (!raw) return base;
+
+  const rawGames = raw.games && typeof raw.games === "object" ? (raw.games as Record<string, unknown>) : null;
+  const legacy = !rawGames;
+  const games: Record<string, GameRecord> = {};
+  if (rawGames) {
+    for (const game of GAMES) {
+      if (Object.prototype.hasOwnProperty.call(rawGames, game.id)) games[game.id] = recordOr(rawGames[game.id], game);
+    }
+  }
+
+  const legacyMigrated = raw.setupDone === undefined && Boolean(String(raw.gameDir ?? "").trim());
+  const legacyDone = raw.setupDone === true || legacyMigrated;
+  if (legacy) {
+    const saved = String(raw.gameId ?? "").trim().toLowerCase();
+    const gameId = isGameId(saved) ? saved : legacyDone ? "fallout4" : "";
+    if (gameId && (legacyDone || String(raw.gameDir ?? "").trim())) {
+      const game = gameById(gameId);
+      games[gameId] = recordOr(raw, game);
+    }
+  }
+
+  const activeRaw = String(raw.activeGame ?? raw.gameId ?? "").trim().toLowerCase();
+  let activeGame = isGameId(activeRaw) && games[activeRaw] ? activeRaw : "";
+  if (legacy && legacyDone && !activeGame) activeGame = isGameId(activeRaw) ? activeRaw : "fallout4";
+  const setupDone = (raw.setupDone === true || legacyMigrated || (legacy && legacyDone)) && Boolean(activeGame);
+  if (setupDone && !games[activeGame]) games[activeGame] = layoutDefaults(gameById(activeGame));
+
+  const rawPreset = String(raw.themePreset ?? "").trim().toLowerCase();
+  const themePreset = THEME_PRESETS.includes(rawPreset) ? rawPreset : themeForGame(activeGame || "fallout4");
+  return {
+    activeGame,
+    setupDone,
+    theme: raw.theme === "dark" ? "dark" : "light",
+    themePreset,
+    scale: scaleOr(raw.scale, base.scale),
+    rowSize: pickOr(raw.rowSize, ["compact", "normal", "roomy"], base.rowSize),
+    customLight: paletteOr(raw.customLight, VAULT_TEC_LIGHT),
+    customDark: paletteOr(raw.customDark, VAULT_TEC_DARK),
+    updateFeed: String(raw.updateFeed ?? "").trim(),
+    nexusApiKey: String(raw.nexusApiKey ?? "").trim(),
+    fomodAutoPick: raw.fomodAutoPick === true,
+    games,
+  };
+}
+
+function writeStore(store: Store): void {
+  const root = rootPath || appRoot();
+  mkdirSync(join(root, "data"), { recursive: true });
+  const out = {
+    setupDone: store.setupDone,
+    activeGame: store.activeGame,
+    gameId: store.activeGame,
+    games: store.games,
+    theme: store.theme,
+    themePreset: store.themePreset,
+    scale: store.scale,
+    rowSize: store.rowSize,
+    customLight: store.customLight,
+    customDark: store.customDark,
+    updateFeed: store.updateFeed,
+    nexusApiKey: store.nexusApiKey,
+    fomodAutoPick: store.fomodAutoPick,
+  };
+  writeFileSync(settingsFile(root), JSON.stringify(out, null, 2) + "\n", "utf8");
+}
+
+function storeToSettings(store: Store): Settings {
+  const game = gameById(store.activeGame || "fallout4");
+  const record = store.activeGame ? store.games[store.activeGame] ?? layoutDefaults(game) : layoutDefaults(game);
+  return {
+    gameId: store.setupDone ? store.activeGame : "",
+    setupDone: store.setupDone,
+    ...record,
+    updateFeed: store.updateFeed,
+    nexusApiKey: store.nexusApiKey,
+    theme: store.theme,
+    themePreset: store.themePreset,
+    scale: store.scale,
+    rowSize: store.rowSize,
+    customLight: store.customLight,
+    customDark: store.customDark,
+    fomodAutoPick: store.fomodAutoPick,
+  };
 }
 
 /** The Data folder of a game inside its install folder. */
@@ -166,74 +339,123 @@ function paletteOr(value: unknown, fallback: Palette): Palette {
 }
 
 export function loadSettings(root = appRoot()): Settings {
-  const file = settingsFile(root);
-  const fallback = emptySettings();
-  if (!existsSync(file)) return fallback;
-  try {
-    const raw = JSON.parse(readFileSync(file, "utf8")) as Partial<Settings> & Record<string, unknown>;
-    // An install from before the game choice counts as done with Fallout 4.
-    const savedGame = isGameId(raw.gameId) ? String(raw.gameId) : "";
-    const migrated = raw.setupDone === undefined && Boolean(String(raw.gameDir ?? "").trim());
-    const setupDone = raw.setupDone === true || migrated;
-    const gameId = savedGame || (setupDone ? "fallout4" : "");
-    const rawPreset = String(raw.themePreset ?? "").trim().toLowerCase();
-    // The old Overseer theme is gone, so those picks move to the game theme.
-    const themePreset = THEME_PRESETS.includes(rawPreset)
-      ? rawPreset
-      : themeForGame(gameId);
-    return {
-      gameId,
-      setupDone,
-      gameDir: String(raw.gameDir ?? ""),
-      dataDir: String(raw.dataDir ?? ""),
-      pluginsTxtDir: String(raw.pluginsTxtDir ?? fallback.pluginsTxtDir),
-      myGamesDir: String(raw.myGamesDir ?? fallback.myGamesDir),
-      updateFeed: String(raw.updateFeed ?? ""),
-      nexusApiKey: String(raw.nexusApiKey ?? ""),
-      theme: raw.theme === "dark" ? "dark" : "light",
-      themePreset,
-      scale: scaleOr(raw.scale, fallback.scale),
-      rowSize: pickOr(raw.rowSize, ["compact", "normal", "roomy"], fallback.rowSize),
-      customLight: paletteOr(raw.customLight, VAULT_TEC_LIGHT),
-      customDark: paletteOr(raw.customDark, VAULT_TEC_DARK),
-      fomodAutoPick: raw.fomodAutoPick === true,
-    };
-  } catch {
-    return fallback;
-  }
+  return storeToSettings(storeFrom(root));
 }
 
 export function saveSettings(root: string, input: Partial<Settings>): Settings {
-  const current = loadSettings(root);
-  const gameText = input.gameId === undefined ? current.gameId : String(input.gameId ?? "").trim().toLowerCase();
-  const gameId = isGameId(gameText) ? gameText : current.gameId;
-  const game = gameById(gameId || "fallout4");
-  const settings: Settings = {
-    gameId,
-    setupDone: input.setupDone === undefined ? current.setupDone : Boolean(input.setupDone),
-    gameDir: String(input.gameDir ?? current.gameDir ?? "").trim(),
-    dataDir: String(input.dataDir ?? current.dataDir ?? "").trim(),
-    pluginsTxtDir: String(input.pluginsTxtDir ?? current.pluginsTxtDir ?? "").trim(),
-    myGamesDir: String(input.myGamesDir ?? current.myGamesDir ?? "").trim(),
-    updateFeed: String(input.updateFeed ?? current.updateFeed ?? "").trim(),
-    nexusApiKey: String(input.nexusApiKey ?? current.nexusApiKey ?? "").trim(),
-    theme: String(input.theme ?? current.theme ?? "light").trim() === "dark" ? "dark" : "light",
-    themePreset: pickOr(
-      input.themePreset ?? current.themePreset,
-      THEME_PRESETS,
-      themeForGame(gameId),
-    ),
-    scale: scaleOr(input.scale ?? current.scale, 100),
-    rowSize: pickOr(input.rowSize ?? current.rowSize, ["compact", "normal", "roomy"], "normal"),
-    customLight: paletteOr(input.customLight ?? current.customLight, VAULT_TEC_LIGHT),
-    customDark: paletteOr(input.customDark ?? current.customDark, VAULT_TEC_DARK),
-    fomodAutoPick: input.fomodAutoPick === undefined ? current.fomodAutoPick : Boolean(input.fomodAutoPick),
+  const store = storeFrom(root);
+  const gameText = input.gameId === undefined ? store.activeGame : String(input.gameId ?? "").trim().toLowerCase();
+  const gameId = isGameId(gameText) ? gameText : store.activeGame;
+  const next: Store = {
+    ...store,
+    activeGame: gameId,
+    setupDone: input.setupDone === undefined ? store.setupDone : Boolean(input.setupDone),
+    updateFeed: input.updateFeed === undefined ? store.updateFeed : String(input.updateFeed ?? "").trim(),
+    nexusApiKey: input.nexusApiKey === undefined ? store.nexusApiKey : String(input.nexusApiKey ?? "").trim(),
+    theme: input.theme === undefined ? store.theme : String(input.theme).trim() === "dark" ? "dark" : "light",
+    themePreset: pickOr(input.themePreset ?? store.themePreset, THEME_PRESETS, themeForGame(gameId || "fallout4")),
+    scale: scaleOr(input.scale ?? store.scale, 100),
+    rowSize: pickOr(input.rowSize ?? store.rowSize, ["compact", "normal", "roomy"], "normal"),
+    customLight: paletteOr(input.customLight ?? store.customLight, VAULT_TEC_LIGHT),
+    customDark: paletteOr(input.customDark ?? store.customDark, VAULT_TEC_DARK),
+    fomodAutoPick: input.fomodAutoPick === undefined ? store.fomodAutoPick : Boolean(input.fomodAutoPick),
+    games: { ...store.games },
   };
-  // A picked game folder is enough: Data follows from it.
-  if (settings.gameDir && !settings.dataDir) settings.dataDir = dataDirFor(game, settings.gameDir);
-  mkdirSync(join(root, "data"), { recursive: true });
-  writeFileSync(settingsFile(root), JSON.stringify(settings, null, 2) + "\n", "utf8");
-  return settings;
+  const hasLayout = ["gameDir", "dataDir", "pluginsTxtDir", "myGamesDir"].some((key) => input[key as keyof Settings] !== undefined);
+  if (gameId && hasLayout) {
+    const game = gameById(gameId);
+    const previous = next.games[gameId] ?? layoutDefaults(game);
+    const record: GameRecord = {
+      gameDir: input.gameDir === undefined ? previous.gameDir : String(input.gameDir ?? "").trim(),
+      dataDir: input.dataDir === undefined ? previous.dataDir : String(input.dataDir ?? "").trim(),
+      pluginsTxtDir: input.pluginsTxtDir === undefined ? previous.pluginsTxtDir : String(input.pluginsTxtDir ?? "").trim(),
+      myGamesDir: input.myGamesDir === undefined ? previous.myGamesDir : String(input.myGamesDir ?? "").trim(),
+    };
+    // A picked game folder is enough: Data follows from it.
+    if (input.gameDir !== undefined && input.dataDir === undefined) record.dataDir = record.gameDir ? dataDirFor(game, record.gameDir) : "";
+    if (record.gameDir && !record.dataDir) record.dataDir = dataDirFor(game, record.gameDir);
+    next.games[gameId] = record;
+  }
+  writeStore(next);
+  return storeToSettings(next);
+}
+
+/** Store one game folder layout without changing the active game or the theme. */
+export function saveGameLayout(root: string, gameId: string, layout: GameRecord): Settings {
+  const store = storeFrom(root);
+  if (!isGameId(gameId)) throw new Error("Pick a game first.");
+  const game = gameById(gameId);
+  const defaults = layoutDefaults(game);
+  store.games[gameId] = {
+    gameDir: String(layout.gameDir ?? "").trim(),
+    dataDir: String(layout.dataDir ?? "").trim() || (layout.gameDir ? dataDirFor(game, String(layout.gameDir).trim()) : ""),
+    pluginsTxtDir: String(layout.pluginsTxtDir ?? "").trim() || defaults.pluginsTxtDir,
+    myGamesDir: String(layout.myGamesDir ?? "").trim() || defaults.myGamesDir,
+  };
+  writeStore(store);
+  return storeToSettings(store);
+}
+
+/** Make a configured game the active workspace. The theme does not change. */
+export function activateGame(root: string, gameId: string): Settings {
+  const store = storeFrom(root);
+  if (!isGameId(gameId) || !store.games[gameId]) throw new Error("Set Up This Game First.");
+  store.activeGame = gameId;
+  store.setupDone = true;
+  writeStore(store);
+  return storeToSettings(store);
+}
+
+export function configuredGames(root = appRoot()): { id: string; name: string; layout: GameRecord }[] {
+  const store = storeFrom(root);
+  return GAMES.filter((game) => Boolean(store.games[game.id])).map((game) => ({
+    id: game.id,
+    name: game.name,
+    layout: store.games[game.id],
+  }));
+}
+
+/** Move the 0.25 single game folders into that game's own folder. */
+export function migrateLegacyData(root = rootPath): void {
+  if (!root) return;
+  const raw = readRawSettings(root);
+  if (!raw) return;
+  if (raw.games && typeof raw.games === "object") return;
+  const store = storeFrom(root);
+  const gameId = store.activeGame;
+  if (!gameId || !store.games[gameId]) {
+    writeStore(store);
+    return;
+  }
+  if (store.setupDone || store.games[gameId].gameDir) {
+    const workspace = gameWorkspace(gameId, root);
+    const move = (from: string, to: string): void => {
+      if (!existsSync(from)) return;
+      if (!existsSync(to)) {
+        mkdirSync(join(to, ".."), { recursive: true });
+        renameSync(from, to);
+        return;
+      }
+      try {
+        for (const entry of readdirSync(from)) {
+          const source = join(from, entry);
+          const target = join(to, entry);
+          if (!existsSync(target)) renameSync(source, target);
+          else if (isDir(source) && isDir(target)) move(source, target);
+        }
+        rmSync(from, { recursive: true, force: true });
+      } catch {
+        /* keep a copy in place when a file is locked */
+      }
+    };
+    for (const name of ["mods", "downloads", "profiles", "overwrite", "logs", "backups"]) {
+      move(join(root, name), join(workspace, name));
+    }
+    for (const name of ["installs.json", "uninstalled.json", "hidden.json", "modtags.json", "active.txt", "install-remember.json"]) {
+      move(join(root, "data", name), join(workspace, "data", name));
+    }
+  }
+  writeStore(store);
 }
 
 /** The game settings and save folders of one game. */
@@ -465,19 +687,19 @@ export function detectGame(gameId: string): Detection {
 /** First start: write the folders we can find for a game that is set up. */
 export function ensureSettings(root = appRoot()): Settings {
   const settings = loadSettings(root);
-  if (!settings.setupDone && !settings.gameId) return settings;
-  if (settings.gameDir && isDir(settings.gameDir)) return settings;
-  const game = gameById(settings.gameId || "fallout4");
+  if (!settings.setupDone || !settings.gameId) return settings;
+  const game = gameById(settings.gameId);
   if (settings.gameDir) {
-    return saveSettings(root, { ...layoutFor(game, settings.gameDir), updateFeed: settings.updateFeed });
+    const layout = layoutFor(game, settings.gameDir);
+    return saveSettings(root, { ...layout, gameId: game.id });
   }
   const found = detectGame(game.id);
   return saveSettings(root, {
+    gameId: game.id,
     gameDir: found.gameDir,
     dataDir: found.dataDir,
-    pluginsTxtDir: settings.pluginsTxtDir || found.pluginsTxtDir,
-    myGamesDir: settings.myGamesDir || found.myGamesDir,
-    updateFeed: settings.updateFeed,
+    pluginsTxtDir: found.pluginsTxtDir || settings.pluginsTxtDir,
+    myGamesDir: found.myGamesDir || settings.myGamesDir,
   });
 }
 

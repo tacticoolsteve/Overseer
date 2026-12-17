@@ -1,8 +1,9 @@
 ; Overseer theme for the setup wizard.
-; Modern UI reads these before it makes the pages, so the wizard is Vault-Tec
-; blue with yellow and white text. The sidebar and the header bar carry the art.
-!define MUI_BGCOLOR "0D2A4D"
-!define MUI_TEXTCOLOR "F4F8FC"
+; Modern UI reads these before it makes the pages, so the wizard is neutral:
+; white pages with black text. The sidebar and the header bar carry the art.
+!define MUI_BGCOLOR "FFFFFF"
+!define MUI_TEXTCOLOR "111111"
+!define MUI_HEADER_TEXTCOLOR "111111"
 
 !define MUI_WELCOMEPAGE_TITLE "OVERSEER SETUP"
 !define MUI_WELCOMEPAGE_TEXT "This program puts Overseer on your computer.$\r$\n$\r$\nPick the folder on the next pages. Keep your mods, downloads and profiles in that folder.$\r$\n$\r$\nPress Next to start."
@@ -11,8 +12,8 @@
 !define MUI_FINISHPAGE_TEXT "Overseer is ready.$\r$\n$\r$\nPress Finish to close this program. Overseer starts and opens the first time setup."
 !define MUI_FINISHPAGE_RUN_TEXT "Start Overseer"
 
-; The install page: blue details list with white text and a colored bar.
-!define MUI_INSTFILESPAGE_COLORS "0xF4F8FC 0x0D2A4D"
+; The install page: black details list on white with a colored bar.
+!define MUI_INSTFILESPAGE_COLORS "0x111111 0xFFFFFF"
 !define MUI_INSTFILESPAGE_PROGRESSBAR "colored"
 
 !define MUI_UNWELCOMEPAGE_TITLE "REMOVE OVERSEER"

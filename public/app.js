@@ -481,9 +481,12 @@ function renderDownloads() {
 
   $("downloads-count").textContent = String(files.length);
   $("toggle-hidden").checked = state.showHidden;
-  $("downloads-foot").textContent = hiddenCount
-    ? `${hiddenCount} Hidden ${hiddenCount === 1 ? "File" : "Files"}`
-    : "";
+  const hiddenLabel = $("hidden-toggle-label");
+  if (hiddenLabel) {
+    hiddenLabel.title = hiddenCount
+      ? `${hiddenCount} Hidden ${hiddenCount === 1 ? "File" : "Files"}`
+      : "Show The Files You Hid";
+  }
 
   // A list that is empty only because every archive is hidden needs no note.
   const allHidden =
@@ -512,6 +515,7 @@ function renderDownloads() {
           <span class="dl-meta">${meta.join(" · ")}</span>
         </span>
         <span class="spacer"></span>
+        ${Number(file.nexusId) > 0 ? `<button type="button" class="nexus-link" data-name="${escapeHtml(file.name)}" title="Open On Nexus"><img src="nexus-mark.png" alt="" />Nexus</button>` : ""}
         <em class="badge dlstate ${tag}">${label}</em>
       </li>`;
     })
@@ -539,12 +543,18 @@ function renderSettings() {
   const settings = data.settings;
   const gamePick = $("set-game-pick");
   if (gamePick) {
-    if (gamePick.options.length !== (data.games?.length ?? 0)) {
-      gamePick.innerHTML = (data.games ?? [])
+    const choices = [
+      ...(data.configuredGames ?? []).map((one) => ({ id: one.id, name: one.name })),
+      { id: "__new", name: "New Game" },
+    ];
+    const key = choices.map((one) => one.id).join("|");
+    if (gamePick.dataset.options !== key) {
+      gamePick.innerHTML = choices
         .map((one) => `<option value="${one.id}">${escapeHtml(one.name)}</option>`)
         .join("");
+      gamePick.dataset.options = key;
     }
-    if (document.activeElement !== gamePick) gamePick.value = data.game.id;
+    if (document.activeElement !== gamePick || gamePick.value === "__new") gamePick.value = data.game.id;
   }
   if (document.activeElement?.id !== "set-game") $("set-game").value = settings.gameDir;
   if (document.activeElement?.id !== "set-nexus") $("set-nexus").value = settings.nexusApiKey;
@@ -557,6 +567,51 @@ function renderSettings() {
     : data.checks.game.ok
       ? data.checks.data.message
       : data.checks.game.message;
+}
+
+// A new game gets a clean view: no leftover picks, filters or open drags.
+function resetForGame() {
+  state.selected = { mods: new Set(), plugins: new Set(), downloads: new Set() };
+  state.modFilter = "";
+  state.pluginFilter = "";
+  state.downloadFilter = "";
+  state.showHidden = false;
+  state.drag = null;
+  state.list = "mods";
+  state.anchor = null;
+  for (const id of ["mod-filter", "plugin-filter", "download-filter"]) {
+    const field = $(id);
+    if (field) field.value = "";
+  }
+  const hidden = $("toggle-hidden");
+  if (hidden) hidden.checked = false;
+}
+
+async function switchGame(gameId) {
+  const before = state.data?.game?.id;
+  try {
+    const result = await api("games:switch", { gameId });
+    state.data = result;
+    if (result.game?.id !== before) {
+      resetForGame();
+      toast(`Switched To ${result.game.name}.`);
+    }
+    render();
+    refreshTags();
+  } catch (error) {
+    toast(error.message, true);
+    const pick = $("set-game-pick");
+    if (pick && state.data?.game?.id) pick.value = state.data.game.id;
+    renderSettings();
+  }
+}
+
+async function openNewGame() {
+  try {
+    await api("setup:open", {});
+  } catch (error) {
+    toast(error.message, true);
+  }
 }
 
 // ---------- selection ----------
@@ -689,6 +744,7 @@ function showInFolder(kind, name) {
 function closeContextMenu() {
   const menu = $("context-menu");
   if (!menu.hidden) menu.hidden = true;
+  $("game-switch")?.setAttribute("aria-expanded", "false");
   document.body.classList.remove("menu-open");
 }
 
@@ -699,10 +755,11 @@ function showContextMenu(event, items) {
   menu.innerHTML = list
     .map(
       (item, index) =>
-        `<button class="context-item${item.danger ? " danger" : ""}" data-index="${index}"${item.disabled ? " disabled" : ""}>${escapeHtml(item.label)}</button>`,
+        `<button class="context-item${item.danger ? " danger" : ""}${item.on ? " is-on" : ""}" data-index="${index}"${item.disabled ? " disabled" : ""}>${escapeHtml(item.label)}${item.on ? '<span class="context-tick">✓</span>' : ""}</button>`,
     )
     .join("");
   menu.hidden = false;
+  $("game-switch")?.setAttribute("aria-expanded", "true");
   // The title bar stops being a drag area while the menu is up, so a left
   // click on it closes the menu.
   document.body.classList.add("menu-open");
@@ -736,10 +793,38 @@ document.addEventListener("contextmenu", (event) => {
   }
 });
 
+// A left click on the mark lists the games. A right click on the mark or the
+// light switch does nothing, and never changes the theme.
+$("game-switch").addEventListener("click", (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+  const box = event.currentTarget.getBoundingClientRect();
+  const games = state.data?.configuredGames ?? [];
+  const current = state.data?.game?.id ?? "";
+  showContextMenu({ clientX: box.left, clientY: box.bottom + 4 }, [
+    ...games.map((game) => ({
+      label: game.name,
+      on: game.id === current,
+      action: () => {
+        if (game.id !== current) void switchGame(game.id);
+      },
+    })),
+    { label: "New Game", action: () => void openNewGame() },
+  ]);
+});
+
+for (const id of ["game-switch", "theme-toggle"]) {
+  $(id).addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    closeContextMenu();
+  });
+}
+
 // A right click on the title bar adds a shortcut. A right click on one removes it.
 $("titlebar").addEventListener("contextmenu", (event) => {
   // The profile, the launch button and the window buttons keep their own menus.
-  if (event.target.closest("#profile, #btn-launch, .win-controls")) return;
+  if (event.target.closest("#profile, #btn-launch, .win-controls, #game-switch, #theme-toggle")) return;
   event.preventDefault();
   const icon = event.target.closest(".shortcut-icon");
   if (icon) {
@@ -1019,7 +1104,9 @@ $("download-list").addEventListener("contextmenu", (event) => {
   const uninstalled = downloadsWithTag("uninstalled");
   const downloaded = downloadsWithTag("downloaded");
   showContextMenu(event, [
-    { label: "Open On Nexus", action: () => visitNexus(file.nexusId, file.title) },
+    Number(file.nexusId) > 0
+      ? { label: "Open On Nexus", action: () => visitNexus(file.nexusId, file.title) }
+      : null,
     { label: "Show In Folder", action: () => showInFolder("downloads", file.name) },
     {
       label: file.installed ? "Reinstall" : "Install",
@@ -1201,7 +1288,19 @@ function dropHasFiles(event) {
 
 function setDropHint(open) {
   const zone = $("drop-zone");
-  if (zone) zone.hidden = !open;
+  if (!zone) return;
+  const allowed = open && (state.view === "mods" || state.view === "downloads");
+  zone.hidden = !allowed;
+  if (!allowed) return;
+  const downloads = state.view === "downloads";
+  const title = zone.querySelector(".drop-title");
+  const note = zone.querySelector(".drop-note");
+  if (title) title.textContent = downloads ? "Add To Downloads" : "Release To Install";
+  if (note) {
+    note.textContent = downloads
+      ? "Archives Stay As Downloads Until You Install Them."
+      : "Zip, 7z Or RAR Archives Only.";
+  }
 }
 
 window.addEventListener("dragenter", (event) => {
@@ -1227,6 +1326,7 @@ window.addEventListener("drop", async (event) => {
   if (!dropHasFiles(event)) return;
   event.preventDefault();
   dropDepth = 0;
+  const view = state.view;
   setDropHint(false);
 
   const paths = Array.from(event.dataTransfer?.files ?? [])
@@ -1234,6 +1334,30 @@ window.addEventListener("drop", async (event) => {
     .filter((path) => Boolean(path) && ARCHIVE_NAME.test(path));
   if (!paths.length) {
     toast("Drop A .zip, .7z Or .rar Archive.", true);
+    return;
+  }
+
+  if (view === "downloads") {
+    toast(`Adding ${paths.length} ${paths.length === 1 ? "Archive" : "Archives"}…`);
+    try {
+      const before = state.data?.downloads?.length ?? 0;
+      const result = await api("downloads:add", { paths });
+      const added = Math.max(0, (result.downloads?.length ?? 0) - before);
+      state.data = result;
+      state.downloadFilter = "";
+      const input = $("download-filter");
+      if (input) input.value = "";
+      render();
+      showView("downloads");
+      if (added) toast(`${added} ${added === 1 ? "Archive" : "Archives"} Added To Downloads.`);
+    } catch (error) {
+      toast(error.message, true);
+    }
+    return;
+  }
+
+  if (view !== "mods") {
+    toast("Drop Archives In Mods Or Downloads.", true);
     return;
   }
 
@@ -1901,6 +2025,20 @@ $("btn-install").addEventListener("click", async () => {
   }
 });
 
+// The Nexus mark on a download opens its page, without picking the row.
+$("download-list").addEventListener(
+  "click",
+  (event) => {
+    const button = event.target.closest("button.nexus-link");
+    if (!button) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const file = state.data?.downloads.find((one) => one.name === button.dataset.name);
+    if (file) void visitNexus(file.nexusId, file.title);
+  },
+  true,
+);
+
 // Double click installs an archive. The Install button is gone.
 $("download-list").addEventListener("dblclick", async (event) => {
   if (event.target.closest("button")) return;
@@ -2097,8 +2235,14 @@ window.vault.onLaunchStatus(({ text }) => {
 window.vault.onStateChanged(() => {
   api("state")
     .then((data) => {
+      const before = state.data?.game?.id;
       state.data = data;
+      if (data.game?.id !== before) {
+        resetForGame();
+        toast(`Switched To ${data.game.name}.`);
+      }
       render();
+      refreshTags();
     })
     .catch(() => {});
 });
@@ -2481,18 +2625,15 @@ $("btn-save-settings").addEventListener("click", async () => {
 });
 
 $("set-game-pick").addEventListener("change", async (event) => {
-  try {
-    const result = await api("settings", { gameId: event.target.value });
-    state.data = result;
-    render();
-    toast(
-      result.checks.ok ? `Game Set To ${result.game.name}.` : `Game Set To ${result.game.name}. Check The Note.`,
-      !result.checks.ok,
-    );
-  } catch (error) {
-    toast(error.message, true);
+  const value = event.target.value;
+  if (value === "__new") {
+    event.target.value = state.data?.game?.id ?? "";
     renderSettings();
+    void openNewGame();
+    return;
   }
+  if (!value || value === state.data?.game?.id) { renderSettings(); return; }
+  await switchGame(value);
 });
 
 $("btn-nexus-key").addEventListener("click", () =>

@@ -2330,13 +2330,16 @@ input:focus, select:focus {
 
 /* ---------- Nexus Mods tab ---------- */
 
-/* The Nexus Mods badge, as the logo file draws it. The rail sets a stroke on
-   every icon, so the mark turns that off to keep the logo exact. */
+/* The Nexus Mods badge, as the logo file draws it, with its black border.
+   The rail sets a stroke on every icon, so the mark turns that off. */
 .nav-item .nexus-mark {
+  display: block;
   width: 22px;
   height: 22px;
   flex: 0 0 22px;
   margin: 0 -1.5px;
+  object-fit: contain;
+  border-radius: 4px;
   stroke: none;
 }
 
@@ -2436,10 +2439,6 @@ input:focus, select:focus {
 
 #view-downloads .pane-body {
   padding: 4px 0;
-}
-
-#downloads-foot {
-  font-variant-numeric: tabular-nums;
 }
 
 /* Rows keep the paper look; a hidden archive reads pale. */
@@ -3750,10 +3749,6 @@ html[data-mode="dark"] .rail-version.is-stale:hover {
 
 #download-list li {
   max-width: none;
-}
-
-#downloads-foot {
-  padding: 10px 20px;
 }
 
 .sort-pick {
@@ -6248,4 +6243,120 @@ html[data-theme="constellation"][data-mode] .dl-job {
 
 html[data-theme="constellation"][data-mode] .pane-foot {
   border-top-color: var(--line);
+}
+
+/* =========================================================
+   0.26.0 CHANGES
+   ========================================================= */
+
+/* The top left mark opens the game list on a left click. */
+.brand {
+  padding: 2px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.brand:hover {
+  background: var(--panel-2);
+}
+
+html[data-mode][data-theme] .brand:hover {
+  background: var(--ui-bar-hover, var(--panel-2));
+}
+
+.brand:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+/* A checked game shows a tick on the right of the menu item. */
+.context-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.context-item.is-on {
+  color: var(--accent-text, var(--amber));
+  font-weight: 700;
+}
+
+.context-tick {
+  font-size: 11px;
+  line-height: 1;
+}
+
+/* Hidden files sits beside the sort box. */
+#view-downloads .pane-tools {
+  gap: 8px;
+}
+
+#view-downloads .pane-tools .hidden-toggle {
+  flex: 0 0 auto;
+  gap: 6px;
+  padding: 0 2px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+#view-downloads .pane-tools #download-filter {
+  width: 150px;
+}
+
+/* The custom colour list scrolls inside the window, at any window height. */
+.settings-page {
+  align-items: stretch;
+}
+
+.settings-main {
+  align-self: stretch;
+  align-items: flex-start;
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.settings-pane {
+  height: auto;
+}
+
+/* The toggle label sits on the pane head, so it uses the head ink. */
+html[data-mode][data-theme] #view-downloads .pane-tools .hidden-toggle {
+  color: var(--head-ink);
+}
+
+/* A download from Nexus opens its page from the row. */
+.nexus-link {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--panel-2);
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.nexus-link:hover {
+  border-color: var(--accent-text);
+}
+
+.nexus-link img {
+  display: block;
+  width: 13px;
+  height: 13px;
 }

@@ -1,3 +1,31 @@
+# 0.26.0
+
+## Icons And Installer
+- The app icon is a black Overseer mark on a white tile.
+- The installer is white with black text and black art.
+- The Nexus Mods button in the sidebar uses the Nexus Mods logo with its black border.
+
+## Settings
+- The Custom colour list scrolls inside the window at any height, so the colour pickers no longer leave the manager.
+
+## Game Switcher
+- A left click on the Overseer mark lists the games you have and marks the active game with a tick.
+- The list has New Game at the end. It opens setup and adds another game.
+- A right click on the mark or on the Light and Dark switch does nothing and never changes the theme.
+- Changing games keeps the theme. The theme is picked only in First Time Setup.
+- The Game list on the Settings page lists your games and New Game.
+
+## Game Folders
+- Each game has its own folder in the install folder, named after the game. Mods, downloads, profiles, overwrite, logs and backups live inside it.
+- Fallout 4 keeps its data in Fallout 4. Skyrim Special Edition keeps its data in Skyrim Special Edition.
+- Existing mods, downloads, profiles and data move into the active game folder on the first start after the update.
+
+## Downloads
+- The Downloads bottom bar is gone. The Hidden toggle sits beside the sort box and its tooltip shows the hidden file count.
+- Dropping archives on the Downloads page adds them to Downloads only. Nothing installs.
+- Dropping archives on the Mods page installs them as before. Other pages do not take archive drops.
+- Archives with a Nexus Mods file name show a Nexus badge on the row and Open On Nexus in the right click menu.
+
 # 0.25.0
 
 ## Overseer

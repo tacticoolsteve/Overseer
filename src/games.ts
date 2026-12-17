@@ -14,6 +14,8 @@ export type GameTheme = "vault-tec" | "nordic" | "imperial" | "constellation";
 export type GameDef = {
   id: GameId;
   name: string;
+  /** The folder of this game inside the Overseer install folder. */
+  folder: string;
   theme: GameTheme;
   /** Nexus Mods game name for links and the API. */
   nexus: string;
@@ -71,6 +73,7 @@ export const GAMES: GameDef[] = [
   {
     id: "fallout4",
     name: "Fallout 4",
+    folder: "Fallout 4",
     theme: "vault-tec",
     nexus: "fallout4",
     steamIds: [377160],
@@ -104,6 +107,7 @@ export const GAMES: GameDef[] = [
   {
     id: "fallout3",
     name: "Fallout 3",
+    folder: "Fallout 3",
     theme: "vault-tec",
     nexus: "fallout3",
     steamIds: [22300, 22370],
@@ -136,6 +140,7 @@ export const GAMES: GameDef[] = [
   {
     id: "falloutnv",
     name: "Fallout: New Vegas",
+    folder: "Fallout New Vegas",
     theme: "vault-tec",
     nexus: "newvegas",
     steamIds: [22380, 22490],
@@ -171,6 +176,7 @@ export const GAMES: GameDef[] = [
   {
     id: "skyrimse",
     name: "Skyrim Special Edition",
+    folder: "Skyrim Special Edition",
     theme: "nordic",
     nexus: "skyrimspecialedition",
     steamIds: [489830],
@@ -203,6 +209,7 @@ export const GAMES: GameDef[] = [
   {
     id: "oblivion",
     name: "Oblivion",
+    folder: "Oblivion",
     theme: "imperial",
     nexus: "oblivion",
     steamIds: [22330, 9000],
@@ -228,6 +235,7 @@ export const GAMES: GameDef[] = [
   {
     id: "oblivionremastered",
     name: "Oblivion Remastered",
+    folder: "Oblivion Remastered",
     theme: "imperial",
     nexus: "oblivionremastered",
     steamIds: [2623190],
@@ -261,6 +269,7 @@ export const GAMES: GameDef[] = [
   {
     id: "starfield",
     name: "Starfield",
+    folder: "Starfield",
     theme: "constellation",
     nexus: "starfield",
     steamIds: [1716740],
