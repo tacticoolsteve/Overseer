@@ -30,12 +30,14 @@ import {
   ensureFolders,
   ensureSettings,
   folders,
+  gameFolderError,
   gameWorkspace,
   installRoot,
   layoutFor,
   listDownloads,
   loadSettings,
   migrateLegacyData,
+  resetGameCandidates,
   saveGameLayout,
   saveSettings,
   setRoot,
@@ -1255,6 +1257,8 @@ function registerHandlers(): void {
       if (!current.gameId) throw new Error("Pick A Game First.");
       const game = gameById(current.gameId);
       const typed = STR(data.gameDir).trim();
+      const folderError = gameFolderError(typed);
+      if (folderError) throw new Error(folderError);
       const layout = typed
         ? layoutFor(game, typed)
         : {
@@ -1299,6 +1303,7 @@ function registerHandlers(): void {
       myGamesDir: current.setupDone ? current.myGamesDir : "",
       theme: current.theme === "dark" ? "dark" : "light",
     };
+    if (setupMode === "first") setupDraft = pickDefaultGame(setupDraft);
     return setupDraft;
   };
 
@@ -1416,6 +1421,8 @@ function registerHandlers(): void {
     const picked = STR(data.gameDir).trim();
     if (!picked) throw new Error("Pick the game folder first.");
     if (!existsSync(picked)) throw new Error("That folder is not there.");
+    const folderError = gameFolderError(picked);
+    if (folderError) throw new Error(folderError);
     const layout = layoutFor(game, picked);
     setupDraft = {
       ...draft,
@@ -1435,6 +1442,8 @@ function registerHandlers(): void {
     if (setupMode === "add" && configuredGames(installRoot()).some((one) => one.id === game.id)) {
       throw new Error("This Game Is Already Added.");
     }
+    const folderError = gameFolderError(draft.gameDir);
+    if (folderError) throw new Error(folderError);
     const checks = checkSettings(setupDraftSettings(draft));
     if (!checks.ok) throw new Error(checks.game.ok ? checks.data.message : checks.game.message);
     const root = installRoot();
@@ -2389,19 +2398,36 @@ function openSplash(): void {
   }, 15000);
 }
 
+// First Time Setup starts on the first game it can find, so the folder card shows at once.
+function pickDefaultGame(draft: SetupDraft): SetupDraft {
+  if (draft.gameId) return draft;
+  const first = GAMES.find((one) => detectGame(one.id).gameDir) ?? GAMES[0];
+  if (!first) return draft;
+  const found = detectGame(first.id);
+  return {
+    ...draft,
+    gameId: first.id,
+    gameDir: found.gameDir,
+    dataDir: found.dataDir,
+    pluginsTxtDir: found.pluginsTxtDir,
+    myGamesDir: found.myGamesDir,
+  };
+}
+
 // The first start and New Game: a clean window like the splash that picks a game and theme.
 function openSetup(mode: SetupMode = "first"): void {
   setupMode = mode;
+  resetGameCandidates();
   const current = loadSettings(installRoot());
   if (mode === "first") {
-    setupDraft = {
+    setupDraft = pickDefaultGame({
       gameId: current.setupDone ? current.gameId : "",
       gameDir: current.setupDone ? current.gameDir : "",
       dataDir: current.setupDone ? current.dataDir : "",
       pluginsTxtDir: current.setupDone ? current.pluginsTxtDir : "",
       myGamesDir: current.setupDone ? current.myGamesDir : "",
       theme: current.theme === "dark" ? "dark" : "light",
-    };
+    });
   } else {
     setupDraft = {
       gameId: "",
@@ -2446,8 +2472,11 @@ function openSetup(mode: SetupMode = "first"): void {
 }
 
 // The API key page belongs in the user own browser, where the login already is.
+// The Personal API Key sits at the bottom of the page, so the text fragment scrolls to it.
 function openNexusKey(): void {
-  void shell.openExternal("https://www.nexusmods.com/users/myaccount?tab=api");
+  void shell.openExternal(
+    "https://next.nexusmods.com/settings/api-keys#:~:text=Personal%20API%20Key",
+  );
 }
 
 
@@ -2646,6 +2675,9 @@ app.whenReady().then(async () => {
       `(() => ({ newProfile: document.getElementById('profile-new').textContent, deleteProfile: document.getElementById('profile-delete').textContent }))()`,
       `(() => { const text = document.getElementById('update-dialog').innerText; return { hasNotes: Boolean(document.getElementById('update-notes')), text }; })()`,
       `(() => { const text = document.getElementById('view-settings').innerText; return ['Game Folder', 'API Key', 'Get Key', 'Not Connected'].filter((one) => text.indexOf(one) < 0); })()`,
+      `(() => { const tools = document.querySelector('#view-downloads .pane-tools'); const order = [...tools.children].map((one) => one.id); return { order, label: document.getElementById('hidden-toggle-label').innerText.trim() }; })()`,
+      `(() => { const card = document.getElementById('set-game-pick').closest('.card'); return { folderInGameCard: Boolean(card.querySelector('#set-game')), cards: document.querySelectorAll('#view-settings .card').length }; })()`,
+      `window.vault.invoke('setup:state').then((data) => ({ gameId: data.settings.gameId, folder: data.folder.gameDir, ready: data.ready }), (error) => 'error: ' + error.message)`,
       `(() => { const rows = [...document.querySelectorAll('#plugin-list .row-item')]; return { rows: rows.length, game: document.querySelectorAll('#plugin-list .badge.game').length, light: document.querySelectorAll('#plugin-list .badge.light').length }; })()`,
       `(() => ({ menu: Boolean(document.getElementById('context-menu')), cats: document.querySelectorAll('#mod-list .badge.cat').length }))()`,
       `(() => { const row = document.querySelector('#mod-list .row-item'); if (!row) return 'no row'; row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 60, clientY: 120 })); const menu = document.getElementById('context-menu'); const items = [...menu.querySelectorAll('.context-item')].map((one) => one.textContent); const shown = !menu.hidden; menu.click(); return { shown, items, closed: menu.hidden, display: getComputedStyle(menu).display }; })()`,

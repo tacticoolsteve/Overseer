@@ -158,6 +158,11 @@
               <div class="pane-head">
                 <h2><span class="tally" id="downloads-count">0</span></h2>
                 <div class="pane-tools">
+                  <label class="toggle hidden-toggle" id="hidden-toggle-label" title="Show Hidden Files">
+                    <input type="checkbox" id="toggle-hidden" />
+                    <span class="toggle-track"><span class="toggle-knob"></span></span>
+                    <span>Hidden Files</span>
+                  </label>
                   <select id="download-sort" class="sort-pick" title="Sort Archives">
                     <option value="name">Name</option>
                     <option value="version">Version</option>
@@ -165,11 +170,6 @@
                     <option value="date">Date</option>
                   </select>
                   <button class="btn small" id="btn-install-all" hidden>Install All</button>
-                  <label class="toggle hidden-toggle" id="hidden-toggle-label" title="Show The Files You Hid">
-                    <input type="checkbox" id="toggle-hidden" />
-                    <span class="toggle-track"><span class="toggle-knob"></span></span>
-                    <span>Hidden</span>
-                  </label>
                   <input id="download-filter" type="search" placeholder="Search Downloads" autocomplete="off" />
                 </div>
               </div>
@@ -212,11 +212,8 @@
                         <select id="set-game-pick" class="theme-pick" aria-label="Game"></select>
                       </span>
                     </label>
-                  </div>
-
-                  <div class="card">
-                    <h2>Game Folder</h2>
                     <label class="field">
+                      <span>Game Folder</span>
                       <span class="row">
                         <input id="set-game" type="text" spellcheck="false" />
                         <button class="btn small ghost browse" data-field="set-game">Browse</button>

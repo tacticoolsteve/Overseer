@@ -485,7 +485,7 @@ function renderDownloads() {
   if (hiddenLabel) {
     hiddenLabel.title = hiddenCount
       ? `${hiddenCount} Hidden ${hiddenCount === 1 ? "File" : "Files"}`
-      : "Show The Files You Hid";
+      : "Show Hidden Files";
   }
 
   // A list that is empty only because every archive is hidden needs no note.
@@ -719,7 +719,7 @@ for (const [id, kind] of [
   });
 }
 
-// Hidden files show only when the toggle at the panel bottom is on.
+// Hidden files show only when the Hidden Files toggle beside the sort box is on.
 $("toggle-hidden").addEventListener("change", (event) => {
   state.showHidden = event.target.checked;
   renderDownloads();

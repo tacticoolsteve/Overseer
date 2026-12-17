@@ -319,6 +319,16 @@
         user-select: text;
       }
 
+      .folder-hint {
+        margin: -2px 0 8px;
+        font-size: 10.5px;
+        color: var(--muted);
+      }
+
+      .folder-hint[hidden] {
+        display: none;
+      }
+
       .checks {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -507,6 +517,7 @@
             <button class="btn small ghost" id="btn-change-folder">Change Folder</button>
           </div>
           <p class="folder-path" id="folder-path"></p>
+          <p class="folder-hint" id="folder-hint" hidden>Outside Steam: Name The Folder Stock Game Or Game Root.</p>
           <div class="checks">
             <div class="check" id="check-game">
               <span class="mark" id="check-game-mark"></span>

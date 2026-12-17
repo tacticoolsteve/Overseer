@@ -1,3 +1,20 @@
+# 0.26.1
+
+## Downloads
+- The Hidden Files toggle sits left of the sort box and its label says Hidden Files.
+
+## Settings
+- The Game Folder bar sits in the Game card. The separate Game Folder card is gone.
+- Get Key opens the Nexus Mods API page at the bottom, on the Personal API Key section.
+
+## Game Folders
+- A game copy outside Steam in the install folder is found in a Stock Game or Game Root folder.
+- A game folder inside the install folder must be named Stock Game or Game Root. Any other name is refused, so the game switch keeps its own folders apart.
+- The setup window shows a short note about the Stock Game or Game Root name when it cannot find the game folder.
+
+## First Time Setup
+- The Game Folder section shows at once. The first game found is picked for you.
+
 # 0.26.0
 
 ## Icons And Installer

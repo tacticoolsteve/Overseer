@@ -6290,7 +6290,7 @@ html[data-mode][data-theme] .brand:hover {
   line-height: 1;
 }
 
-/* Hidden files sits beside the sort box. */
+/* Hidden Files sits left of the sort box. */
 #view-downloads .pane-tools {
   gap: 8px;
 }

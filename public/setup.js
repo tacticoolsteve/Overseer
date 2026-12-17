@@ -50,6 +50,7 @@
     } else {
       card.hidden = false;
       $("folder-path").textContent = folder.gameDir || "No Folder Found";
+      $("folder-hint").hidden = Boolean(folder.gameDir);
       paintCheck("game", checks.game);
       paintCheck("data", checks.data);
     }

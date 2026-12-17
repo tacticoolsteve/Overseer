@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { GAMES, gameById, isGameId, themeForGame, type GameDef } from "./games";
 
@@ -102,6 +102,20 @@ export function gameWorkspace(gameId: string, root = rootPath): string {
 
 export function appRoot(): string {
   return workspacePath || rootPath;
+}
+
+/** Folder names for a game copy outside Steam that sits in the install folder. */
+const STOCK_GAME_FOLDERS = ["stock game", "game root"];
+
+/** The error for a game folder that would collide with the game switch folders, or "". */
+export function gameFolderError(gameDir: string, root = installRoot()): string {
+  if (!gameDir || !root) return "";
+  const target = resolve(gameDir);
+  const base = resolve(root);
+  if (target.toLowerCase() === base.toLowerCase()) return "Name The Game Folder Stock Game Or Game Root.";
+  if (dirname(target).toLowerCase() !== base.toLowerCase()) return "";
+  if (STOCK_GAME_FOLDERS.includes(basename(target).toLowerCase())) return "";
+  return "Name The Game Folder Stock Game Or Game Root.";
 }
 
 export function folders(root = appRoot()): Folders {
@@ -511,6 +525,11 @@ type InstallCandidate = { dir: string; source: string };
 
 let candidateCache: InstallCandidate[] | null = null;
 
+/** Read the game folders fresh next time a setup window opens. */
+export function resetGameCandidates(): void {
+  candidateCache = null;
+}
+
 function runPowerShell(script: string): string[] {
   try {
     const run = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
@@ -594,6 +613,15 @@ function installCandidates(): InstallCandidate[] {
     list.push({ dir: clean, source });
   };
 
+  // A game copy outside Steam can sit in the install folder as Stock Game or Game Root.
+  const root = installRoot();
+  if (root) {
+    for (const name of ["Stock Game", "Game Root"]) {
+      const dir = join(root, name);
+      if (isDir(dir)) add(dir, "Overseer folder");
+    }
+  }
+
   // Steam App IDs for every game, in one query.
   const ids = [...new Set(gameByIds().flatMap((game) => game.steamIds))];
   const script = `
@@ -675,6 +703,7 @@ export function detectGame(gameId: string): Detection {
   };
 
   for (const candidate of installCandidates()) {
+    if (gameFolderError(candidate.dir)) continue;
     if (!looksLikeGame(game, candidate.dir)) continue;
     result.gameDir = candidate.dir;
     result.dataDir = dataDirFor(game, candidate.dir);
@@ -689,7 +718,7 @@ export function ensureSettings(root = appRoot()): Settings {
   const settings = loadSettings(root);
   if (!settings.setupDone || !settings.gameId) return settings;
   const game = gameById(settings.gameId);
-  if (settings.gameDir) {
+  if (settings.gameDir && !gameFolderError(settings.gameDir, root)) {
     const layout = layoutFor(game, settings.gameDir);
     return saveSettings(root, { ...layout, gameId: game.id });
   }
