@@ -1,3 +1,14 @@
+# 0.28.0
+
+## Assistant and sorting
+- Freebuff and Codex can check the active game and tool folders with tool_status. Use prepare_tool to create a game-specific utility folder. Install and launch utilities separately.
+- Use sort for the desktop masterlist rules with verification and undo. Keep using fix for a dependency-only sort.
+- Repeated sorts reuse the masterlist for 15 minutes. Sorting does less repeated work and conflict scans allocate fewer arrays.
+
+## Windows setup
+- Choosing another folder keeps the previous copy. Shortcuts and Windows registration follow the latest installation. Install in the same folder to upgrade in place.
+- Setup respects the saved location and no longer forces the D drive.
+
 # 0.27.5
 
 ## Title Bar

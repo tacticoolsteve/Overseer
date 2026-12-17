@@ -132,7 +132,10 @@ function readBody(req: IncomingMessage, limit: number): Promise<string> {
   });
 }
 
-function handleRpc(msg: any, session: Session, mode: McpMode): Record<string, unknown> {
+async function handleRpc(msg: any, session: Session): Promise<Record<string, unknown>> {
+  const mode = mcpAccess(rootPath) as McpMode;
+  const authorized = () => sessions.get(session.id) === session && mcpAccess(rootPath) === mode;
+  if (!authorized()) return rpcError(msg.id, -32002, "Session expired");
   const id = msg.id;
   const params = msg.params && typeof msg.params === "object" && !Array.isArray(msg.params) ? msg.params : {};
   session.lastSeen = Date.now();
@@ -144,7 +147,7 @@ function handleRpc(msg: any, session: Session, mode: McpMode): Record<string, un
     if (!schema || !validMcpArgs(schema, args)) return rpcError(id, -32602, "Unknown tool or invalid arguments");
     try {
       const run = manager(rootPath, mode === "trusted" || mode === "priority", mode === "priority");
-      const result = run(params.name, args);
+      const result = await run(params.name, args, authorized);
       if (result && result.applied) {
         try {
           notifyChanged?.();
@@ -171,7 +174,7 @@ function handleRpc(msg: any, session: Session, mode: McpMode): Record<string, un
   return rpcError(id, -32601, "Unknown method");
 }
 
-async function handlePost(req: IncomingMessage, res: ServerResponse, mode: McpMode): Promise<void> {
+async function handlePost(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const contentType = String(req.headers["content-type"] || "").toLowerCase();
   if (!contentType.startsWith("application/json")) {
     send(res, 415, rpcError(null, -32600, "Send JSON"));
@@ -237,7 +240,7 @@ async function handlePost(req: IncomingMessage, res: ServerResponse, mode: McpMo
       replies.push(rpcError(msg.id, -32002, "Not initialized"));
       continue;
     }
-    replies.push(handleRpc(msg, session, mode));
+    replies.push(await handleRpc(msg, session));
   }
   const headers: Record<string, string> = session ? { "Mcp-Session-Id": session.id } : {};
   if (!replies.length) {
@@ -336,7 +339,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
       send(res, 405, { error: "Method not allowed" }, { Allow: "GET, POST, DELETE" });
       return;
     }
-    await handlePost(req, res, mode);
+    await handlePost(req, res);
   } catch {
     if (!res.headersSent) send(res, 500, { error: "Server error" });
     else if (!res.writableEnded) res.end();

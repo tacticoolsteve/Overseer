@@ -13,6 +13,11 @@ The server listens on `127.0.0.1` only. Requests with a browser Origin, a non-lo
 
 ## Workflow
 
+- Start with `tool_status` for a compact view of the active game, profile, downloads and utility directories. This is available in Read Only and skips file conflict scans.
+- Use `prepare_tool` with a simple name like BodySlide to create `tools/<game id>/BodySlide` under the installation. It preserves existing contents. Folder names do not prove a utility is installed. Check edition compatibility and use a trusted installer separately. Keep generated outputs separate from the utility and the game Data directory.
+- Use `sort` for desktop masterlist ordering. Consecutive sorts reuse a recent list for 15 minutes. Check sortLog and blockers. The dependency fallback works offline. Undo restores profile files and leaves utility directories intact.
+
+
 - `inspect` returns installed names, active profile rows, plugin masters from Data and enabled mods, native diagnostics, conflict count and up to 100 shared paths with winners including Overwrite.
 - `install` takes an exact folder name such as `Weather Patch` under the selected game's downloads directory. Prepare an unpacked Data layout there, optionally under Data. Use simple ASCII names starting with a letter or digit and containing letters, digits, spaces, parentheses, hyphens or underscores. The source remains intact. New mods are appended to the profile. Existing destinations are refused.
 - `enable` takes an exact installed mod name. Both operations activate the mod and its plugins and run the native master sort. Missing or inactive masters, duplicate plugin providers and native order errors block writes. Review the proposed profile in a blocked preview. Enable known dependencies first and retry.

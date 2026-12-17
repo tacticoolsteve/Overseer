@@ -413,14 +413,15 @@ export function conflicts(enabledMods: ModInfo[]): {
   /** Loses: the mods that win a file this mod also has. */
   loses: Record<string, string[]>;
 } {
-  const owners = new Map<string, string[]>();
+  const owners = new Map<string, string | string[]>();
   for (const mod of enabledMods) {
     for (const file of mod.files) {
       if (installerFile(file)) continue;
       const key = file.toLowerCase();
-      const list = owners.get(key) ?? [];
-      list.push(mod.name);
-      owners.set(key, list);
+      const prior = owners.get(key);
+      if (prior === undefined) owners.set(key, mod.name);
+      else if (typeof prior === "string") owners.set(key, [prior, mod.name]);
+      else prior.push(mod.name);
     }
   }
 
@@ -429,7 +430,7 @@ export function conflicts(enabledMods: ModInfo[]): {
   const beats: Record<string, string[]> = {};
   const loses: Record<string, string[]> = {};
   for (const [key, mods] of owners) {
-    if (mods.length < 2) continue;
+    if (typeof mods === "string") continue;
     const winner = mods[mods.length - 1];
     list.push({ path: key, mods, winner });
     const wins = (beats[winner] ??= []);

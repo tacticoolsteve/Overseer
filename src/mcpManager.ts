@@ -5,8 +5,9 @@ import * as instance from "./instance";
 import * as profiles from "./profiles";
 import * as mods from "./mods";
 import * as plugins from "./plugins";
-import { gameById } from "./games";
+import { isGameId, gameById } from "./games";
 import { isOfficial } from "./gamefiles";
+import { sortWithRules } from "./loot";
 import { sortByMasters } from "./sort";
 import { readMeta } from "./downloadmeta";
 
@@ -203,10 +204,11 @@ function inspect(t: Target, profile: any, installed: any[], sort: boolean): any 
   check(scan.exists && !scan.error, "Cannot scan game Data.");
   const files = new Map<string, any>(scan.plugins.map((p: any) => [key(p.name), p]));
   const blockers: string[] = [];
+  const byName = new Map(installed.map(m => [m.name, m]));
   const enabled: any[] = [];
   for (const row of profile.mods) {
     if (row.separator || !row.enabled) continue;
-    const mod = installed.find((m) => m.name === row.name);
+    const mod = byName.get(row.name);
     if (!mod) {
       blockers.push("Missing mod: " + row.name);
       continue;
@@ -253,6 +255,32 @@ function inspect(t: Target, profile: any, installed: any[], sort: boolean): any 
   };
 }
 
+function toolStatus(root: string, t: Target, create?: string) {
+  const base = join(root, "tools");
+  const dir = join(base, t.id);
+  const folder = (path: string) => {
+    if (create !== undefined && !fs.existsSync(path)) fs.mkdirSync(path);
+    if (fs.existsSync(path)) check(fs.statSync(plain(path)).isDirectory(), "Expected tool directory");
+  };
+  if (create !== undefined) {
+    check(typeof create === "string" && /^[a-z0-9][a-z0-9 _()-]{0,79}$/i.test(create)
+      && create === create.trim() && !/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(create), "Invalid utility name");
+  }
+  folder(base);
+  folder(dir);
+  const path = create === undefined ? undefined : join(dir, create);
+  if (path) folder(path);
+  const guidance = t.id === "skyrimse"
+    ? "Check runtime and renderer support. Build required BodySlide meshes and PGPatcher output before LOD. For a compatible setup use terrain xLODGen, TexGen, then DynDOLOD."
+    : "Check the exact game edition and utility support before generating meshes or LOD. Use only presets for this game.";
+  return { game: t.id, profile: t.name, downloads: t.dirs.downloads, tools: dir,
+    shared: instance.listTools(root).filter(name => !isGameId(name)),
+    utilities: fs.existsSync(dir)
+      ? fs.readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name) : [],
+    guidance, output: "Keep each generated output in a separate prepared Data folder under downloads. Inspect conflicts and sort after enabling.",
+    ...(path ? { path, applied: true } : {}) };
+}
+
 export function manager(root: string, trusted: boolean, acceptPriority = false) {
   check(root && isAbsolute(root), "Supply an absolute Overseer installation root.");
   const t = target(root);
@@ -262,11 +290,16 @@ export function manager(root: string, trusted: boolean, acceptPriority = false) 
   const restore = (data: any[]) => t.paths.forEach((path, i) => fs.writeFileSync(plain(path), data[i]));
   const journal = join(t.dirs.data, "mcp-history");
   const lock = join(t.dirs.data, "mcp.lock");
-  return (action: string, args: Args = {}): any => {
+  const apply = (action: string, args: Args, sorted?: any[]): any => {
     current();
     const scan = () => mods.scanMods(t.dirs.mods, true);
     if (action === "inspect") return inspect(t, load(), scan(), false);
+    if (action === "tool_status") return toolStatus(root, t);
     check(trusted, "Read-only session");
+    if (action === "prepare_tool") {
+      check(typeof args.name === "string", "Specify a utility");
+      return toolStatus(root, t, args.name);
+    }
     fs.mkdirSync(lock);
     let stage: string | undefined;
     let backup: string | undefined;
@@ -336,8 +369,9 @@ export function manager(root: string, trusted: boolean, acceptPriority = false) 
             check(p, "Unknown plugin");
             return p;
           });
-        } else check(action === "fix", "Unknown tool");
-        const plan = inspect(t, profile, installed, action !== "order");
+        } else if (sorted) profile.plugins = sorted;
+        else check(action === "fix", "Unknown tool");
+        const plan = inspect(t, profile, installed, !sorted && action !== "order");
         if (newlyEnabled && !acceptPriority && plan.conflictingMods.includes(newlyEnabled))
           plan.blockers.push("Shared files need a winner. Resolve manually or start with --accept-priority.");
         if (plan.blockers.length) return { ...plan, applied: false, preview: true };
@@ -380,5 +414,29 @@ export function manager(root: string, trusted: boolean, acceptPriority = false) 
       fs.rmdirSync(lock);
       if (stage) fs.rmSync(stage, { recursive: true, force: true });
     }
+  };
+
+  async function sort(authorized: () => boolean) {
+    current();
+    const before = bytes();
+    const entries = load().plugins;
+    let order;
+    let sortLog;
+    try {
+      const result = await sortWithRules(t.workspace, entries, gameById(t.id));
+      order = result.order;
+      sortLog = result.note;
+    } catch {
+      sortLog = "Masterlist unavailable. Used dependency sort.";
+    }
+    check(authorized(), "Session permissions changed");
+    current();
+    check(same(before, bytes()), "Profile changed during sort");
+    return { ...apply("fix", {}, order), sortLog };
+  }
+  return (action: string, args: Args = {}, authorized = () => true): any => {
+    if (action !== "sort") return apply(action, args);
+    check(trusted, "Read-only session");
+    return sort(authorized);
   };
 }

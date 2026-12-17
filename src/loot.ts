@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isOfficial, sortOfficial } from "./gamefiles";
 import { gameById, type GameDef } from "./games";
@@ -266,23 +266,27 @@ export function sortWithMasterlist(
       needs.set(node.key, set);
     }
 
-    const remaining = new Set(nodes.map((node) => node.key));
+    // Preserve the same rank and tie breaks, including when breaking cycles.
+    const ranked = [...byKey.values()].sort((a, b) => a.rank - b.rank || a.position - b.position);
+    const remaining = new Set(ranked);
+    const dependents = new Map<string, Set<string>[]>();
+    for (const set of needs.values()) {
+      for (const key of set) {
+        if (!dependents.has(key)) dependents.set(key, []);
+        dependents.get(key)!.push(set);
+      }
+    }
     const out: OrderEntry[] = [];
-
     while (remaining.size) {
-      // A plugin may go next when none of the plugins it needs are still waiting.
-      const ready = [...remaining]
-        .map((key) => byKey.get(key))
-        .filter((node): node is (typeof nodes)[number] => Boolean(node))
-        .filter((node) => [...(needs.get(node.key) ?? [])].every((key) => !remaining.has(key)));
-      const pool = ready.length
-        ? ready
-        : ([...remaining].map((key) => byKey.get(key)).filter(Boolean) as (typeof nodes)[number][]);
-      if (!pool.length) break;
-      pool.sort((left, right) => left.rank - right.rank || left.position - right.position);
-      const next = pool[0];
-      if (!next) break;
-      remaining.delete(next.key);
+      let next = remaining.values().next().value!;
+      for (const node of remaining) {
+        if (!needs.get(node.key)!.size) {
+          next = node;
+          break;
+        }
+      }
+      remaining.delete(next);
+      for (const set of dependents.get(next.key) ?? []) set.delete(next.key);
       out.push(next.entry);
     }
     return out;
@@ -309,13 +313,17 @@ async function download(url: string): Promise<string> {
   return text;
 }
 
-/** Fetch the masterlist now, so every sort uses the newest copy. A saved copy is the fallback. */
+/** Reuse a recent download across consecutive sorts. Older copies support offline sorting. */
 export async function loadMasterlist(
   root: string,
   game: GameDef = gameById("fallout4"),
 ): Promise<{ text: string; fresh: boolean }> {
   const file = masterlistFile(root, game);
   const saved = existsSync(file);
+  if (saved && Date.now() - statSync(file).mtimeMs < 15 * 60_000) {
+    const text = readFileSync(file, "utf8");
+    if (text.includes("plugins:")) return { text, fresh: false };
+  }
 
   try {
     const text = await download(`${MASTERLIST_BASE}/${game.loot}/${game.lootBranch}/masterlist.yaml`);

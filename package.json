@@ -1,6 +1,6 @@
 {
   "name": "overseer",
-  "version": "0.27.5",
+  "version": "0.28.0",
   "private": true,
   "description": "Mod manager for Fallout, Skyrim, Oblivion and Starfield with a virtual file system",
   "author": "Overseer",
@@ -10,7 +10,7 @@
     "build:native": "bun run scripts/build-native.mjs",
     "start": "bun run build && electron .",
     "bench": "bun run scripts/bench.ts",
-    "dist": "bun run build:native && bun run build && electron-builder --win nsis --publish never",
+    "dist": "bun run build:native && bun run build && node -r ./scripts/setup-template.cjs node_modules/electron-builder/cli.js --win nsis --publish never",
     "manifest": "bun run scripts/make-update.mjs",
     "release": "bun run scripts/release.ts"
   },

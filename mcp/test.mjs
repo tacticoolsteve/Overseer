@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { manager, linkDownloadArchive } from "./manager.mjs";
 
-test("offline Overseer session", t=>{
+test("offline Overseer session", async t=>{
   const root=fs.mkdtempSync(join(tmpdir(),"overseer-test-"));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   const game=join(root,"Fallout 4");
@@ -80,27 +80,44 @@ test("offline Overseer session", t=>{
   assert.equal(run("fix").profile.plugins[1].name,"Base.esp");
   assert.equal(run("order",{plugins:["Fallout4.esm","Base.esp","Patch.esp"]}).applied,true);
 
+  const readOnly = manager(root,false);
+  assert.deepEqual(readOnly("tool_status").utilities, []);
+  assert.ok(!fs.existsSync(join(root,"tools")));
+  assert.throws(()=>readOnly("prepare_tool",{name:"BodySlide"}), /Read-only/);
+  assert.throws(()=>readOnly("sort"), /Read-only/);
+  for (const name of ["../bad","NUL","bad.","a/b"]) assert.throws(()=>run("prepare_tool",{name}));
+  const path = join(root,"tools/fallout4/BodySlide");
+  assert.equal(run("prepare_tool",{name:"BodySlide"}).path,path);
+  put(join(path,"keep.txt"),"keep");
+  run("prepare_tool",{name:"BodySlide"});
+  assert.equal(fs.readFileSync(join(path,"keep.txt"),"utf8"),"keep");
+  assert.deepEqual(readOnly("tool_status").utilities, ["BodySlide"]);
+  put(join(game,"data/loot/masterlist.yaml"),"plugins:\n  - name: Patch.esp\n");
+  const sorted = await run("sort");
+  assert.match(sorted.sortLog,/Sorted/);
+  assert.equal(sorted.applied,true);
+  await assert.rejects(run("sort",{},()=>false),/permissions changed/);
   const input=["initialize","tools/list","tools/call","tools/call"].map((method,id)=>
     JSON.stringify({jsonrpc:"2.0",id,method,params:{name:id===3?"fix":"inspect"}})).join("\n")+"\n";
   const managed = () => spawnSync(process.execPath,[join(import.meta.dirname,"server.mjs"),root,"--settings"],{input,encoding:"utf8"}).stdout.trim().split("\n").map(s=>JSON.parse(s));
   assert.equal(managed()[1].result.tools.length,0);
   assert.throws(()=>mcpAccess(root,"invalid"));
   mcpAccess(root,"read");
-  assert.equal(managed()[1].result.tools.length,1);
+  assert.equal(managed()[1].result.tools.length,2);
   const proc=spawnSync(process.execPath,[join(import.meta.dirname,"server.mjs"),root],{input,encoding:"utf8"});
   assert.equal(proc.status,0,proc.stderr);
   const responses=proc.stdout.trim().split("\n").map(s=>JSON.parse(s));
-  assert.equal(responses[1].result.tools.length,1);
+  assert.equal(responses[1].result.tools.length,2);
   assert.equal(responses[2].result.isError,false);
   assert.equal(responses[3].error.code,-32602);
   mcpAccess(root,"trusted");
-  assert.equal(managed()[1].result.tools.length,6);
+  assert.equal(managed()[1].result.tools.length,9);
   mcpAccess(root,"off");
   assert.equal(managed()[2].error.code,-32602);
   mcpAccess(root,"priority");
   const trusted=spawnSync(process.execPath,[join(import.meta.dirname,"server.mjs"),root,"--trusted"],{input,encoding:"utf8"});
   const replies=trusted.stdout.trim().split("\n").map(s=>JSON.parse(s));
-  assert.equal(replies[1].result.tools.length,6);
+  assert.equal(replies[1].result.tools.length,9);
   assert.equal(JSON.parse(replies[3].result.content[0].text).applied,true);
   put(join(game,"data/active.txt"),"Missing");
   assert.throws(()=>run("fix"),/active profile/);

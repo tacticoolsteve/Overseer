@@ -19,20 +19,6 @@
 !define MUI_UNWELCOMEPAGE_TITLE "REMOVE OVERSEER"
 !define MUI_UNWELCOMEPAGE_TEXT "This program removes Overseer from your computer.$\r$\n$\r$\nYour mods, downloads, profiles and settings stay in the install folder.$\r$\n$\r$\nPress Next to start."
 
-; Default install folder for the Overseer setup wizard.
-; The D: drive is used when it is there, so the install sits beside the games.
-; The user can still pick another folder on the wizard page.
-!macro preInit
-  IfFileExists "D:\*.*" 0 noDrive
-  SetRegView 64
-  WriteRegExpandStr HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation "D:\Overseer"
-  WriteRegExpandStr HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation "D:\Overseer"
-  SetRegView 32
-  WriteRegExpandStr HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation "D:\Overseer"
-  WriteRegExpandStr HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation "D:\Overseer"
-  noDrive:
-!macroend
-
 ; The old uninstaller removes the whole install folder by default.
 ; That deletes mods, downloads, profiles and settings.
 ; This version removes the program files only, so an update keeps your data.
