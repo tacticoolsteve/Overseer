@@ -62,23 +62,74 @@ function writeMap(file: string, value: ArchiveMap): void {
   fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`, "utf8");
 }
 
-const normName = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
+const normName = (s: string) =>
+  s
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/['\u2019`]/g, "")
+    .replace(/[^a-z0-9]+/g, "");
 
-/** True when one name is the other plus a version or Nexus number suffix. */
-function nearPrefix(longer: string, shorter: string): boolean {
-  const a = longer.toLowerCase().trim();
-  const b = shorter.toLowerCase().trim();
-  if (!b || !a.startsWith(b)) return false;
-  return /^[\s._\-()\[\]v]*\d/.test(a.slice(b.length));
+const wordList = (s: string) =>
+  s
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/['\u2019`]/g, "")
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+
+const wordStem = (word: string) => (word.length > 3 && word.endsWith("s") ? word.slice(0, -1) : word);
+
+/** True when the shorter word list matches the start of the longer one. */
+function wordPrefix(shorter: string[], longer: string[]): boolean {
+  if (!shorter.length || shorter.length > longer.length) return false;
+  return shorter.every((word, index) => wordStem(word) === wordStem(longer[index]));
 }
 
-/** Link installed mods to their archives in Downloads, so the Downloads list shows Installed. */
-export function linkDownloadArchive(downloadsDir: string, dataDir: string, mods: string[]): void {
+/**
+ * Match an archive name to a mod or tool name. Exact names win. A name that is
+ * the start of the other name matches when extra words follow, such as SE, 2k,
+ * AIO, PDB support or JSON fix. A plural s on the last shared word is ignored.
+ */
+function nameScore(texts: string[], target: string): number {
+  const targetNorm = normName(target);
+  const targetWords = wordList(target);
+  if (!targetNorm || !targetWords.length) return 0;
+  let best = 0;
+  for (const text of texts) {
+    if (!text) continue;
+    if (normName(text) === targetNorm) return 1000;
+    const words = wordList(text);
+    if (!words.length) continue;
+    if (targetNorm.length >= 3 && wordPrefix(targetWords, words)) {
+      const extra = words.length - targetWords.length;
+      best = Math.max(best, 500 + targetWords.length * 10 - extra);
+    }
+    if (normName(text).length >= 3 && wordPrefix(words, targetWords)) {
+      const extra = targetWords.length - words.length;
+      best = Math.max(best, 400 + words.length * 10 - extra);
+    }
+  }
+  return best;
+}
+
+/** Link installed mods and tools to their archives, so Downloads shows Installed. */
+export function linkDownloadArchive(
+  downloadsDir: string,
+  dataDir: string,
+  mods: string[],
+  tools: string[] = [],
+): void {
   try {
     const installsFile = join(dataDir, "installs.json");
     const uninstalledFile = join(dataDir, "uninstalled.json");
     const installs = readMap(installsFile);
     const uninstalled = readMap(uninstalledFile);
+    const targets = [
+      ...mods.map((name) => ({ name, tool: false })),
+      ...tools.map((name) => ({ name, tool: true })),
+    ];
     const archives = fs
       .readdirSync(downloadsDir, { withFileTypes: true })
       .filter((entry) => entry.isFile() && /\.(zip|7z|rar)$/i.test(entry.name))
@@ -91,31 +142,31 @@ export function linkDownloadArchive(downloadsDir: string, dataDir: string, mods:
       .sort((a, b) => b.at - a.at);
     let changed = false;
     let cleaned = false;
-    for (const mod of mods) {
-      const target = normName(mod);
-      if (!target || Object.values(installs).some((one) => key(one) === key(mod))) continue;
-      const free = archives.filter(
-        (one) =>
-          !installs[one.name] && (!uninstalled[one.name] || key(uninstalled[one.name]) === key(mod)),
-      );
-      const exact = free.filter(
-        (one) => normName(one.stem) === target || normName(one.meta.title) === target,
-      );
-      const near = free.filter(
-        (one) =>
-          !exact.includes(one) &&
-          [one.meta.title, one.stem].some((name) => nearPrefix(name, mod) || nearPrefix(mod, name)),
-      );
-      const match = exact[0] ?? near[0];
+    for (const archive of archives) {
+      if (installs[archive.name]) continue;
+      const blocked = uninstalled[archive.name] ?? "";
+      let match = "";
+      let best = 0;
+      for (const target of targets) {
+        if (blocked && key(blocked) !== key(target.name)) continue;
+        const score = nameScore([archive.meta.title, archive.stem], target.name);
+        if (score > best) {
+          best = score;
+          match = target.name;
+        }
+      }
       if (!match) continue;
-      installs[match.name] = mod;
-      if (uninstalled[match.name]) {
-        delete uninstalled[match.name];
+      installs[archive.name] = match;
+      if (uninstalled[archive.name]) {
+        delete uninstalled[archive.name];
         cleaned = true;
       }
       changed = true;
     }
-    if (changed) writeMap(installsFile, installs);
+    if (changed) {
+      fs.mkdirSync(dataDir, { recursive: true });
+      writeMap(installsFile, installs);
+    }
     if (cleaned) writeMap(uninstalledFile, uninstalled);
   } catch {
     /* The Downloads tag is nice to have. Never fail an install over it. */

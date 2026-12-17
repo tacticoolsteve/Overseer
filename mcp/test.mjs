@@ -5,7 +5,7 @@ import * as fs from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
-import { manager } from "./manager.mjs";
+import { manager, linkDownloadArchive } from "./manager.mjs";
 
 test("offline Overseer session", t=>{
   const root=fs.mkdtempSync(join(tmpdir(),"overseer-test-"));
@@ -53,6 +53,24 @@ test("offline Overseer session", t=>{
   assert.equal(installed.conflictCount,1);
   const archiveMap=JSON.parse(fs.readFileSync(join(game,"data/installs.json"),"utf8"));
   assert.equal(archiveMap["Patch-1234-1-0.zip"],"Patch");
+  const linkDl=join(root,"link-downloads"), linkData=join(root,"link-data");
+  fs.mkdirSync(linkDl,{recursive:true});
+  for(const name of [
+    "SMIM SE 2-08-659-2-08.7z",
+    "Faultier's PBR Landscapes 2k-125308-2-0-2-1751799808.7z",
+    "Faultier's PBR Landscape JSON fix-125308-2-0-3-1-1769686062.7z",
+    "Crash Logger SSE AE VR - PDB support.7z",
+    "PGPatcher-1234-2-0.7z",
+    "fcf3c32d-3729-4276-82aa-d3174643c470.7z",
+  ]) put(join(linkDl,name),"zip");
+  linkDownloadArchive(linkDl,linkData,["SMIM","Faultiers PBR Landscapes","Crash Logger"],["PGPatcher"]);
+  const links=JSON.parse(fs.readFileSync(join(linkData,"installs.json"),"utf8"));
+  assert.equal(links["SMIM SE 2-08-659-2-08.7z"],"SMIM");
+  assert.equal(links["Faultier's PBR Landscapes 2k-125308-2-0-2-1751799808.7z"],"Faultiers PBR Landscapes");
+  assert.equal(links["Faultier's PBR Landscape JSON fix-125308-2-0-3-1-1769686062.7z"],"Faultiers PBR Landscapes");
+  assert.equal(links["Crash Logger SSE AE VR - PDB support.7z"],"Crash Logger");
+  assert.equal(links["PGPatcher-1234-2-0.7z"],"PGPatcher");
+  assert.equal(links["fcf3c32d-3729-4276-82aa-d3174643c470.7z"],undefined);
   const wrong=["Fallout4.esm","Patch.esp","Base.esp"];
   assert.equal(run("order",{plugins:wrong}).applied,false);
   assert.equal(run("undo",{snapshot:installed.snapshot}).profile.plugins.length,2);

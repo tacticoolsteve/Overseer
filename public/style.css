@@ -1329,8 +1329,10 @@ main {
   color: var(--muted);
 }
 
-.field input {
+.field input,
+.field select {
   flex: 1 1 auto;
+  min-width: 0;
 }
 
 .row {

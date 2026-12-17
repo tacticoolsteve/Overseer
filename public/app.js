@@ -272,8 +272,9 @@ function renderMods() {
     isSeparator(mod) ? !filter : !filter || mod.name.toLowerCase().includes(filter),
   );
 
-  $("mods-count").textContent = String(data.profile.mods.length);
-  $("mods-empty").hidden = data.profile.mods.length > 0;
+  const modCount = data.profile.mods.filter((mod) => !isSeparator(mod)).length;
+  $("mods-count").textContent = String(modCount);
+  $("mods-empty").hidden = modCount > 0;
 
   const overwrite = data.overwrite ?? { files: 0 };
   const overwriteBusy = overwrite.files > 0;
@@ -954,6 +955,41 @@ async function setHidden(names, hidden) {
   );
 }
 
+let markArchive = "";
+
+function openMarkDialog(name) {
+  const data = state.data;
+  const mods = (data.profile?.mods ?? [])
+    .filter((mod) => !isSeparator(mod) && mod.onDisk !== false)
+    .map((mod) => ({ value: mod.name, label: mod.name }));
+  const tools = (data.installedTools ?? [])
+    .filter((name) => !mods.some((mod) => mod.value.toLowerCase() === name.toLowerCase()))
+    .map((name) => ({ value: name, label: `${name} Tool` }));
+  const choices = [...mods, ...tools];
+  if (!choices.length) {
+    toast("No Mods Or Tools Yet.", true);
+    return;
+  }
+  markArchive = name;
+  $("mark-target").innerHTML = choices
+    .map((one) => `<option value="${escapeHtml(one.value)}">${escapeHtml(one.label)}</option>`)
+    .join("");
+  $("mark-dialog").showModal();
+}
+
+$("mark-cancel").addEventListener("click", () => $("mark-dialog").close());
+$("mark-dialog").addEventListener("cancel", () => {
+  markArchive = "";
+});
+$("mark-ok").addEventListener("click", async () => {
+  const target = $("mark-target").value;
+  const name = markArchive;
+  $("mark-dialog").close();
+  markArchive = "";
+  if (!name || !target) return;
+  await run(api("downloads:markInstalled", { name, target }), "Archive Marked Installed.");
+});
+
 async function setModsOn(names, enabled) {
   const entries = state.data?.profile?.mods ?? [];
   names = names.filter((name) => !entries.find((one) => one.name === name)?.separator);
@@ -1110,16 +1146,19 @@ $("download-list").addEventListener("contextmenu", (event) => {
       ? { label: "Open On Nexus", action: () => visitNexus(file.nexusId, file.title) }
       : null,
     { label: "Show In Folder", action: () => showInFolder("downloads", file.name) },
-    {
-      label: file.installed ? "Reinstall" : "Install",
-      action: () =>
-        installOne(file.name, file.title)
-          .then(() => refreshTags())
-          .catch((error) => toast(error.message, true)),
-    },
-    file.installed
+    file.tool
+      ? null
+      : {
+          label: file.installed ? "Reinstall" : "Install",
+          action: () =>
+            installOne(file.name, file.title)
+              .then(() => refreshTags())
+              .catch((error) => toast(error.message, true)),
+        },
+    file.installed && !file.tool
       ? { label: "Uninstall", danger: true, action: () => void uninstallMods([file.installed]) }
       : null,
+    !file.installed ? { label: "Mark Installed", action: () => openMarkDialog(file.name) } : null,
     { label: hidden ? "Un-Hide" : "Hide", action: () => void setHidden([file.name], !hidden) },
     { label: "Hide Installed", disabled: !installed.length, action: () => void setHidden(installed, true) },
     {

@@ -1,3 +1,15 @@
+# 0.27.4
+
+## Downloads
+- Archives for installed mods show Installed when the archive name has extra words, like SE, 2k, AIO, PDB support or JSON fix.
+- A main archive and its fix can both link to the same mod.
+- Right-click an archive and press Mark Installed to link it to an installed mod or a tool folder.
+- Tool archives linked to a folder under tools show Installed and stay linked.
+- Hide in the right-click menu still hides one archive or a whole group.
+
+## Mods
+- Separators no longer count in the Installed Mods total.
+
 # 0.27.3
 
 ## Downloads

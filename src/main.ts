@@ -38,6 +38,7 @@ import {
   installRoot,
   layoutFor,
   listDownloads,
+  listTools,
   loadSettings,
   migrateLegacyData,
   resetGameCandidates,
@@ -797,10 +798,13 @@ function buildState(fresh = false) {
   ];
 
   // A mod that is gone is not installed, even if an old record says so. Its
-  // archive keeps the Uninstalled tag.
+  // archive keeps the Uninstalled tag. Folders under tools count as installed.
   const uninstalled = loadUninstalled(root);
   const hidden = loadHidden(root);
-  const onDisk = new Set(mods.map((mod) => mod.name));
+  const toolFolders = [
+    ...new Set([...listTools(root), ...listTools(installRoot())]),
+  ].sort((a, b) => a.localeCompare(b));
+  const onDisk = new Set([...mods.map((mod) => mod.name), ...toolFolders]);
   let pruned = false;
   let noted = false;
   for (const [file, mod] of Object.entries(installs)) {
@@ -829,10 +833,17 @@ function buildState(fresh = false) {
   }
   if (hiddenPruned) saveHidden(root, hidden);
 
-  // Archives for mods that are already on disk show Installed, even when they
-  // were installed before this link existed.
-  linkDownloadArchive(downloadsDir, join(root, "data"), mods.map((mod) => mod.name));
+  // Archives for mods and tools that are already on disk show Installed, even
+  // when they were installed before this link existed.
+  linkDownloadArchive(
+    downloadsDir,
+    join(root, "data"),
+    mods.map((mod) => mod.name),
+    toolFolders,
+  );
   installs = loadInstalls(root);
+  const modKeys = new Set(mods.map((mod) => mod.name.toLowerCase()));
+  const toolKeys = new Set(toolFolders.map((name) => name.toLowerCase()));
 
   return {
     version: app.getVersion(),
@@ -852,6 +863,7 @@ function buildState(fresh = false) {
     games: GAMES.map((one) => ({ id: one.id, name: one.name, theme: one.theme })),
     configuredGames: configuredGames(root).map((one) => ({ id: one.id, name: one.name })),
     tools: readTools(),
+    installedTools: toolFolders,
     profiles: listProfiles(root),
     profile: {
       name: profile.name,
@@ -870,11 +882,13 @@ function buildState(fresh = false) {
       const meta = readMeta(downloadsDir, file.name);
       const installed = installs[file.name] ?? "";
       const last = uninstalled[file.name] ?? "";
+      const installedKey = installed.toLowerCase();
       return {
         ...file,
         title: meta.title,
         version: meta.version,
         installed,
+        tool: Boolean(installed) && !modKeys.has(installedKey) && toolKeys.has(installedKey),
         state: installed ? "installed" : last ? "uninstalled" : "downloaded",
         hidden: hidden.has(file.name),
         nexusId: meta.nexusId || tags[installed]?.nexusId || tags[last]?.nexusId || 0,
@@ -1822,6 +1836,27 @@ function registerHandlers(): void {
     if (data.hidden) hidden.add(name);
     else hidden.delete(name);
     saveHidden(root, hidden);
+    return buildState();
+  });
+
+  handle("downloads:markInstalled", (data) => {
+    const root = appRoot();
+    const name = basename(STR(data.name).trim());
+    if (!name || name.startsWith(".") || !existsSync(join(folders(root).downloads, name)))
+      throw new Error("That archive is gone.");
+    const wanted = STR(data.target).trim().toLowerCase();
+    const modNames = scanMods(folders(root).mods).map((mod) => mod.name);
+    const toolNames = [...new Set([...listTools(root), ...listTools(installRoot())])];
+    const target = [...modNames, ...toolNames].find((one) => one.toLowerCase() === wanted);
+    if (!target) throw new Error("Pick An Installed Mod Or Tool.");
+    const installs = loadInstalls(root);
+    installs[name] = target;
+    saveInstalls(root, installs);
+    const uninstalled = loadUninstalled(root);
+    if (uninstalled[name]) {
+      delete uninstalled[name];
+      saveUninstalled(root, uninstalled);
+    }
     return buildState();
   });
 

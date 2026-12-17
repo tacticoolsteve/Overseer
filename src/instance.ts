@@ -840,6 +840,20 @@ export function checkSettings(settings: Settings): {
   return { game: gameCheck, data: dataCheck, pluginsTxt, ok: gameCheck.ok && dataCheck.ok };
 }
 
+/** Folders in a tools directory, one folder for each installed tool. */
+export function listTools(root: string): string[] {
+  const dir = join(root, "tools");
+  if (!root || !existsSync(dir)) return [];
+  try {
+    return readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
+      .map((entry) => entry.name)
+      .sort((a, b) => a.localeCompare(b));
+  } catch {
+    return [];
+  }
+}
+
 export function listDownloads(
   dir: string,
 ): { name: string; sizeBytes: number; kind: string; mtimeMs: number }[] {
