@@ -544,8 +544,8 @@ function renderSettings() {
   const gamePick = $("set-game-pick");
   if (gamePick) {
     const choices = [
-      ...(data.configuredGames ?? []).map((one) => ({ id: one.id, name: one.name })),
       { id: "__new", name: "New Game" },
+      ...(data.configuredGames ?? []).map((one) => ({ id: one.id, name: one.name })),
     ];
     const key = choices.map((one) => one.id).join("|");
     if (gamePick.dataset.options !== key) {
@@ -804,6 +804,7 @@ $("game-switch").addEventListener("click", (event) => {
   const games = state.data?.configuredGames ?? [];
   const current = state.data?.game?.id ?? "";
   showContextMenu({ clientX: box.left, clientY: box.bottom + 4 }, [
+    { label: "New Game", action: () => void openNewGame() },
     ...games.map((game) => ({
       label: game.name,
       on: game.id === current,
@@ -811,7 +812,6 @@ $("game-switch").addEventListener("click", (event) => {
         if (game.id !== current) void switchGame(game.id);
       },
     })),
-    { label: "New Game", action: () => void openNewGame() },
   ]);
 });
 
@@ -2666,6 +2666,8 @@ function paintAppearance() {
   const custom = preset === "custom";
   $("custom-light-card").hidden = !custom;
   $("custom-dark-card").hidden = !custom;
+  const resetCustom = $("btn-reset-custom");
+  if (resetCustom) resetCustom.hidden = !custom;
   // The card for the palette on the screen comes first, so its colours sit above the fold.
   const lightCard = $("custom-light-card");
   const darkCard = $("custom-dark-card");
@@ -2791,6 +2793,17 @@ $("btn-reset-look").addEventListener("click", async () => {
     state.data = result;
     render();
     toast("Appearance Reset.");
+  } catch (error) {
+    toast(error.message, true);
+  }
+});
+
+$("btn-reset-custom").addEventListener("click", async () => {
+  try {
+    const result = await api("look", { customReset: true });
+    state.data = result;
+    render();
+    toast("Custom Theme Reset.");
   } catch (error) {
     toast(error.message, true);
   }

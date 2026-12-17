@@ -1314,27 +1314,46 @@ function registerHandlers(): void {
     return { theme };
   });
 
+  // A colour pick in the Custom editor sends one colour, so the rest of the palette stays.
+  const mergePalette = (base: Palette, patch: unknown): Palette => {
+    const picked = patch && typeof patch === "object" ? (patch as Partial<Palette>) : {};
+    const merged: Palette = { ...base };
+    for (const key of Object.keys(merged) as (keyof Palette)[]) {
+      if (typeof picked[key] === "string") merged[key] = picked[key] as string;
+    }
+    return merged;
+  };
+
   // The Appearance page keeps the UI scale, the row scale and the theme preset.
   handle("look", (data) => {
     const root = appRoot();
     const current = loadSettings(root);
     const next = saveSettings(
       root,
-                data.reset
-            ? {
-                scale: 100,
-                rowSize: "normal",
-                themePreset: themeForGame(current.gameId),
-                customLight: { ...VAULT_TEC_LIGHT },
-                customDark: { ...VAULT_TEC_DARK },
-              }
-        : {
-            scale: data.scale === undefined ? current.scale : Number(data.scale),
-            rowSize: data.rowSize === undefined ? current.rowSize : STR(data.rowSize),
-            themePreset: data.themePreset === undefined ? current.themePreset : STR(data.themePreset),
-            customLight: data.customLight === undefined ? current.customLight : (data.customLight as Palette),
-            customDark: data.customDark === undefined ? current.customDark : (data.customDark as Palette),
-          },
+      data.reset
+        ? {
+            scale: 100,
+            rowSize: "normal",
+            themePreset: themeForGame(current.gameId),
+          }
+        : data.customReset
+          ? {
+              customLight: { ...VAULT_TEC_LIGHT },
+              customDark: { ...VAULT_TEC_DARK },
+            }
+          : {
+              scale: data.scale === undefined ? current.scale : Number(data.scale),
+              rowSize: data.rowSize === undefined ? current.rowSize : STR(data.rowSize),
+              themePreset: data.themePreset === undefined ? current.themePreset : STR(data.themePreset),
+              customLight:
+                data.customLight === undefined
+                  ? current.customLight
+                  : mergePalette(current.customLight, data.customLight),
+              customDark:
+                data.customDark === undefined
+                  ? current.customDark
+                  : mergePalette(current.customDark, data.customDark),
+            },
     );
     win?.webContents.setZoomFactor(zoomFactor(next.scale));
     return buildState();

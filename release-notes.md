@@ -1,3 +1,13 @@
+# 0.26.2
+
+## Themes
+- A colour pick in Custom Light or Custom Dark changes only that colour.
+- Reset To Default puts the game theme back and keeps your Custom colours.
+- Reset Custom Theme is right of Reset To Default and shows only with Custom. It puts the Custom colours back to Vault-Tec.
+
+## Game Switcher
+- New Game sits at the top of the game menu and in the Game list, above your games.
+
 # 0.26.1
 
 ## Downloads

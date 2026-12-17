@@ -3719,7 +3719,12 @@ html[data-mode="dark"] .rail-version.is-stale:hover {
 .settings-reset {
   display: flex;
   justify-content: flex-start;
+  gap: 8px;
   padding-top: 14px;
+}
+
+.settings-reset .btn[hidden] {
+  display: none;
 }
 
 /* ---------- downloads: a list page, not a window ---------- */
