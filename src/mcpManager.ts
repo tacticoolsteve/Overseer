@@ -8,6 +8,7 @@ import * as plugins from "./plugins";
 import { gameById } from "./games";
 import { isOfficial } from "./gamefiles";
 import { sortByMasters } from "./sort";
+import { readMeta } from "./downloadmeta";
 
 type Args = Record<string, any>;
 type Target = {
@@ -43,6 +44,81 @@ function validateSource(dir: string): void {
     );
     const path = plain(join(dir, entry.name));
     if (entry.isDirectory()) validateSource(path);
+  }
+}
+
+type ArchiveMap = Record<string, string>;
+
+function readMap(file: string): ArchiveMap {
+  try {
+    const raw = JSON.parse(fs.readFileSync(file, "utf8"));
+    return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeMap(file: string, value: ArchiveMap): void {
+  fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`, "utf8");
+}
+
+const normName = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
+
+/** True when one name is the other plus a version or Nexus number suffix. */
+function nearPrefix(longer: string, shorter: string): boolean {
+  const a = longer.toLowerCase().trim();
+  const b = shorter.toLowerCase().trim();
+  if (!b || !a.startsWith(b)) return false;
+  return /^[\s._\-()\[\]v]*\d/.test(a.slice(b.length));
+}
+
+/** Link installed mods to their archives in Downloads, so the Downloads list shows Installed. */
+export function linkDownloadArchive(downloadsDir: string, dataDir: string, mods: string[]): void {
+  try {
+    const installsFile = join(dataDir, "installs.json");
+    const uninstalledFile = join(dataDir, "uninstalled.json");
+    const installs = readMap(installsFile);
+    const uninstalled = readMap(uninstalledFile);
+    const archives = fs
+      .readdirSync(downloadsDir, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && /\.(zip|7z|rar)$/i.test(entry.name))
+      .map((entry) => ({
+        name: entry.name,
+        stem: entry.name.replace(/\.[a-z0-9]+$/i, ""),
+        at: fs.statSync(join(downloadsDir, entry.name)).mtimeMs,
+        meta: readMeta(downloadsDir, entry.name),
+      }))
+      .sort((a, b) => b.at - a.at);
+    let changed = false;
+    let cleaned = false;
+    for (const mod of mods) {
+      const target = normName(mod);
+      if (!target || Object.values(installs).some((one) => key(one) === key(mod))) continue;
+      const free = archives.filter(
+        (one) =>
+          !installs[one.name] && (!uninstalled[one.name] || key(uninstalled[one.name]) === key(mod)),
+      );
+      const exact = free.filter(
+        (one) => normName(one.stem) === target || normName(one.meta.title) === target,
+      );
+      const near = free.filter(
+        (one) =>
+          !exact.includes(one) &&
+          [one.meta.title, one.stem].some((name) => nearPrefix(name, mod) || nearPrefix(mod, name)),
+      );
+      const match = exact[0] ?? near[0];
+      if (!match) continue;
+      installs[match.name] = mod;
+      if (uninstalled[match.name]) {
+        delete uninstalled[match.name];
+        cleaned = true;
+      }
+      changed = true;
+    }
+    if (changed) writeMap(installsFile, installs);
+    if (cleaned) writeMap(uninstalledFile, uninstalled);
+  } catch {
+    /* The Downloads tag is nice to have. Never fail an install over it. */
   }
 }
 
@@ -241,6 +317,7 @@ export function manager(root: string, trusted: boolean, acceptPriority = false) 
       check(undo || !result.blockers.length, "Post-write verification failed");
       fs.writeFileSync(backup + ".tmp", JSON.stringify({ ...record, after: bytes() }), { flag: "wx" });
       fs.renameSync(backup + ".tmp", backup);
+      if (action === "install") linkDownloadArchive(t.dirs.downloads, t.dirs.data, [args.name]);
       return { ...result, applied: true, snapshot };
     } catch (error) {
       if (writing) {

@@ -37,6 +37,7 @@ test("offline Overseer session", t=>{
   put(join(game,"mods/Base/textures/test.dds"),"a");
   plugin(join(game,"downloads/Patch/Data/Patch.esp"),"Base.esp");
   put(join(game,"downloads/Patch/Data/textures/test.dds"),"b");
+  put(join(game,"downloads/Patch-1234-1-0.zip"),"zip");
 
   const run=manager(root,true,true);
   assert.throws(()=>manager(root,false)("fix"),/Read-only/);
@@ -50,6 +51,8 @@ test("offline Overseer session", t=>{
   const installed=run("install",{name:"Patch"});
   assert.equal(installed.applied,true,JSON.stringify(installed.blockers));
   assert.equal(installed.conflictCount,1);
+  const archiveMap=JSON.parse(fs.readFileSync(join(game,"data/installs.json"),"utf8"));
+  assert.equal(archiveMap["Patch-1234-1-0.zip"],"Patch");
   const wrong=["Fallout4.esm","Patch.esp","Base.esp"];
   assert.equal(run("order",{plugins:wrong}).applied,false);
   assert.equal(run("undo",{snapshot:installed.snapshot}).profile.plugins.length,2);

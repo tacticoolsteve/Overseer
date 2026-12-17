@@ -99,6 +99,7 @@ import { downloadNxm, parseNxm, registerProtocol } from "./nexus";
 import { clearLoader, ensureScriptExtender, placeRootFiles } from "./f4se";
 import { folderName, readMeta } from "./downloadmeta";
 import { loadTags, resolveTags, resolveVersions, saveTags, setTag } from "./nexustags";
+import { linkDownloadArchive } from "./mcpManager";
 
 let win: BrowserWindow | null = null;
 let setupWin: BrowserWindow | null = null;
@@ -708,7 +709,7 @@ function buildState(fresh = false) {
   const report = analyzeOrder(profile.plugins, files, scan.archives, { virtual: true, game });
 
   const downloadsDir = folders(root).downloads;
-  const installs = loadInstalls(root);
+  let installs = loadInstalls(root);
   const tags = loadTags(root);
   const archiveOf = new Map<string, string>();
   for (const [file, mod] of Object.entries(installs)) {
@@ -828,6 +829,10 @@ function buildState(fresh = false) {
   }
   if (hiddenPruned) saveHidden(root, hidden);
 
+  // Archives for mods that are already on disk show Installed, even when they
+  // were installed before this link existed.
+  linkDownloadArchive(downloadsDir, join(root, "data"), mods.map((mod) => mod.name));
+  installs = loadInstalls(root);
 
   return {
     version: app.getVersion(),
@@ -1237,12 +1242,17 @@ function zoomFactor(scale: number): number {
 }
 
 function registerHandlers(): void {
+  // An MCP write changes the profile, the mods or the Downloads map behind the window.
+  const notifyMcpChange = () => {
+    invalidateModScan();
+    win?.webContents.send("state:changed", {});
+  };
   handle("assistant:status", () => assistantStatus(installRoot()));
   handle("assistant:toggle", async (data) => {
     const root = installRoot();
     if (data.enabled) {
       if (mcpAccess(root) === "off") mcpAccess(root, "read");
-      await startMcpServer(root, app.getVersion());
+      await startMcpServer(root, app.getVersion(), notifyMcpChange);
     } else {
       mcpAccess(root, "off");
       stopMcpServer();
@@ -1254,7 +1264,7 @@ function registerHandlers(): void {
     const mode = STR(data.mode);
     if (!["read", "trusted", "priority"].includes(mode)) throw Error("Pick A Client Access Mode.");
     mcpAccess(root, mode);
-    await startMcpServer(root, app.getVersion());
+    await startMcpServer(root, app.getVersion(), notifyMcpChange);
     return assistantStatus(root);
   });
   handle("assistant:connect", (data) => {
@@ -2612,7 +2622,12 @@ app.whenReady().then(async () => {
     setWorkspace("");
   }
   cleanUpdateLeftovers(root);
-  if (mcpAccess(root) !== "off") await startMcpServer(root, app.getVersion());
+  if (mcpAccess(root) !== "off") {
+    await startMcpServer(root, app.getVersion(), () => {
+      invalidateModScan();
+      win?.webContents.send("state:changed", {});
+    });
+  }
 
   if (smoke) {
     const state = buildState();

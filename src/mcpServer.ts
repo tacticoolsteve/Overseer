@@ -35,6 +35,7 @@ let listening = false;
 let startError = "";
 let rootPath = "";
 let appVersion = "0.0.0";
+let notifyChanged: (() => void) | null = null;
 const sessions = new Map<string, Session>();
 
 function clientFrom(name: string, header: string): ClientSlot {
@@ -144,6 +145,13 @@ function handleRpc(msg: any, session: Session, mode: McpMode): Record<string, un
     try {
       const run = manager(rootPath, mode === "trusted" || mode === "priority", mode === "priority");
       const result = run(params.name, args);
+      if (result && result.applied) {
+        try {
+          notifyChanged?.();
+        } catch {
+          /* A refresh failure never changes the tool result. */
+        }
+      }
       return {
         jsonrpc: "2.0",
         id,
@@ -336,11 +344,16 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
 }
 
 /** Start the local MCP server. An error is saved for the status line. */
-export async function startMcpServer(root: string, version: string): Promise<void> {
+export async function startMcpServer(
+  root: string,
+  version: string,
+  onChanged?: () => void,
+): Promise<void> {
   if (server) return;
   if (starting) return starting;
   rootPath = root;
   appVersion = version;
+  notifyChanged = onChanged ?? null;
   startError = "";
   const next = createServer((req, res) => {
     void handleRequest(req, res);

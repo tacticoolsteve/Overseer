@@ -1,3 +1,10 @@
+# 0.27.3
+
+## Downloads
+- A mod installed by the AI now marks its archive as Installed in Downloads.
+- The Downloads and Mods tabs refresh at once after the AI changes a profile or installs a mod.
+- Archives for mods that are already on disk show Installed after the update.
+
 # 0.27.2
 
 ## Assistant
