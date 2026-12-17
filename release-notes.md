@@ -1,3 +1,13 @@
+# 0.27.5
+
+## Title Bar
+- Refresh moved beside the theme button and is now an icon button that matches the title bar.
+- Right click on Refresh does nothing, like the theme button.
+
+## Skyrim
+- Skyrim with Community Shaders now starts in borderless windowed mode, so the game no longer shows a black screen.
+- The app backs up SkyrimPrefs.ini before it changes the display mode.
+
 # 0.27.4
 
 ## Downloads

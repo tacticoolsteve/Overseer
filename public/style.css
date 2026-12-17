@@ -1549,17 +1549,6 @@ main {
   border-left-color: var(--red);
 }
 
-#btn-refresh {
-  display: flex;
-  align-items: center;
-  padding: 5px 7px;
-}
-
-#btn-refresh svg {
-  width: 13px;
-  height: 13px;
-}
-
 .drop-zone {
   position: fixed;
   inset: 0;
@@ -2200,11 +2189,6 @@ input:focus, select:focus {
   color: #315c75;
 }
 
-/* The refresh icon takes its colour from the button. */
-#btn-refresh {
-  color: var(--text-2);
-}
-
 /* A file in the overwrite folder turns the row name red. */
 .row-item.overwrite.has-files .name,
 .row-item.overwrite.has-files .ov-mark {
@@ -2217,11 +2201,6 @@ input:focus, select:focus {
 .view.split .pane {
   flex: 1 1 0;
   min-width: 0;
-}
-
-/* The refresh button uses the same paper button as Sort and Install Archive. */
-#btn-refresh svg {
-  stroke-width: 2;
 }
 
 /* Downloads: every archive is its own paper card. */
@@ -2794,7 +2773,8 @@ body.menu-open .titlebar {
   -webkit-app-region: no-drag;
 }
 
-.theme-toggle {
+.theme-toggle,
+#btn-refresh {
   flex: 0 0 auto;
   width: 32px;
   height: 32px;
@@ -2809,12 +2789,23 @@ body.menu-open .titlebar {
   -webkit-app-region: no-drag;
 }
 
-.theme-toggle svg {
+.theme-toggle svg,
+#btn-refresh svg {
   width: 17px;
   height: 17px;
 }
 
-.theme-toggle:hover {
+#btn-refresh svg {
+  stroke-width: 2;
+  transition: transform 0.25s ease;
+}
+
+#btn-refresh:hover svg {
+  transform: rotate(90deg);
+}
+
+.theme-toggle:hover,
+#btn-refresh:hover {
   border-color: var(--amber);
   color: var(--amber);
 }
@@ -2823,7 +2814,8 @@ body.menu-open .titlebar {
   display: none;
 }
 
-html[data-mode="dark"] .theme-toggle {
+html[data-mode="dark"] .theme-toggle,
+html[data-mode="dark"] #btn-refresh {
   background: var(--tint-08);
   border-color: var(--tint-35);
   color: var(--amber);
@@ -3078,10 +3070,6 @@ html[data-mode="dark"] .tick input:checked {
 
 html[data-mode="dark"] .tick input:checked::after {
   border-color: #04180d;
-}
-
-html[data-mode="dark"] #btn-refresh {
-  color: var(--text);
 }
 
 html[data-mode="dark"] .row-item.overwrite.has-files .name,
@@ -4326,19 +4314,6 @@ html[data-mode] .btn:hover {
   color: var(--text);
 }
 
-/* The Refresh button uses the same surface as Sort and Install Archive. */
-html[data-mode] #btn-refresh {
-  background: var(--panel-2);
-  border-color: var(--line);
-  color: var(--text);
-}
-
-html[data-mode] #btn-refresh:hover {
-  background: var(--panel-3);
-  border-color: var(--amber);
-  color: var(--amber);
-}
-
 /* The line between Installed Mods and Plugins runs the full height. */
 html[data-mode] #view-mods #mods-pane {
   border-right: 2px solid var(--line);
@@ -5218,13 +5193,15 @@ html[data-mode][data-theme] .win-btn.danger:hover {
   color: #fff;
 }
 
-html[data-mode][data-theme] .theme-toggle {
+html[data-mode][data-theme] .theme-toggle,
+html[data-mode][data-theme] #btn-refresh {
   background: transparent;
   border-color: transparent;
   color: var(--bar-ink);
 }
 
-html[data-mode][data-theme] .theme-toggle:hover {
+html[data-mode][data-theme] .theme-toggle:hover,
+html[data-mode][data-theme] #btn-refresh:hover {
   background: var(--bar-hover);
   border-color: var(--bar-line);
   color: var(--bar-ink);

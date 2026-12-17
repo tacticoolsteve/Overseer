@@ -816,7 +816,7 @@ $("game-switch").addEventListener("click", (event) => {
   ]);
 });
 
-for (const id of ["game-switch", "theme-toggle"]) {
+for (const id of ["game-switch", "theme-toggle", "btn-refresh"]) {
   $(id).addEventListener("contextmenu", (event) => {
     event.preventDefault();
     event.stopPropagation();
@@ -827,7 +827,7 @@ for (const id of ["game-switch", "theme-toggle"]) {
 // A right click on the title bar adds a shortcut. A right click on one removes it.
 $("titlebar").addEventListener("contextmenu", (event) => {
   // The profile, the launch button and the window buttons keep their own menus.
-  if (event.target.closest("#profile, #btn-launch, .win-controls, #game-switch, #theme-toggle")) return;
+  if (event.target.closest("#profile, #btn-launch, .win-controls, #game-switch, #theme-toggle, #btn-refresh")) return;
   event.preventDefault();
   const icon = event.target.closest(".shortcut-icon");
   if (icon) {

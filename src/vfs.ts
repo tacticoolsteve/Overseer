@@ -147,12 +147,64 @@ export function buildVfsConfig(options: LaunchOptions): string {
   return file;
 }
 
+export type DisplayFix = { path: string; backup: string; changed: boolean };
+
+/** Community Shaders shows a black screen in exclusive fullscreen on Skyrim SE. */
+function usesCommunityShaders(mods: ModInfo[]): boolean {
+  return mods.some((mod) =>
+    mod.files.some((file) => /(^|\/)skse\/plugins\/communityshaders\.dll$/i.test(file)),
+  );
+}
+
+/**
+ * Skyrim SE with Community Shaders runs in borderless windowed mode. Full Screen 1
+ * is exclusive fullscreen, which shows a black screen with audio still playing.
+ * The old pref file goes to the backups folder first.
+ */
+export function fixSkyrimDisplay(
+  settings: Settings,
+  game: GameDef,
+  backupsDir: string,
+): DisplayFix {
+  const none: DisplayFix = { path: "", backup: "", changed: false };
+  if (game.id !== "skyrimse" || !settings.myGamesDir) return none;
+  const file = join(settings.myGamesDir, "SkyrimPrefs.ini");
+  if (!existsSync(file)) return none;
+  let text = "";
+  try {
+    text = readFileSync(file, "utf8");
+  } catch {
+    return none;
+  }
+  const full = /^([ \t]*bFull Screen[ \t]*=[ \t]*)1([ \t]*)$/im;
+  if (!full.test(text)) return { path: file, backup: "", changed: false };
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  let next = text.replace(full, (_line, head: string, tail: string) => `${head}0${tail}`);
+  const borderless = /^([ \t]*bBorderless[ \t]*=[ \t]*)[01]([ \t]*)$/im;
+  if (borderless.test(next)) {
+    next = next.replace(borderless, (_line, head: string, tail: string) => `${head}1${tail}`);
+  } else {
+    next = next.replace(
+      /^([ \t]*bFull Screen[ \t]*=[ \t]*0[ \t]*)(\r?\n|$)/im,
+      (_line, head: string, tail: string) => `${head}${eol}bBorderless=1${tail}`,
+    );
+  }
+  try {
+    const backup = backupFile(file, backupsDir, "skyrimprefs");
+    writeFileSync(file, next, "utf8");
+    return { path: file, backup, changed: true };
+  } catch {
+    return { path: file, backup: "", changed: false };
+  }
+}
+
 export type LaunchResult = {
   ok: boolean;
   pid: number;
   config: string;
   pluginsPath: string;
   backup: string;
+  display: DisplayFix;
   message: string;
 };
 
@@ -162,12 +214,16 @@ export function startVfs(options: LaunchOptions): { child: ChildProcess; result:
   const host = vfsHost(arch);
   if (!existsSync(host)) throw new Error("The VFS host is missing from the app folder.");
 
+  const game = options.game ?? gameById(options.settings.gameId || "fallout4");
+  const display: DisplayFix = usesCommunityShaders(options.enabledMods)
+    ? fixSkyrimDisplay(options.settings, game, folders(options.root).backups)
+    : { path: "", backup: "", changed: false };
   const config = buildVfsConfig(options);
   const pluginInfo = writePluginsTxt(
     options.settings,
     options.plugins,
     folders(options.root).backups,
-    options.game ?? gameById(options.settings.gameId || "fallout4"),
+    game,
     options.enabledMods,
   );
 
@@ -177,6 +233,7 @@ export function startVfs(options: LaunchOptions): { child: ChildProcess; result:
     stdio: "ignore",
   });
 
+  const borderless = display.changed ? " Skyrim is set to borderless windowed mode for Community Shaders." : "";
   return {
     child,
     result: {
@@ -185,7 +242,8 @@ export function startVfs(options: LaunchOptions): { child: ChildProcess; result:
       config,
       pluginsPath: pluginInfo.path,
       backup: pluginInfo.backup,
-      message: `${options.enabledMods.length} mods are on top of the game folder for this run.`,
+      display,
+      message: `${options.enabledMods.length} mods are on top of the game folder for this run.${borderless}`,
     },
   };
 }

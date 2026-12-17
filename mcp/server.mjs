@@ -24,7 +24,7 @@ function available() {
 }
 
 function handle(method, params) {
-  if (method === "initialize") return initializeMcpResult("0.27.4", params.protocolVersion);
+  if (method === "initialize") return initializeMcpResult("0.27.5", params.protocolVersion);
   if (method === "ping") return {};
   if (method === "tools/list") return { tools: available() };
   if (method !== "tools/call") throw { code: -32601, message: "Unknown method" };
