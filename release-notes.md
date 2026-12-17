@@ -1,3 +1,14 @@
+# 0.27.2
+
+## Assistant
+- Settings > AI & MCP is named Assistant now. The tab has a new chat icon.
+- Enable MCP Server starts in Read Only and runs a local server at http://127.0.0.1:27451/mcp. The status shows Running or 1 Client Connected in green.
+- The status shows a green check on Freebuff or Codex when that client is connected.
+- Connect Freebuff adds Overseer to ~/.agents/mcp.json. Connect Codex adds it to ~/.codex/config.toml. A backup is saved next to the file. Restart the client after connecting.
+- Disconnect removes the Overseer entry. Old entries are replaced when you press Connect.
+- Read Only, Automatic Changes and Automatic Changes + File Priority stay in the Assistant tab. The Active Profile check is still there.
+- The server listens on 127.0.0.1 only and refuses browser requests.
+
 # 0.27.1
 
 ## Settings

@@ -6370,3 +6370,104 @@ html[data-mode][data-theme] #view-downloads .pane-tools .hidden-toggle {
   width: 13px;
   height: 13px;
 }
+
+/* ---------- Assistant ---------- */
+
+.assistant-enable {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.assistant-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+
+.assistant-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.assistant-state {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.assistant-url {
+  color: var(--muted);
+  font-family: Consolas, ui-monospace, monospace;
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.assistant-status.is-live .assistant-dot {
+  background: var(--green);
+  box-shadow: 0 0 6px var(--green);
+}
+
+.assistant-status.is-live .assistant-state {
+  color: var(--green);
+}
+
+.assistant-status.is-bad .assistant-dot {
+  background: var(--red);
+}
+
+.assistant-status.is-bad .assistant-state {
+  color: var(--red);
+}
+
+.assistant-client {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+
+.assistant-client-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.assistant-client-name {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.assistant-client-state {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.assistant-client-state.is-on {
+  color: var(--green);
+}
+
+.assistant-client .hint {
+  overflow-wrap: anywhere;
+}
+
+.assistant-client .btn {
+  min-width: 82px;
+}

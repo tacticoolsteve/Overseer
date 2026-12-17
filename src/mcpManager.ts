@@ -1,0 +1,256 @@
+import * as fs from "node:fs";
+import { join, isAbsolute } from "node:path";
+import { randomUUID } from "node:crypto";
+import * as instance from "./instance";
+import * as profiles from "./profiles";
+import * as mods from "./mods";
+import * as plugins from "./plugins";
+import { gameById } from "./games";
+import { isOfficial } from "./gamefiles";
+import { sortByMasters } from "./sort";
+
+type Args = Record<string, any>;
+type Target = {
+  id: string;
+  name: string;
+  workspace: string;
+  dirs: any;
+  paths: string[];
+  data: string;
+};
+
+const key = (s: string) => s.toLowerCase();
+const read = (path: string) => fs.readFileSync(path, "utf8");
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+function check(ok: unknown, message: string): asserts ok {
+  if (!ok) throw Error(message);
+}
+
+function plain(path: string): string {
+  const stat = fs.lstatSync(path);
+  check(
+    !stat.isSymbolicLink() && (stat.isDirectory() || (stat.isFile() && stat.nlink === 1)),
+    "Unsupported link or special file: " + path,
+  );
+  return path;
+}
+
+function validateSource(dir: string): void {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    check(
+      !/^(fomod|root|_root|__root__)$|\.(exe|dll|cmd|bat|ps1|lnk|com|msi|vbs|zip|rar|7z)$/i.test(entry.name),
+      "Requires manual installation: " + entry.name,
+    );
+    const path = plain(join(dir, entry.name));
+    if (entry.isDirectory()) validateSource(path);
+  }
+}
+
+function target(root: string): Target {
+  const settingsFile = plain(join(plain(join(root, "data")), "settings.json"));
+  let raw: any;
+  try {
+    raw = JSON.parse(read(settingsFile));
+  } catch {
+    throw Error("Cannot read Overseer settings");
+  }
+  const settings = instance.loadSettings(root);
+  const id = settings.gameId;
+  check(
+    id && id === raw.activeGame && settings.setupDone && isAbsolute(settings.dataDir ?? ""),
+    "Complete setup and explicitly select a game in Overseer.",
+  );
+  const workspace = plain(instance.gameWorkspace(id, root));
+  const dirs = instance.folders(workspace);
+  for (const path of [dirs.mods, dirs.profiles, dirs.data]) plain(path);
+  const name = read(plain(profiles.activeProfileFile(workspace))).trim();
+  check(name && profiles.listProfiles(workspace).includes(name), "Select a valid active profile.");
+  const dir = plain(join(dirs.profiles, name));
+  const paths = ["modlist.txt", "plugins.txt"].map((f) => plain(join(dir, f)));
+  return { id, name, workspace, dirs, paths, data: plain(settings.dataDir ?? "") };
+}
+
+function inspect(t: Target, profile: any, installed: any[], sort: boolean): any {
+  const game = gameById(t.id);
+  const scan = plugins.scanDataDir(t.data);
+  check(scan.exists && !scan.error, "Cannot scan game Data.");
+  const files = new Map<string, any>(scan.plugins.map((p: any) => [key(p.name), p]));
+  const blockers: string[] = [];
+  const enabled: any[] = [];
+  for (const row of profile.mods) {
+    if (row.separator || !row.enabled) continue;
+    const mod = installed.find((m) => m.name === row.name);
+    if (!mod) {
+      blockers.push("Missing mod: " + row.name);
+      continue;
+    }
+    enabled.push(mod);
+    for (const p of plugins.scanDataDir(mods.contentRoot(mod.path).root).plugins) {
+      if (files.has(key(p.name))) blockers.push("Multiple providers: " + p.name);
+      files.set(key(p.name), p);
+    }
+  }
+  if (fs.existsSync(t.dirs.overwrite)) {
+    const extra = mods.folderFiles(plain(t.dirs.overwrite));
+    if (extra.length) enabled.push({ name: "[Overwrite]", files: extra });
+    for (const f of extra)
+      if (/^[^/\\]+\.(esp|esm|esl)$/i.test(f)) blockers.push("Inspect Overwrite plugin: " + f);
+  }
+  if (sort) {
+    const official = (p: any) => isOfficial(p.name, game);
+    const order = profile.plugins;
+    profile.plugins = [order.filter(official), order.filter((p: any) => !official(p))].flatMap((group: any[]) =>
+      sortByMasters(group, files),
+    );
+  }
+  for (const p of profile.plugins) {
+    const file = files.get(key(p.name));
+    if (!file || (p.active && file.headerError)) blockers.push("Missing or unreadable: " + p.name);
+    if (p.active && file?.masters.some((m: string) => key(m) === key(p.name)))
+      blockers.push("Self dependency: " + p.name);
+  }
+  const report = plugins.analyzeOrder(profile.plugins, files, scan.archives, { virtual: true, game });
+  for (const problem of report.problems)
+    if (problem.level === "error") blockers.push(problem.message);
+  const conflicts = mods.conflicts(enabled).list;
+  return {
+    game: t.id,
+    profile,
+    installed: installed.map(({ name, plugins: modPlugins }: any) => ({ name, plugins: modPlugins })),
+    requirements: [...files.values()].map(({ name, masters }: any) => ({ name, masters })),
+    blockers,
+    report,
+    conflictingMods: [...new Set<string>(conflicts.flatMap((c: any) => c.mods))],
+    conflictCount: conflicts.length,
+    conflicts: conflicts.slice(0, 100),
+  };
+}
+
+export function manager(root: string, trusted: boolean, acceptPriority = false) {
+  check(root && isAbsolute(root), "Supply an absolute Overseer installation root.");
+  const t = target(root);
+  const current = () => check(same(target(root), t), "Active target changed. Restart MCP.");
+  const load = () => profiles.loadProfile(t.workspace, t.name);
+  const bytes = () => t.paths.map(read);
+  const restore = (data: any[]) => t.paths.forEach((path, i) => fs.writeFileSync(plain(path), data[i]));
+  const journal = join(t.dirs.data, "mcp-history");
+  const lock = join(t.dirs.data, "mcp.lock");
+  return (action: string, args: Args = {}): any => {
+    current();
+    const scan = () => mods.scanMods(t.dirs.mods, true);
+    if (action === "inspect") return inspect(t, load(), scan(), false);
+    check(trusted, "Read-only session");
+    fs.mkdirSync(lock);
+    let stage: string | undefined;
+    let backup: string | undefined;
+    let writing = false;
+    try {
+      const before = bytes();
+      const profile: any = load();
+      const installed: any[] = scan();
+      let undo: any;
+      let pending: string | undefined;
+      let newlyEnabled: string | undefined;
+      if (action === "undo") {
+        check(/^[a-f0-9-]{36}$/.test(String(args.snapshot ?? "")), "Invalid snapshot");
+        plain(journal);
+        undo = JSON.parse(read(plain(join(journal, String(args.snapshot) + ".json"))));
+        check(undo.profile === t.name && same(before, undo.after), "Profile changed since snapshot");
+      } else {
+        if (action === "install") {
+          const name = args.name;
+          check(
+            typeof name === "string" &&
+              /^[a-z0-9][a-z0-9 _()-]{0,79}$/i.test(name) &&
+              name === name.trim() &&
+              !/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(name),
+            "Invalid mod folder name",
+          );
+          const source = plain(join(plain(t.dirs.downloads), name));
+          check(
+            !fs.existsSync(join(t.dirs.mods, name)) &&
+              !profile.mods.some((m: any) => key(m.name) === key(name)),
+            "Mod already exists or name is ambiguous",
+          );
+          validateSource(source);
+          const info = mods.modInfo(source);
+          check(
+            info.files.length &&
+              !info.rootFiles.length &&
+              !info.files.some((f: string) => /\/.*\.(esp|esl|esm)$/i.test(f)),
+            "Expected a prepared Data layout",
+          );
+          installed.push(info);
+          pending = source;
+        }
+        if (action === "install" || action === "enable") {
+          const mod = installed.find((m) => m.name === args.name);
+          check(mod, "Use an exact installed mod name");
+          const row = profile.mods.find((m: any) => key(m.name) === key(mod.name));
+          check(!row || (!row.separator && row.name === mod.name), "Ambiguous profile entry");
+          if (!row?.enabled) newlyEnabled = mod.name;
+          if (row) row.enabled = true;
+          else profile.mods.push({ name: mod.name, enabled: true });
+          for (const name of mod.plugins) {
+            const p = profile.plugins.find((one: any) => key(one.name) === key(name));
+            if (p) p.active = true;
+            else profile.plugins.push({ name, active: true });
+          }
+        } else if (action === "order") {
+          const order = args.plugins;
+          check(
+            Array.isArray(order) &&
+              order.length === profile.plugins.length &&
+              new Set(order).size === order.length,
+            "Supply every plugin exactly once",
+          );
+          profile.plugins = order.map((name: string) => {
+            const p = profile.plugins.find((one: any) => one.name === name);
+            check(p, "Unknown plugin");
+            return p;
+          });
+        } else check(action === "fix", "Unknown tool");
+        const plan = inspect(t, profile, installed, action !== "order");
+        if (newlyEnabled && !acceptPriority && plan.conflictingMods.includes(newlyEnabled))
+          plan.blockers.push("Shared files need a winner. Resolve manually or start with --accept-priority.");
+        if (plan.blockers.length) return { ...plan, applied: false, preview: true };
+      }
+      current();
+      check(same(before, bytes()), "Profile changed during scan");
+      fs.mkdirSync(journal, { recursive: true });
+      plain(journal);
+      const snapshot = randomUUID();
+      backup = join(journal, snapshot + ".json");
+      const record = { profile: t.name, before };
+      fs.writeFileSync(backup, JSON.stringify(record), { flag: "wx" });
+      if (pending) {
+        stage = fs.mkdtempSync(join(t.dirs.mods, ".mcp-"));
+        fs.cpSync(pending, stage, { recursive: true });
+        const result = mods.adoptFolder(t.dirs.mods, stage, args.name);
+        check(result.mod === args.name, "Install destination changed");
+      }
+      current();
+      check(same(before, bytes()), "Profile changed during install");
+      writing = true;
+      if (undo) restore(undo.before);
+      else profiles.saveProfile(t.workspace, profile);
+      current();
+      const saved = load();
+      check(undo ? same(bytes(), undo.before) : same(profile, saved), "Profile verification failed");
+      const result = inspect(t, saved, scan(), false);
+      check(undo || !result.blockers.length, "Post-write verification failed");
+      fs.writeFileSync(backup + ".tmp", JSON.stringify({ ...record, after: bytes() }), { flag: "wx" });
+      fs.renameSync(backup + ".tmp", backup);
+      return { ...result, applied: true, snapshot };
+    } catch (error) {
+      if (writing) {
+        current();
+        restore(JSON.parse(read(backup as string)).before);
+      }
+      throw error;
+    } finally {
+      fs.rmdirSync(lock);
+      if (stage) fs.rmSync(stage, { recursive: true, force: true });
+    }
+  };
+}

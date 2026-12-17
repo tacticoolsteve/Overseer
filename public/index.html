@@ -192,9 +192,12 @@
                   </svg>
                   <span>General</span>
                 </button>
-                <button class="settings-tab" data-settings="mcp">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z"/></svg>
-                  <span>AI &amp; MCP</span>
+                <button class="settings-tab" data-settings="assistant">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-5l-4.5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" />
+                    <path d="M11.5 7.7l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z" />
+                  </svg>
+                  <span>Assistant</span>
                 </button>
                 <button class="settings-tab" data-settings="appearance">
                   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -254,40 +257,59 @@
                   </div>
                 </div>
 
-                <div class="settings-pane" data-settings-pane="mcp">
+                <div class="settings-pane" data-settings-pane="assistant">
                   <div class="card">
-                    <h2>AI &amp; MCP</h2>
-                    <label class="field">
-                      <span>Local client access · all games</span>
-                      <select class="theme-pick" id="mcp-mode" disabled>
-                        <option value="off">Off</option>
-                        <option value="read">Read only</option>
-                        <option value="trusted">Automatic changes</option>
-                        <option value="priority">Automatic changes + file priority</option>
-                      </select>
+                    <h2>MCP Server</h2>
+                    <label class="toggle assistant-enable" title="Enable MCP Server">
+                      <input type="checkbox" id="assistant-enabled" />
+                      <span class="toggle-track"><span class="toggle-knob"></span></span>
+                      <span>Enable MCP Server</span>
                     </label>
-                    <div class="hint" id="mcp-description"></div>
-                    <div class="actions">
-                      <button class="btn primary" id="mcp-save" disabled>Apply Access</button>
-                      <span class="hint" role="status" id="mcp-status"></span>
+                    <div class="assistant-status" id="assistant-status" role="status">
+                      <span class="assistant-dot"></span>
+                      <span class="assistant-state" id="assistant-state">Stopped</span>
+                      <span class="assistant-url" id="assistant-url" hidden>http://127.0.0.1:27451/mcp</span>
                     </div>
+                    <p class="hint bad" id="assistant-error" hidden></p>
+                    <label class="field">
+                      <span>Client Access</span>
+                      <span class="row">
+                        <select class="theme-pick" id="assistant-mode" aria-label="Client Access" disabled>
+                          <option value="read">Read Only</option>
+                          <option value="trusted">Automatic Changes</option>
+                          <option value="priority">Automatic Changes + File Priority</option>
+                        </select>
+                        <button class="btn small ghost" id="assistant-apply" disabled>Apply Access</button>
+                      </span>
+                    </label>
+                    <p class="hint" id="assistant-description"></p>
                   </div>
                   <div class="card">
-                    <h2>Connect a Client</h2>
-                    <div class="hint">Requires Node.js 24.22 or newer. Paste the configuration into Codex config.toml or your client's MCP settings. Restart the client after changing access.</div>
-                    <div class="actions">
-                      <button class="btn" id="mcp-codex" disabled>Copy Codex Config</button>
-                      <button class="btn" id="mcp-json" disabled>Copy JSON</button>
+                    <h2>Connect A Client</h2>
+                    <div class="assistant-client" data-client="freebuff">
+                      <div class="assistant-client-head">
+                        <span class="assistant-client-name">Freebuff</span>
+                        <span class="assistant-client-state" id="assistant-freebuff-state">Not Connected</span>
+                        <button class="btn small" id="assistant-freebuff-btn">Connect</button>
+                      </div>
+                      <p class="hint" id="assistant-freebuff-hint"></p>
                     </div>
-                    <div class="hint">Close Overseer and the game before automatic changes. Ask the client to run inspect to verify the active profile.</div>
+                    <div class="assistant-client" data-client="codex">
+                      <div class="assistant-client-head">
+                        <span class="assistant-client-name">Codex</span>
+                        <span class="assistant-client-state" id="assistant-codex-state">Not Connected</span>
+                        <button class="btn small" id="assistant-codex-btn">Connect</button>
+                      </div>
+                      <p class="hint" id="assistant-codex-hint"></p>
+                    </div>
                   </div>
                   <div class="card">
                     <h2>Active Profile</h2>
                     <div class="actions">
-                      <button class="btn" id="mcp-check">Check Profile</button>
-                      <span class="hint" id="mcp-profile"></span>
+                      <button class="btn small ghost" id="assistant-check">Check Profile</button>
+                      <span class="hint" id="assistant-profile"></span>
                     </div>
-                    <div class="hint" role="status" id="mcp-result"></div>
+                    <p class="hint" id="assistant-result"></p>
                   </div>
                 </div>
                 <div class="settings-pane" data-settings-pane="appearance">

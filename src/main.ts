@@ -1,5 +1,7 @@
+import { app, BrowserWindow, dialog, ipcMain, net, screen, shell } from "electron";
 import { mcpAccess } from "./mcpAccess";
-import { clipboard, app, BrowserWindow, dialog, ipcMain, net, screen, shell } from "electron";
+import { assistantStatus, dropMcpClientSessions, MCP_URL, startMcpServer, stopMcpServer } from "./mcpServer";
+import { connectClient, disconnectClient, type AssistantClient } from "./assistantClients";
 import {
   cpSync,
   existsSync,
@@ -1235,18 +1237,41 @@ function zoomFactor(scale: number): number {
 }
 
 function registerHandlers(): void {
-  handle("mcp:settings", (data) => {
+  handle("assistant:status", () => assistantStatus(installRoot()));
+  handle("assistant:toggle", async (data) => {
     const root = installRoot();
-    const mode = mcpAccess(root, data.mode === undefined ? undefined : STR(data.mode));
-    const server = join(app.isPackaged ? process.resourcesPath : app.getAppPath(), "mcp", "server.mjs");
-    const args = [server, root, "--settings"];
-    if (data.copy === "codex" || data.copy === "json") {
-      if (mode === "off" || !existsSync(server)) throw Error("Enable MCP and check server files first.");
-      clipboard.writeText(data.copy === "codex"
-        ? `[mcp_servers.overseer]\ncommand = "node"\nargs = ${JSON.stringify(args)}`
-        : JSON.stringify({mcpServers:{overseer:{command:"node",args}}}, null, 2));
+    if (data.enabled) {
+      if (mcpAccess(root) === "off") mcpAccess(root, "read");
+      await startMcpServer(root, app.getVersion());
+    } else {
+      mcpAccess(root, "off");
+      stopMcpServer();
     }
-    return {mode, present:existsSync(server)};
+    return assistantStatus(root);
+  });
+  handle("assistant:access", async (data) => {
+    const root = installRoot();
+    const mode = STR(data.mode);
+    if (!["read", "trusted", "priority"].includes(mode)) throw Error("Pick A Client Access Mode.");
+    mcpAccess(root, mode);
+    await startMcpServer(root, app.getVersion());
+    return assistantStatus(root);
+  });
+  handle("assistant:connect", (data) => {
+    const root = installRoot();
+    const client = STR(data.client) as AssistantClient;
+    if (client !== "freebuff" && client !== "codex") throw Error("Unknown Client.");
+    if (!assistantStatus(root).running) throw Error("Turn On The MCP Server First.");
+    connectClient(client, MCP_URL);
+    return assistantStatus(root);
+  });
+  handle("assistant:disconnect", (data) => {
+    const root = installRoot();
+    const client = STR(data.client) as AssistantClient;
+    if (client !== "freebuff" && client !== "codex") throw Error("Unknown Client.");
+    disconnectClient(client);
+    dropMcpClientSessions(client);
+    return assistantStatus(root);
   });
   // The refresh button reads every mod folder again, so it is never stale.
   handle("state", () => buildState(true));
@@ -2587,6 +2612,7 @@ app.whenReady().then(async () => {
     setWorkspace("");
   }
   cleanUpdateLeftovers(root);
+  if (mcpAccess(root) !== "off") await startMcpServer(root, app.getVersion());
 
   if (smoke) {
     const state = buildState();
@@ -2975,6 +3001,7 @@ app.whenReady().then(async () => {
       console.log("window state failed:", (error as Error).message);
     }
 
+
     app.exit(0);
     return;
   }
@@ -3017,6 +3044,10 @@ app.on("second-instance", (_event, argv) => {
     win.show();
     win.focus();
   }
+});
+
+app.on("before-quit", () => {
+  stopMcpServer();
 });
 
 app.on("window-all-closed", () => {

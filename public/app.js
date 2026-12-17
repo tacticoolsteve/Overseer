@@ -2556,6 +2556,8 @@ function showView(name) {
   const from = VIEW_ORDER.indexOf(state.view);
   const to = VIEW_ORDER.indexOf(name);
   state.view = name;
+  if (name !== "settings") stopAssistantPoll();
+  else if (document.querySelector('.settings-tab[data-settings="assistant"]')?.classList.contains("is-on")) startAssistantPoll();
   document.querySelectorAll(".nav-item").forEach((one) =>
     one.classList.toggle("is-on", one.dataset.view === name),
   );
@@ -2832,58 +2834,158 @@ $("set-scale").addEventListener("click", async (event) => {
   }
 });
 
-function describeAccess() {
-  $("mcp-description").textContent = {
-    off: "Block MCP tool calls. Restart older servers to apply this setting.",
-    read: "Clients can inspect the active profile, plugin requirements and file conflicts.",
-    trusted: "Clients can install and enable mods, change load order and undo changes without further approval. New file conflicts pause installation.",
-    priority: "Allow automatic changes without further approval, including shared files. The last mod wins and Overwrite takes precedence."
-  }[$("mcp-mode").value];
+const assistantAccessText = {
+  read: "Clients Can Inspect The Profile And Conflicts.",
+  trusted: "Clients Can Install Mods, Sort Plugins And Undo.",
+  priority: "Clients Can Also Accept Shared File Conflicts Automatically.",
+};
+
+let assistantStatus = null;
+let assistantTimer = null;
+let assistantBusy = false;
+
+function describeAssistantAccess() {
+  const pick = $("assistant-mode");
+  $("assistant-description").textContent = assistantAccessText[pick.value] ?? "";
+  $("assistant-apply").disabled = assistantBusy || !assistantStatus?.running || pick.value === assistantStatus?.mode;
 }
-async function mcpSettings(payload = {}) {
-  const controls = ["mode","save","codex","json"].map(id => $("mcp-" + id));
-  controls.forEach(el => el.disabled = true);
+
+function paintAssistant(status) {
+  assistantStatus = status;
+  const enabled = status.mode !== "off";
+  $("assistant-enabled").checked = enabled;
+  const row = $("assistant-status");
+  const stateText = $("assistant-state");
+  const url = $("assistant-url");
+  const error = $("assistant-error");
+  row.classList.toggle("is-live", status.running);
+  row.classList.toggle("is-bad", enabled && !status.running);
+  if (status.running) {
+    stateText.textContent =
+      status.count === 0 ? "Running" : status.count === 1 ? "1 Client Connected" : `${status.count} Clients Connected`;
+    url.hidden = false;
+    url.textContent = status.url;
+  } else {
+    stateText.textContent = enabled ? "Server Error" : "Stopped";
+    url.hidden = true;
+  }
+  error.hidden = !(enabled && status.error);
+  error.textContent = status.error || "";
+  const pick = $("assistant-mode");
+  if (!assistantBusy && document.activeElement !== pick) pick.value = enabled ? status.mode : "read";
+  pick.disabled = !status.running;
+  describeAssistantAccess();
+  for (const client of ["freebuff", "codex"]) {
+    const name = client === "freebuff" ? "Freebuff" : "Codex";
+    const info = status.config?.[client] ?? { linked: false, error: "" };
+    const live = (status.clients?.[client] ?? 0) > 0;
+    const label = $(`assistant-${client}-state`);
+    label.textContent = live ? "✓ Connected" : "Not Connected";
+    label.classList.toggle("is-on", live);
+    const button = $(`assistant-${client}-btn`);
+    button.textContent = info.linked ? "Disconnect" : "Connect";
+    button.disabled = assistantBusy || (!status.running && !info.linked);
+    button.title = !status.running && !info.linked ? "Turn On The MCP Server First" : "";
+    const hint = $(`assistant-${client}-hint`);
+    hint.className = info.error ? "hint bad" : "hint";
+    hint.textContent = info.error
+      ? info.error
+      : `Adds Overseer To ${status.paths?.[client] ?? ""}. A Backup Is Saved Next To It. Restart ${name} After Connecting.`;
+  }
+  $("assistant-enabled").disabled = assistantBusy;
+  const apply = $("assistant-apply");
+  apply.disabled = assistantBusy || !status.running || pick.value === status.mode;
+}
+
+async function refreshAssistant() {
+  if (assistantBusy) return;
   try {
-    const {mode,present} = await api("mcp:settings", payload);
-    $("mcp-mode").value = mode;
-    describeAccess();
-    $("mcp-profile").textContent = state.data?.profile?.name || "";
-    $("mcp-status").textContent = !present ? "Server files missing" : payload.copy ? "Configuration copied" :
-      "Saved access · " + $("mcp-mode").selectedOptions[0].textContent;
-    controls[2].disabled = controls[3].disabled = !present || mode === "off";
+    paintAssistant(await api("assistant:status"));
   } catch (error) {
-    $("mcp-status").textContent = error.message;
-  } finally {
-    controls[0].disabled = controls[1].disabled = false;
+    const box = $("assistant-error");
+    if (box) {
+      box.hidden = false;
+      box.textContent = error.message;
+    }
   }
 }
-$("mcp-mode").addEventListener("change", () => {
-  describeAccess();
-  $("mcp-codex").disabled = $("mcp-json").disabled = true;
-  $("mcp-status").textContent = "Apply to save this change";
+
+function stopAssistantPoll() {
+  if (assistantTimer) clearInterval(assistantTimer);
+  assistantTimer = null;
+}
+
+function startAssistantPoll() {
+  stopAssistantPoll();
+  void refreshAssistant();
+  assistantTimer = setInterval(() => {
+    const tab = document.querySelector('.settings-tab[data-settings="assistant"]');
+    if (state.view === "settings" && tab?.classList.contains("is-on")) void refreshAssistant();
+  }, 1500);
+}
+
+async function assistantAction(work) {
+  if (assistantBusy) return;
+  assistantBusy = true;
+  if (assistantStatus) paintAssistant(assistantStatus);
+  try {
+    paintAssistant(await work());
+  } catch (error) {
+    toast(error.message, true);
+    assistantBusy = false;
+    await refreshAssistant();
+  } finally {
+    assistantBusy = false;
+    if (assistantStatus) paintAssistant(assistantStatus);
+  }
+}
+
+$("assistant-enabled").addEventListener("change", (event) => {
+  const enabled = event.target.checked;
+  void assistantAction(() => api("assistant:toggle", { enabled }));
 });
-$("mcp-save").onclick = () => mcpSettings({mode:$("mcp-mode").value});
-for (const copy of ["codex","json"]) $("mcp-" + copy).onclick = () => mcpSettings({copy});
-$("mcp-check").onclick = async () => {
-  $("mcp-result").textContent = "Scanning…";
+$("assistant-mode").addEventListener("change", describeAssistantAccess);
+$("assistant-apply").addEventListener("click", () => {
+  const mode = $("assistant-mode").value;
+  void assistantAction(() => api("assistant:access", { mode }));
+});
+for (const client of ["freebuff", "codex"]) {
+  $(`assistant-${client}-btn`).addEventListener("click", () =>
+    void assistantAction(() => {
+      const linked = Boolean(assistantStatus?.config?.[client]?.linked);
+      return api(linked ? "assistant:disconnect" : "assistant:connect", { client });
+    }),
+  );
+}
+$("assistant-check").addEventListener("click", async () => {
+  $("assistant-result").textContent = "Scanning…";
   try {
     const data = await api("state");
-    $("mcp-profile").textContent = data.profile.name;
-    const issues = data.report.problems.filter(p => p.level !== "info");
-    $("mcp-result").textContent = [
-      issues.length + " plugin issues · " + data.conflicts.length + (data.conflicts.length === 2000 ? "+" : "") + " shared files",
-      ...issues.slice(0,3).map(p => p.message)
+    $("assistant-profile").textContent = data.profile.name;
+    const issues = data.report.problems.filter((p) => p.level !== "info");
+    $("assistant-result").textContent = [
+      `${issues.length} Plugin Issues · ${data.conflicts.length}${data.conflicts.length === 2000 ? "+" : ""} Shared Files`,
+      ...issues.slice(0, 3).map((p) => p.message),
     ].join(" · ");
-  } catch (error) { $("mcp-result").textContent = error.message; }
-};
+  } catch (error) {
+    $("assistant-result").textContent = error.message;
+  }
+});
+
 for (const tab of document.querySelectorAll(".settings-tab")) {
   tab.addEventListener("click", () => {
-    if (tab.dataset.settings === "mcp") { $("mcp-result").textContent = ""; mcpSettings(); }
+    const target = tab.dataset.settings;
+    if (target === "assistant") {
+      $("assistant-result").textContent = "";
+      startAssistantPoll();
+    } else {
+      stopAssistantPoll();
+    }
     for (const one of document.querySelectorAll(".settings-tab")) {
       one.classList.toggle("is-on", one === tab);
     }
     for (const pane of document.querySelectorAll(".settings-pane")) {
-      pane.classList.toggle("is-on", pane.dataset.settingsPane === tab.dataset.settings);
+      pane.classList.toggle("is-on", pane.dataset.settingsPane === target);
     }
   });
 }
