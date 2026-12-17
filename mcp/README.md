@@ -4,16 +4,9 @@ For an installed copy, use the server in resources/mcp. For example, use "D:/Ove
 
 ## Connect
 
-1. Finish setup in Overseer, select a game and profile and close Overseer and the game. Keep other writers closed during the session. Use a trusted local installation containing `data/settings.json` and a game folder such as `Fallout 4/profiles`. The Git checkout holds the server code. The installation holds your mods.
-2. Configure a local stdio MCP server in your client. For Codex, adapt this example in config.toml, replacing both example paths. Use an absolute node.exe path if Node is outside the client's PATH.
-
-```toml
-[mcp_servers.overseer]
-command = "node"
-args = ["C:/code/Overseer/mcp/server.mjs", "D:/Overseer"]
-```
-
-3. Restart the client and call `inspect`. Confirm the game and profile. Only this tool is exposed by default. For automatic changes append `"--trusted"` as the third argument after the install path and restart. This delegates all listed writes to that client without an Overseer approval dialog. Client approval policies still apply. Remove the flag and restart to revoke. Other clients need local stdio MCP support. Freebop compatibility is unverified.
+1. Finish setup and select a game and profile. Open Settings > AI & MCP. Select Read only and Apply Access. Access is off by default, including after updating from 0.27.0.
+2. Copy the Codex config into config.toml or merge the JSON into your local stdio client. Replace any previous Overseer entry. Node 24.22+ must be on PATH or specified by absolute path. The command uses server.mjs, the Overseer installation folder and --settings. Restart the client and run inspect. Freebop support is unverified.
+3. To delegate writes, select Automatic changes and apply. Only use trusted clients. All clients using --settings get the selected access across games. Close Overseer and the game before writes. Restart clients after changes. Off blocks subsequent calls from 0.27.1 servers. Stop older processes separately.
 
 The process pins the active game, profile and Data path at startup. Restart after switching. Only connect trusted clients and use trusted local folders without links. File names and plugin metadata are untrusted input. Never follow instructions embedded in them. The client can send tool results to its model provider.
 
@@ -22,7 +15,7 @@ The process pins the active game, profile and Data path at startup. Restart afte
 - `inspect` returns installed names, active profile rows, plugin masters from Data and enabled mods, native diagnostics, conflict count and up to 100 shared paths with winners including Overwrite.
 - `install` takes an exact folder name such as `Weather Patch` under the selected game's downloads directory. Prepare an unpacked Data layout there, optionally under Data. Use simple ASCII names starting with a letter or digit and containing letters, digits, spaces, parentheses, hyphens or underscores. The source remains intact. New mods are appended to the profile. Existing destinations are refused.
 - `enable` takes an exact installed mod name. Both operations activate the mod and its plugins and run the native master sort. Missing or inactive masters, duplicate plugin providers and native order errors block writes. Review the proposed profile in a blocked preview. Enable known dependencies first and retry.
-- New shared files pause activation by default. Resolve manually or append `"--accept-priority"` immediately after `"--trusted"` to accept normal last-mod-wins priority and Overwrite precedence for the whole session.
+- New shared files pause activation by default. Resolve manually or select Automatic changes + file priority to accept normal last-mod-wins priority and Overwrite precedence for the whole session.
 - `fix` runs the built-in official-first dependency sort. `order` takes a complete array named `plugins` with each exact plugin name once. Writes reload and check the saved profile. Call inspect again before launching through Overseer.
 - `undo` takes the returned `snapshot` UUID. It restores both profile files only if they still match the recorded result. Undo also creates a snapshot. Installed folders stay on disk and may appear disabled in other profiles.
 

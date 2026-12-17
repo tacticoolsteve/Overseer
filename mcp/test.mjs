@@ -1,4 +1,5 @@
 import test from "node:test";
+import { mcpAccess } from "../src/mcpAccess.ts";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import { join } from "node:path";
@@ -60,12 +61,22 @@ test("offline Overseer session", t=>{
 
   const input=["initialize","tools/list","tools/call","tools/call"].map((method,id)=>
     JSON.stringify({jsonrpc:"2.0",id,method,params:{name:id===3?"fix":"inspect"}})).join("\n")+"\n";
+  const managed = () => spawnSync(process.execPath,[join(import.meta.dirname,"server.mjs"),root,"--settings"],{input,encoding:"utf8"}).stdout.trim().split("\n").map(s=>JSON.parse(s));
+  assert.equal(managed()[1].result.tools.length,0);
+  assert.throws(()=>mcpAccess(root,"invalid"));
+  mcpAccess(root,"read");
+  assert.equal(managed()[1].result.tools.length,1);
   const proc=spawnSync(process.execPath,[join(import.meta.dirname,"server.mjs"),root],{input,encoding:"utf8"});
   assert.equal(proc.status,0,proc.stderr);
   const responses=proc.stdout.trim().split("\n").map(s=>JSON.parse(s));
   assert.equal(responses[1].result.tools.length,1);
   assert.equal(responses[2].result.isError,false);
   assert.equal(responses[3].error.code,-32602);
+  mcpAccess(root,"trusted");
+  assert.equal(managed()[1].result.tools.length,6);
+  mcpAccess(root,"off");
+  assert.equal(managed()[2].error.code,-32602);
+  mcpAccess(root,"priority");
   const trusted=spawnSync(process.execPath,[join(import.meta.dirname,"server.mjs"),root,"--trusted"],{input,encoding:"utf8"});
   const replies=trusted.stdout.trim().split("\n").map(s=>JSON.parse(s));
   assert.equal(replies[1].result.tools.length,6);

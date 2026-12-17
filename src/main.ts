@@ -1,4 +1,5 @@
-import { app, BrowserWindow, dialog, ipcMain, net, screen, shell } from "electron";
+import { mcpAccess } from "./mcpAccess";
+import { clipboard, app, BrowserWindow, dialog, ipcMain, net, screen, shell } from "electron";
 import {
   cpSync,
   existsSync,
@@ -1234,6 +1235,19 @@ function zoomFactor(scale: number): number {
 }
 
 function registerHandlers(): void {
+  handle("mcp:settings", (data) => {
+    const root = installRoot();
+    const mode = mcpAccess(root, data.mode === undefined ? undefined : STR(data.mode));
+    const server = join(app.isPackaged ? process.resourcesPath : app.getAppPath(), "mcp", "server.mjs");
+    const args = [server, root, "--settings"];
+    if (data.copy === "codex" || data.copy === "json") {
+      if (mode === "off" || !existsSync(server)) throw Error("Enable MCP and check server files first.");
+      clipboard.writeText(data.copy === "codex"
+        ? `[mcp_servers.overseer]\ncommand = "node"\nargs = ${JSON.stringify(args)}`
+        : JSON.stringify({mcpServers:{overseer:{command:"node",args}}}, null, 2));
+    }
+    return {mode, present:existsSync(server)};
+  });
   // The refresh button reads every mod folder again, so it is never stale.
   handle("state", () => buildState(true));
 

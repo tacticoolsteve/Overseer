@@ -1,8 +1,18 @@
 import { createInterface } from "node:readline";
 import { manager } from "./manager.mjs";
 
-const trusted = process.argv[3] === "--trusted";
-const run = manager(process.argv[2],trusted,process.argv[4]==="--accept-priority");
+import { mcpAccess } from "../src/mcpAccess.ts";
+
+const root = process.argv[2];
+function permissions() {
+  const mode = mcpAccess(root);
+  const managed = process.argv[3] === "--settings";
+  const trusted = (managed || process.argv[3] === "--trusted") && ["trusted","priority"].includes(mode);
+  return {enabled:mode!=="off", trusted, priority:trusted && mode==="priority" &&
+    (managed || process.argv[4]==="--accept-priority")};
+}
+const initial = permissions();
+const run = initial.enabled ? manager(root,initial.trusted,initial.priority) : null;
 const string = {type:"string"};
 function tool(name,description,properties={}) {
   return {name,description,inputSchema:{type:"object",properties,required:Object.keys(properties),additionalProperties:false}};
@@ -14,18 +24,23 @@ const tools = [
   tool("fix","Sort official files and dependencies and verify. Does not choose missing masters."),
   tool("order","Set exact complete plugin order with dependency verification.",{plugins:{type:"array",items:string}}),
   tool("undo","Restore profile and order from an unchanged snapshot. Installed folders remain.",{snapshot:string})
-].slice(0,trusted?6:1);
+];
+function available() {
+  const now = permissions();
+  if (!run || !now.enabled) return [];
+  return tools.slice(0,initial.trusted && now.trusted && (!initial.priority || now.priority) ? 6 : 1);
+}
 
 function handle(method,params) {
   if (method==="initialize") {
     const versions=["2025-11-25","2025-06-18","2025-03-26","2024-11-05"];
     return {protocolVersion:versions.includes(params.protocolVersion)?params.protocolVersion:versions[0],
-      capabilities:{tools:{}},serverInfo:{name:"overseer",version:"0.1.0"}};
+      capabilities:{tools:{}},serverInfo:{name:"overseer",version:"0.27.1"}};
   }
   if (method==="ping") return {};
-  if (method==="tools/list") return {tools};
+  if (method==="tools/list") return {tools:available()};
   if (method!=="tools/call") throw {code:-32601,message:"Unknown method"};
-  const schema = tools.find(t=>t.name===params.name)?.inputSchema;
+  const schema = available().find(t=>t.name===params.name)?.inputSchema;
   const args = params.arguments ?? {};
   if (!schema || typeof args!=="object" || Array.isArray(args) ||
       Object.keys(args).some(k=>!schema.required.includes(k)) ||
@@ -54,4 +69,5 @@ for await (const line of createInterface({input:process.stdin,crlfDelay:Infinity
     process.stdout.write(JSON.stringify({jsonrpc:"2.0",id,error})+"\n");
   }
 }
+
 

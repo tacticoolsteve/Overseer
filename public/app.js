@@ -2832,9 +2832,53 @@ $("set-scale").addEventListener("click", async (event) => {
   }
 });
 
-// The Settings page has two tabs: General and Appearance.
+function describeAccess() {
+  $("mcp-description").textContent = {
+    off: "Block MCP tool calls. Restart older servers to apply this setting.",
+    read: "Clients can inspect the active profile, plugin requirements and file conflicts.",
+    trusted: "Clients can install and enable mods, change load order and undo changes without further approval. New file conflicts pause installation.",
+    priority: "Allow automatic changes without further approval, including shared files. The last mod wins and Overwrite takes precedence."
+  }[$("mcp-mode").value];
+}
+async function mcpSettings(payload = {}) {
+  const controls = ["mode","save","codex","json"].map(id => $("mcp-" + id));
+  controls.forEach(el => el.disabled = true);
+  try {
+    const {mode,present} = await api("mcp:settings", payload);
+    $("mcp-mode").value = mode;
+    describeAccess();
+    $("mcp-profile").textContent = state.data?.profile?.name || "";
+    $("mcp-status").textContent = !present ? "Server files missing" : payload.copy ? "Configuration copied" :
+      "Saved access · " + $("mcp-mode").selectedOptions[0].textContent;
+    controls[2].disabled = controls[3].disabled = !present || mode === "off";
+  } catch (error) {
+    $("mcp-status").textContent = error.message;
+  } finally {
+    controls[0].disabled = controls[1].disabled = false;
+  }
+}
+$("mcp-mode").addEventListener("change", () => {
+  describeAccess();
+  $("mcp-codex").disabled = $("mcp-json").disabled = true;
+  $("mcp-status").textContent = "Apply to save this change";
+});
+$("mcp-save").onclick = () => mcpSettings({mode:$("mcp-mode").value});
+for (const copy of ["codex","json"]) $("mcp-" + copy).onclick = () => mcpSettings({copy});
+$("mcp-check").onclick = async () => {
+  $("mcp-result").textContent = "Scanning…";
+  try {
+    const data = await api("state");
+    $("mcp-profile").textContent = data.profile.name;
+    const issues = data.report.problems.filter(p => p.level !== "info");
+    $("mcp-result").textContent = [
+      issues.length + " plugin issues · " + data.conflicts.length + (data.conflicts.length === 2000 ? "+" : "") + " shared files",
+      ...issues.slice(0,3).map(p => p.message)
+    ].join(" · ");
+  } catch (error) { $("mcp-result").textContent = error.message; }
+};
 for (const tab of document.querySelectorAll(".settings-tab")) {
   tab.addEventListener("click", () => {
+    if (tab.dataset.settings === "mcp") { $("mcp-result").textContent = ""; mcpSettings(); }
     for (const one of document.querySelectorAll(".settings-tab")) {
       one.classList.toggle("is-on", one === tab);
     }

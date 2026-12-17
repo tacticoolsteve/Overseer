@@ -1,3 +1,9 @@
+# 0.27.1
+
+## Settings
+- Open Settings > AI & MCP to check your profile, set access and copy Codex or JSON configuration.
+- MCP is off by default. Existing users must apply access and restart their client. Close Overseer and the game before automatic changes.
+
 # 0.27.0
 
 ## Local AI mod management
