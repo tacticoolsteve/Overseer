@@ -1,3 +1,9 @@
+# 0.26.3
+
+## Themes
+- Reset Custom puts the Custom Light and Custom Dark colours back to the picked game theme.
+- The button is named Reset Custom now. Before, it was Reset Custom Theme.
+
 # 0.26.2
 
 ## Themes

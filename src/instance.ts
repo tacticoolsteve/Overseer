@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
-import { GAMES, gameById, isGameId, themeForGame, type GameDef } from "./games";
+import { GAMES, gameById, isGameId, themeForGame, type GameDef, type GameTheme } from "./games";
 
 export type Palette = {
   background: string;
@@ -50,6 +50,74 @@ export const VAULT_TEC_DARK: Palette = {
   text: "#b6efb8",
   mutedText: "#659b65",
   border: "#284a28",
+};
+
+/** The Light and Dark colours of each game theme, the same as style.css. */
+export const THEME_PALETTES: Record<GameTheme, { light: Palette; dark: Palette }> = {
+  "vault-tec": {
+    light: { ...VAULT_TEC_LIGHT },
+    dark: { ...VAULT_TEC_DARK },
+  },
+  nordic: {
+    light: {
+      background: "#edf0f3",
+      surface: "#ffffff",
+      elevated: "#e3e9ef",
+      accent: "#46647d",
+      text: "#202d3a",
+      mutedText: "#657789",
+      border: "#c4cfda",
+    },
+    dark: {
+      background: "#11151a",
+      surface: "#1c222a",
+      elevated: "#29333e",
+      accent: "#b9c8d6",
+      text: "#e6edf4",
+      mutedText: "#8999a9",
+      border: "#374450",
+    },
+  },
+  imperial: {
+    light: {
+      background: "#f2e8d4",
+      surface: "#fff8e9",
+      elevated: "#ede0c7",
+      accent: "#896025",
+      text: "#392c1d",
+      mutedText: "#857359",
+      border: "#d2be9a",
+    },
+    dark: {
+      background: "#1c1712",
+      surface: "#292119",
+      elevated: "#3b3024",
+      accent: "#d9b779",
+      text: "#f1e3ca",
+      mutedText: "#b19d80",
+      border: "#514332",
+    },
+  },
+  constellation: {
+    light: {
+      background: "#f0eee7",
+      surface: "#fcfbf7",
+      elevated: "#e8e3d8",
+      accent: "#497d9d",
+      text: "#26384a",
+      mutedText: "#687786",
+      border: "#c9cdd0",
+    },
+    dark: {
+      background: "#151d23",
+      surface: "#202c35",
+      elevated: "#2b3943",
+      accent: "#497d9d",
+      text: "#f0e8d7",
+      mutedText: "#92a4b4",
+      border: "#354858",
+    },
+  },
 };
 
 export const THEME_PRESETS = ["vault-tec", "nordic", "imperial", "constellation", "custom"];

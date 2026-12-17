@@ -42,8 +42,7 @@ import {
   saveSettings,
   setRoot,
   setWorkspace,
-  VAULT_TEC_DARK,
-  VAULT_TEC_LIGHT,
+  THEME_PALETTES,
   type Check,
   type Palette,
   type Settings,
@@ -1338,8 +1337,8 @@ function registerHandlers(): void {
           }
         : data.customReset
           ? {
-              customLight: { ...VAULT_TEC_LIGHT },
-              customDark: { ...VAULT_TEC_DARK },
+              customLight: { ...THEME_PALETTES[themeForGame(current.gameId)].light },
+              customDark: { ...THEME_PALETTES[themeForGame(current.gameId)].dark },
             }
           : {
               scale: data.scale === undefined ? current.scale : Number(data.scale),
