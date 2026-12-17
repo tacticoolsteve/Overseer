@@ -6295,6 +6295,11 @@ html[data-mode][data-theme] .brand:hover {
   gap: 8px;
 }
 
+/* The Game card note sits under the Game Folder bar. */
+#settings-folder-hint {
+  margin-top: -6px;
+}
+
 #view-downloads .pane-tools .hidden-toggle {
   flex: 0 0 auto;
   gap: 6px;

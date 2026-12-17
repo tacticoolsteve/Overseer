@@ -11,6 +11,7 @@
 - A game copy outside Steam in the install folder is found in a Stock Game or Game Root folder.
 - A game folder inside the install folder must be named Stock Game or Game Root. Any other name is refused, so the game switch keeps its own folders apart.
 - The setup window shows a short note about the Stock Game or Game Root name when it cannot find the game folder.
+- The Settings Game card shows the same Stock Game or Game Root note when the game has no folder.
 
 ## First Time Setup
 - The Game Folder section shows at once. The first game found is picked for you.

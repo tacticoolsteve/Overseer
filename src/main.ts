@@ -2401,17 +2401,21 @@ function openSplash(): void {
 // First Time Setup starts on the first game it can find, so the folder card shows at once.
 function pickDefaultGame(draft: SetupDraft): SetupDraft {
   if (draft.gameId) return draft;
-  const first = GAMES.find((one) => detectGame(one.id).gameDir) ?? GAMES[0];
-  if (!first) return draft;
-  const found = detectGame(first.id);
-  return {
-    ...draft,
-    gameId: first.id,
-    gameDir: found.gameDir,
-    dataDir: found.dataDir,
-    pluginsTxtDir: found.pluginsTxtDir,
-    myGamesDir: found.myGamesDir,
-  };
+  let fallback: SetupDraft | null = null;
+  for (const game of GAMES) {
+    const found = detectGame(game.id);
+    const next: SetupDraft = {
+      ...draft,
+      gameId: game.id,
+      gameDir: found.gameDir,
+      dataDir: found.dataDir,
+      pluginsTxtDir: found.pluginsTxtDir,
+      myGamesDir: found.myGamesDir,
+    };
+    if (found.gameDir) return next;
+    if (!fallback) fallback = next;
+  }
+  return fallback ?? draft;
 }
 
 // The first start and New Game: a clean window like the splash that picks a game and theme.

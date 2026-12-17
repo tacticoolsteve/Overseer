@@ -557,6 +557,8 @@ function renderSettings() {
     if (document.activeElement !== gamePick || gamePick.value === "__new") gamePick.value = data.game.id;
   }
   if (document.activeElement?.id !== "set-game") $("set-game").value = settings.gameDir;
+  const folderHint = $("settings-folder-hint");
+  if (folderHint) folderHint.hidden = Boolean(settings.gameDir);
   if (document.activeElement?.id !== "set-nexus") $("set-nexus").value = settings.nexusApiKey;
   paintNexusStatus();
   paintAppearance();

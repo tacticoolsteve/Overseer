@@ -106,16 +106,17 @@ export function appRoot(): string {
 
 /** Folder names for a game copy outside Steam that sits in the install folder. */
 const STOCK_GAME_FOLDERS = ["stock game", "game root"];
+const GAME_FOLDER_NAME_ERROR = "Name The Game Folder Stock Game Or Game Root.";
 
 /** The error for a game folder that would collide with the game switch folders, or "". */
 export function gameFolderError(gameDir: string, root = installRoot()): string {
   if (!gameDir || !root) return "";
   const target = resolve(gameDir);
   const base = resolve(root);
-  if (target.toLowerCase() === base.toLowerCase()) return "Name The Game Folder Stock Game Or Game Root.";
+  if (target.toLowerCase() === base.toLowerCase()) return GAME_FOLDER_NAME_ERROR;
   if (dirname(target).toLowerCase() !== base.toLowerCase()) return "";
   if (STOCK_GAME_FOLDERS.includes(basename(target).toLowerCase())) return "";
-  return "Name The Game Folder Stock Game Or Game Root.";
+  return GAME_FOLDER_NAME_ERROR;
 }
 
 export function folders(root = appRoot()): Folders {
