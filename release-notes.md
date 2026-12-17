@@ -1,3 +1,10 @@
+# 0.27.0
+
+## Local AI mod management
+- Connect an MCP client to resources/mcp/server.mjs with Node 24.22 or newer. See resources/mcp/README.md for setup.
+- Inspect the active profile, plugin requirements and file conflicts. Trusted mode can install prepared local folders, enable mods, repair load order and undo profile changes.
+- Close Overseer and the game before automated writes. No AI connection is enabled by default.
+
 # 0.26.3
 
 ## Themes

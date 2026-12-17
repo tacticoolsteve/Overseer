@@ -1,6 +1,6 @@
 {
   "name": "overseer",
-  "version": "0.26.3",
+  "version": "0.27.0",
   "private": true,
   "description": "Mod manager for Fallout, Skyrim, Oblivion and Starfield with a virtual file system",
   "author": "Overseer",
@@ -36,6 +36,15 @@
       "package.json"
     ],
     "extraResources": [
+      {
+        "from": "mcp",
+        "to": "mcp"
+      },
+      {
+        "from": "src",
+        "to": "src",
+        "filter": ["*.ts"]
+      },
       {
         "from": "build-resources/bin",
         "to": "bin"
