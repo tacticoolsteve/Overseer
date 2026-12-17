@@ -23,14 +23,14 @@ import { toolPath } from "./resources";
  * Example manifest:
  * {
  *   "version": "0.6.1",
- *   "url": "https://github.com/owner/repo/releases/download/0.6.1/Vault-Tec Manager 0.6.1.zip",
+ *   "url": "https://github.com/owner/repo/releases/download/0.6.1/Overseer-0.6.1.zip",
  *   "sha256": "…",
  *   "sizeBytes": 145602013,
  *   "notes": "Fixes the profile menu."
  * }
  */
 export const DEFAULT_FEED =
-  "https://github.com/tacticoolsteve/vault-tec-manager/releases/latest/download/latest.json";
+  "https://github.com/tacticoolsteve/Overseer/releases/latest/download/latest.json";
 
 export type Manifest = {
   version: string;
@@ -182,7 +182,7 @@ function downloadName(asset: string, version: string): string {
     name = basename(asset);
   }
   name = name.replace(/[\\/:*?"<>|]/g, "-").trim();
-  if (!name) name = `Vault-Tec Manager ${version}.zip`;
+  if (!name) name = `Overseer-${version}.zip`;
   if (!/\.[a-z0-9]{2,5}$/i.test(name)) name = `${name}.zip`;
   return name;
 }
@@ -314,7 +314,7 @@ export function runUpdater(options: {
   }
 
   if (!copy) {
-    throw new Error("Windows Would Not Copy The Updater. Allow Vault-Tec Manager In Windows Security, Then Try Again.");
+    throw new Error("Windows Would Not Copy The Updater. Allow Overseer In Windows Security, Then Try Again.");
   }
 
   try {
@@ -337,7 +337,7 @@ export function runUpdater(options: {
   } catch {
     // Windows Defender can block the file. The app stays open, so try again is safe.
     rmSync(copy, { force: true });
-    throw new Error("Windows Stopped The Updater. Allow Vault-Tec Manager In Windows Security, Then Try Again.");
+    throw new Error("Windows Stopped The Updater. Allow Overseer In Windows Security, Then Try Again.");
   }
 }
 

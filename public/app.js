@@ -24,166 +24,21 @@ async function api(channel, payload) {
 
 // ---------- look ----------
 
-// The theme names. Each preset has a Light and a Dark palette in style.css.
-// Custom uses the colours saved in the settings file.
-const THEME_PRESETS = [
-  { id: "overseer", name: "Overseer" },
-  { id: "vault-tec", name: "Vault-Tec" },
-  { id: "nordic", name: "Nordic" },
-  { id: "imperial", name: "Imperial" },
-  { id: "constellation", name: "Constellation" },
-  { id: "custom", name: "Custom" },
-];
-
-// The seven colours of a palette, in the order the editor shows them.
-const PALETTE_KEYS = [
-  { key: "background", css: "--background", label: "Background" },
-  { key: "surface", css: "--surface", label: "Surface" },
-  { key: "elevated", css: "--elevated", label: "Elevated" },
-  { key: "accent", css: "--accent", label: "Accent" },
-  { key: "text", css: "--text", label: "Text" },
-  { key: "mutedText", css: "--muted-text", label: "Muted Text" },
-  { key: "border", css: "--border", label: "Border" },
-];
-
-// A custom palette starts as the Overseer palette, the same as a new install.
-const DEFAULT_CUSTOM = {
-  light: {
-    background: "#f1f5f2",
-    surface: "#ffffff",
-    elevated: "#e3ebe5",
-    accent: "#287a48",
-    text: "#192820",
-    mutedText: "#617369",
-    border: "#cbd9cf",
-  },
-  dark: {
-    background: "#101512",
-    surface: "#19221d",
-    elevated: "#243129",
-    accent: "#82dba0",
-    text: "#e4eae6",
-    mutedText: "#a0b0a5",
-    border: "#304239",
-  },
-};
-
-const ROW_SIZES = ["compact", "normal", "roomy"];
-
-function pickOf(value, list, fallback) {
-  const text = String(value ?? "").toLowerCase();
-  return list.includes(text) ? text : fallback;
-}
-
-function isHex(value) {
-  return /^#[0-9a-f]{6}$/i.test(String(value ?? ""));
-}
-
-function hexOf(value, fallback) {
-  return isHex(value) ? String(value).toLowerCase() : fallback;
-}
-
-function rgbOf(hex) {
-  return [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
-}
-
-/** Two hex colours mixed into one hex colour. */
-function blendHex(hex, other, amount) {
-  const a = rgbOf(hex);
-  const b = rgbOf(other);
-  const list = a.map((one, at) => Math.round(one + (b[at] - one) * amount));
-  return `#${list.map((one) => Math.min(255, Math.max(0, one)).toString(16).padStart(2, "0")).join("")}`;
-}
-
-const tintHex = (hex, amount) => blendHex(hex, "#ffffff", amount);
-const shadeHex = (hex, amount) => blendHex(hex, "#000000", amount);
-const alphaHex = (hex, alpha) => `rgba(${rgbOf(hex).join(", ")}, ${alpha})`;
-
-/** Dark ink reads on a bright accent, light ink on a deep one. */
-function inkFor(hex) {
-  const [red, green, blue] = rgbOf(hex);
-  return 0.299 * red + 0.587 * green + 0.114 * blue > 150 ? "#101a14" : "#f6fff9";
-}
+// look.js holds the presets and paints every tone the window uses.
+const { PALETTE_KEYS, DEFAULT_CUSTOM, ROW_SIZES, pickOf, hexOf } = window.OverseerLook;
 
 /** The accent of the theme in use, and every tone the window paints with it. */
 function applyLook() {
   const settings = state.data?.settings ?? {};
-  const html = document.documentElement;
-  const root = html.style;
-  const dark = themeDark;
-  html.dataset.mode = dark ? "dark" : "light";
-  const preset = THEME_PRESETS.some((one) => one.id === settings.themePreset)
-    ? settings.themePreset
-    : "overseer";
-  html.dataset.theme = preset;
-
-  let tokens = null;
-  if (preset === "custom") {
-    const picked = (dark ? settings.customDark : settings.customLight) ?? {};
-    tokens = {};
-    for (const one of PALETTE_KEYS) {
-      const value = hexOf(picked[one.key], DEFAULT_CUSTOM[dark ? "dark" : "light"][one.key]);
-      root.setProperty(one.css, value);
-      tokens[one.key] = value;
-    }
-  } else {
-    // A preset takes its colours from style.css.
-    for (const one of PALETTE_KEYS) root.removeProperty(one.css);
-  }
-  if (!tokens) {
-    const style = getComputedStyle(html);
-    tokens = {};
-    for (const one of PALETTE_KEYS) {
-      tokens[one.key] = hexOf(style.getPropertyValue(one.css).trim().toLowerCase(), "#000000");
-    }
-  }
-
-  const accent = tokens.accent;
-  const ink = inkFor(accent);
-  root.setProperty("--amber", accent);
-  root.setProperty("--amber-dim", alphaHex(accent, dark ? 0.16 : 0.12));
-  root.setProperty("--accent-soft", tintHex(accent, dark ? 0.3 : 0.82));
-  root.setProperty("--accent-deep", shadeHex(accent, 0.15));
-  root.setProperty("--accent-line", shadeHex(accent, 0.24));
-  root.setProperty("--accent-ink", ink);
-  root.setProperty(
-    "--accent-on",
-    inkFor(tintHex(accent, dark ? 0.3 : 0.82)),
-  );
-  root.setProperty(
-    "--accent-btn-top",
-    ink === "#101a14" ? tintHex(accent, 0.32) : tintHex(accent, 0.07),
-  );
-  root.setProperty("--accent-glow", alphaHex(accent, dark ? 0.4 : 0.26));
-  root.setProperty("--tint-08", alphaHex(accent, dark ? 0.08 : 0.1));
-  root.setProperty("--tint-12", alphaHex(accent, dark ? 0.12 : 0.16));
-  root.setProperty("--tint-18", alphaHex(accent, dark ? 0.18 : 0.24));
-  root.setProperty("--tint-35", alphaHex(accent, dark ? 0.35 : 0.42));
-  root.setProperty("--tint-70", alphaHex(accent, dark ? 0.7 : 0.75));
-
-  const { background, surface, elevated, border, text, mutedText } = tokens;
-  root.setProperty("--bg", background);
-  root.setProperty("--bg-deep", blendHex(background, border, dark ? 0.35 : 0.55));
-  root.setProperty("--panel", surface);
-  root.setProperty("--panel-top", surface);
-  root.setProperty("--panel-2", elevated);
-  root.setProperty("--panel-3", blendHex(elevated, text, dark ? 0.09 : 0.07));
-  root.setProperty("--line", border);
-  root.setProperty("--line-soft", blendHex(border, surface, dark ? 0.42 : 0.5));
-  root.setProperty("--field", dark ? elevated : surface);
-  root.setProperty("--rail", background);
-  root.setProperty("--bar", background);
-  root.setProperty("--text", text);
-  root.setProperty("--text-2", blendHex(text, mutedText, 0.45));
-  root.setProperty("--muted", mutedText);
-  root.setProperty("--cream", text);
-  root.setProperty("--blue-deep", shadeHex(accent, 0.15));
-  root.setProperty("--blue-soft", tintHex(accent, dark ? 0.3 : 0.82));
-  root.setProperty("--blue-dim", alphaHex(accent, dark ? 0.16 : 0.12));
-  // Colours that carry a meaning keep their own tone in every theme.
-  root.setProperty("--green", dark ? "#4ecf8b" : "#39845b");
-  root.setProperty("--red", dark ? "#ff6b6b" : "#bd493d");
-  html.dataset.rows = pickOf(settings.rowSize, ROW_SIZES, "normal");
+  const Look = window.OverseerLook;
+  Look.paint({
+    preset: Look.presetOf(settings),
+    mode: themeDark ? "dark" : "light",
+    gameId: settings.gameId,
+    customLight: settings.customLight,
+    customDark: settings.customDark,
+    rowSize: settings.rowSize,
+  });
 }
 
 // The moon shows in the light theme and the sun in the dark one. The choice
@@ -268,6 +123,12 @@ function render() {
   }
   applyLook();
   $("version").textContent = `v${data.version}`;
+  const nexusTab = $("nav-nexus");
+  if (nexusTab && data.game) {
+    const label = `Open The ${data.game.name} Page On Nexus Mods`;
+    nexusTab.title = label;
+    nexusTab.setAttribute("aria-label", label);
+  }
   renderProfiles();
   renderMods();
   renderPlugins();
@@ -507,8 +368,11 @@ function renderPlugins() {
   $("plugin-list").innerHTML = rows.join("");
 
   const counts = data.report?.counts;
+  const hasLight = data.game?.hasLight !== false;
   $("plugins-foot").textContent = counts
-    ? `${counts.activeFull} full / ${counts.fullLimit} · ${counts.activeLight} light / ${counts.lightLimit}`
+    ? hasLight
+      ? `${counts.activeFull} full / ${counts.fullLimit} · ${counts.activeLight} light / ${counts.lightLimit}`
+      : `${counts.activeFull} full / ${counts.fullLimit}`
     : "";
 }
 
@@ -673,6 +537,15 @@ function paintNexusStatus() {
 function renderSettings() {
   const data = state.data;
   const settings = data.settings;
+  const gamePick = $("set-game-pick");
+  if (gamePick) {
+    if (gamePick.options.length !== (data.games?.length ?? 0)) {
+      gamePick.innerHTML = (data.games ?? [])
+        .map((one) => `<option value="${one.id}">${escapeHtml(one.name)}</option>`)
+        .join("");
+    }
+    if (document.activeElement !== gamePick) gamePick.value = data.game.id;
+  }
   if (document.activeElement?.id !== "set-game") $("set-game").value = settings.gameDir;
   if (document.activeElement?.id !== "set-nexus") $("set-nexus").value = settings.nexusApiKey;
   paintNexusStatus();
@@ -800,8 +673,9 @@ $("toggle-hidden").addEventListener("change", (event) => {
 // ---------- right click ----------
 
 function nexusUrl(nexusId, title) {
-  if (Number(nexusId) > 0) return `https://www.nexusmods.com/fallout4/mods/${Number(nexusId)}`;
-  return `https://www.nexusmods.com/fallout4/search/?gsearch=${encodeURIComponent(String(title ?? ""))}`;
+  const domain = state.data?.game?.nexus || "fallout4";
+  if (Number(nexusId) > 0) return `https://www.nexusmods.com/${domain}/mods/${Number(nexusId)}`;
+  return `https://www.nexusmods.com/${domain}/search/?gsearch=${encodeURIComponent(String(title ?? ""))}`;
 }
 
 function visitNexus(nexusId, title) {
@@ -2552,11 +2426,11 @@ document.querySelectorAll(".nav-item").forEach((tab) => {
   tab.addEventListener("click", () => showView(tab.dataset.view));
 });
 
-// The Nexus Mods tab opens the Fallout 4 page in the browser.
+// The Nexus Mods tab opens the page of the chosen game in the browser.
 $("nav-nexus").addEventListener("click", () =>
-  api("app:openUrl", { url: "https://www.nexusmods.com/fallout4" }).catch((error) =>
-    toast(error.message, true),
-  ),
+  api("app:openUrl", {
+    url: `https://www.nexusmods.com/${state.data?.game?.nexus || "fallout4"}`,
+  }).catch((error) => toast(error.message, true)),
 );
 
 // ---------- filters ----------
@@ -2606,6 +2480,21 @@ $("btn-save-settings").addEventListener("click", async () => {
   }
 });
 
+$("set-game-pick").addEventListener("change", async (event) => {
+  try {
+    const result = await api("settings", { gameId: event.target.value });
+    state.data = result;
+    render();
+    toast(
+      result.checks.ok ? `Game Set To ${result.game.name}.` : `Game Set To ${result.game.name}. Check The Note.`,
+      !result.checks.ok,
+    );
+  } catch (error) {
+    toast(error.message, true);
+    renderSettings();
+  }
+});
+
 $("btn-nexus-key").addEventListener("click", () =>
   api("nexus:keyPage", {}).catch((error) => toast(error.message, true)),
 );
@@ -2628,9 +2517,7 @@ function buildCustomEditors() {
 
 function paintAppearance() {
   const settings = state.data?.settings ?? {};
-  const preset = THEME_PRESETS.some((one) => one.id === settings.themePreset)
-    ? settings.themePreset
-    : "overseer";
+  const preset = window.OverseerLook.presetOf(settings);
   const pick = $("set-theme-preset");
   if (pick && document.activeElement !== pick) pick.value = preset;
   const custom = preset === "custom";
@@ -2703,7 +2590,6 @@ $("set-theme-preset").addEventListener("change", async (event) => {
       preset === "custom" &&
       current.themePreset &&
       current.themePreset !== "custom" &&
-      current.themePreset !== "overseer" &&
       samePalette(current.customLight, DEFAULT_CUSTOM.light) &&
       samePalette(current.customDark, DEFAULT_CUSTOM.dark)
     ) {
@@ -3008,7 +2894,7 @@ window.vault.onUpdateProgress(({ percent }) => {
 $("update-install").addEventListener("click", async () => {
   $("update-install").disabled = true;
   $("update-line").classList.remove("ok", "bad");
-  $("update-line").textContent = "Vault-Tec Manager Closes And The Update Installs.";
+  $("update-line").textContent = "Overseer Closes And The Update Installs.";
   try {
     await api("update:install");
     toast("The Update Installs Now. The App Starts Again When It Is Done.");

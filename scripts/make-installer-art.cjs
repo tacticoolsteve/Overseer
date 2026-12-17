@@ -1,8 +1,8 @@
-// Makes the Vault-Tec installer art from HTML.
-// Run with: ./node_modules/.bin/electron scripts/make-installer-art.cjs
+// Makes the Overseer installer art from HTML.
+// Run with: ./node_modules/electron/dist/electron.exe scripts/make-installer-art.cjs
 // Writes build-resources/installerSidebar.bmp, installerHeader.bmp and icon.ico.
 
-const { app, BrowserWindow, nativeImage } = require("electron");
+const { app, BrowserWindow } = require("electron");
 const fs = require("fs");
 const path = require("path");
 
@@ -12,17 +12,24 @@ app.disableHardwareAcceleration();
 app.commandLine.appendSwitch("force-device-scale-factor", "1");
 
 const OUT = path.join(__dirname, "..", "build-resources");
-const PREVIEW = path.join(require("os").tmpdir(), "vault-installer-art");
+const PREVIEW = path.join(require("os").tmpdir(), "overseer-installer-art");
+const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8"));
 
 const palette = {
-  bg: "#0a1622",
-  deep: "#0d1d2e",
-  panel: "#143049",
-  line: "#24476a",
-  amber: "#ffd233",
-  cream: "#f7ecd4",
-  muted: "#8ea3b9",
+  navy: "#174f91",
+  blue: "#123e73",
+  deep: "#0b2444",
+  line: "#0d2e56",
+  yellow: "#ffd447",
+  ink: "#f4f8fc",
+  muted: "#a8c4e0",
 };
+
+const mark = (cls) => `<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true">
+  <path d="M50 6 93 31 50 56 7 31Z M50 19 29 31 50 43 71 31Z" fill-rule="evenodd" />
+  <path d="M7 43 50 68 93 43V56L50 81 7 56Z" transform="translate(0 -3) scale(1 .95)" />
+  <path d="M7 64 50 89 93 64V77L50 102 7 77Z" transform="translate(0 -3) scale(1 .95)" />
+</svg>`;
 
 const html = (body, css, width, height) => `<!doctype html><html><head><meta charset="utf-8">
 <style>
@@ -33,52 +40,50 @@ const html = (body, css, width, height) => `<!doctype html><html><head><meta cha
 
 const sidebarHtml = html(
   `<div class="side">
-    <div class="emblem">V</div>
-    <div class="bolt" style="left:20px;top:22px"></div>
-    <div class="bolt" style="right:20px;top:22px"></div>
-    <div class="bolt" style="left:20px;bottom:230px"></div>
-    <div class="bolt" style="right:20px;bottom:230px"></div>
-    <div class="tec">VAULT-TEC</div>
-    <div class="sub">Mod Management<br/>Terminal</div>
+    <div class="top">
+      ${mark("mark")}
+      <div class="wordmark">OVERSEER</div>
+      <div class="tag">Complete Control<br/>Over Your Game</div>
+    </div>
     <div class="rule"></div>
-    <div class="word a">Vault</div>
-    <div class="word b">Manager</div>
-    <div class="tag">Installation Program</div>
     <div class="bottom">
       <div class="barcode"></div>
-      <div class="num">VAULT 111 &middot; 2077</div>
+      <div class="num">FIRST TIME SETUP</div>
+      <div class="ver">VERSION ${pkg.version}</div>
     </div>
   </div>`,
   `
   .side {
     position: relative; box-sizing: border-box; width: 164px; height: 314px;
-    padding: 18px 16px 14px;
-    background: linear-gradient(180deg, #123049 0%, ${palette.deep} 46%, ${palette.bg} 100%);
+    padding: 22px 16px 14px;
+    background: linear-gradient(180deg, ${palette.navy} 0%, ${palette.blue} 48%, ${palette.deep} 100%);
     border-right: 1px solid ${palette.line};
-    color: ${palette.cream};
+    color: ${palette.ink};
   }
-  .emblem {
-    width: 62px; height: 62px; border-radius: 50%;
-    border: 3px solid ${palette.amber};
-    background: radial-gradient(circle at 50% 32%, #2a5f8c 0%, #16344c 55%, ${palette.bg} 100%);
-    box-shadow: 0 0 0 4px rgba(255,210,51,.08), inset 0 0 14px rgba(0,0,0,.6);
-    display: flex; align-items: center; justify-content: center;
-    font-size: 30px; font-weight: 800; color: ${palette.amber}; letter-spacing: -1px;
+  .top { display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .mark {
+    width: 78px; height: 78px; fill: ${palette.yellow};
+    filter: drop-shadow(0 0 14px rgba(255,212,71,.35));
   }
-  .bolt { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: ${palette.amber}; opacity: .7; }
-  .tec { margin-top: 12px; font-size: 9px; font-weight: 700; letter-spacing: 2.4px; color: ${palette.amber}; }
-  .sub { margin-top: 5px; font-size: 6.5px; font-weight: 600; letter-spacing: 1.4px; color: ${palette.muted}; line-height: 1.5; text-transform: uppercase; }
-  .rule { height: 1px; background: linear-gradient(90deg, ${palette.amber}, rgba(255,210,51,0)); margin: 16px 0 12px; }
-  .word { font-size: 19px; font-weight: 800; letter-spacing: 1px; line-height: 1.1; text-transform: uppercase; }
-  .word.a { color: ${palette.cream}; }
-  .word.b { color: ${palette.amber}; }
-  .tag { margin-top: 8px; font-size: 6px; font-weight: 600; letter-spacing: 1.6px; color: ${palette.muted}; text-transform: uppercase; }
-  .bottom { position: absolute; left: 16px; right: 16px; bottom: 14px; }
+  .wordmark {
+    margin-top: 14px; font-size: 19px; font-weight: 800;
+    letter-spacing: 2.1px; color: #ffffff; line-height: 1;
+  }
+  .tag {
+    margin-top: 9px; font-size: 6.5px; font-weight: 700; letter-spacing: 1.5px;
+    color: ${palette.yellow}; line-height: 1.7; text-transform: uppercase;
+  }
+  .rule {
+    height: 2px; margin: 20px 0 0;
+    background: linear-gradient(90deg, rgba(255,212,71,0), ${palette.yellow} 22%, ${palette.yellow} 78%, rgba(255,212,71,0));
+  }
+  .bottom { position: absolute; left: 16px; right: 16px; bottom: 16px; text-align: center; }
   .barcode {
-    height: 16px; opacity: .55;
-    background: repeating-linear-gradient(90deg, ${palette.cream} 0 1px, transparent 1px 3px, ${palette.cream} 3px 5px, transparent 5px 7px, ${palette.cream} 7px 8px, transparent 8px 11px);
+    height: 14px; opacity: .45; margin-bottom: 10px;
+    background: repeating-linear-gradient(90deg, ${palette.ink} 0 1px, transparent 1px 3px, ${palette.ink} 3px 5px, transparent 5px 7px, ${palette.ink} 7px 8px, transparent 8px 11px);
   }
-  .num { margin-top: 7px; font-size: 6.5px; letter-spacing: 1.8px; color: ${palette.muted}; }
+  .num { font-size: 6.5px; font-weight: 700; letter-spacing: 1.8px; color: ${palette.ink}; }
+  .ver { margin-top: 4px; font-size: 6px; letter-spacing: 1.6px; color: ${palette.muted}; }
   `,
   164,
   314,
@@ -86,44 +91,34 @@ const sidebarHtml = html(
 
 const headerHtml = html(
   `<div class="hdr">
-    <div class="mark">V</div>
-    <div class="txt"><div class="t">VAULT MANAGER</div><div class="s">VAULT-TEC</div></div>
+    ${mark("mark")}
+    <div class="txt"><div class="t">OVERSEER</div><div class="s">FIRST TIME SETUP</div></div>
   </div>`,
   `
   .hdr {
     box-sizing: border-box; width: 150px; height: 57px;
-    display: flex; align-items: center; gap: 7px; padding: 0 8px;
-    background: ${palette.deep}; border-left: 1px solid ${palette.line};
+    display: flex; align-items: center; gap: 8px; padding: 0 9px;
+    background: ${palette.blue}; border-left: 1px solid ${palette.line};
   }
-  .mark {
-    flex: 0 0 24px; width: 24px; height: 24px; border-radius: 50%;
-    border: 2px solid ${palette.amber};
-    background: radial-gradient(circle at 50% 32%, #2a5f8c 0%, #16344c 60%, ${palette.bg} 100%);
-    display: flex; align-items: center; justify-content: center;
-    font-size: 12px; font-weight: 800; color: ${palette.amber};
-  }
-  .t { font-size: 9.5px; font-weight: 800; letter-spacing: .5px; color: ${palette.cream}; white-space: nowrap; }
-  .s { margin-top: 2px; font-size: 5.5px; font-weight: 700; letter-spacing: 1.6px; color: ${palette.amber}; }
+  .mark { flex: 0 0 30px; width: 30px; height: 30px; fill: ${palette.yellow}; }
+  .t { font-size: 11px; font-weight: 800; letter-spacing: 1.2px; color: #ffffff; white-space: nowrap; }
+  .s { margin-top: 2px; font-size: 5.5px; font-weight: 700; letter-spacing: 1.4px; color: ${palette.yellow}; white-space: nowrap; }
   `,
   150,
   57,
 );
 
 const iconHtml = html(
-  `<div class="tile"><div class="ring">V</div></div>`,
+  `<div class="tile">${mark("mark")}</div>`,
   `
   .tile {
     box-sizing: border-box; width: 256px; height: 256px;
-    background: linear-gradient(160deg, ${palette.panel} 0%, ${palette.deep} 55%, ${palette.bg} 100%);
+    background: linear-gradient(155deg, ${palette.navy} 0%, ${palette.blue} 52%, ${palette.deep} 100%);
     display: flex; align-items: center; justify-content: center;
   }
-  .ring {
-    width: 176px; height: 176px; border-radius: 50%;
-    border: 12px solid ${palette.amber};
-    background: radial-gradient(circle at 50% 30%, #2f6b9d 0%, #16344c 58%, ${palette.bg} 100%);
-    box-shadow: inset 0 0 26px rgba(0,0,0,.65);
-    display: flex; align-items: center; justify-content: center;
-    font-size: 96px; font-weight: 800; color: ${palette.amber}; line-height: 1;
+  .mark {
+    width: 176px; height: 176px; fill: ${palette.yellow};
+    filter: drop-shadow(0 4px 10px rgba(0,0,0,.35));
   }
   `,
   256,
@@ -140,7 +135,7 @@ async function shot(body, width, height) {
     resizable: false,
     skipTaskbar: true,
     focusable: false,
-    backgroundColor: palette.bg,
+    backgroundColor: palette.blue,
     webPreferences: { backgroundThrottling: false, zoomFactor: 1 },
   });
   const url = "data:text/html;charset=utf-8," + encodeURIComponent(body);

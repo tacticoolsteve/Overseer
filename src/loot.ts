@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isOfficial, sortOfficial } from "./gamefiles";
+import { gameById, type GameDef } from "./games";
 import { pluginType, type OrderEntry } from "./plugins";
 
 /**
@@ -9,7 +10,7 @@ import { pluginType, type OrderEntry } from "./plugins";
  * app does not need LOOT itself.
  */
 
-const MASTERLIST_URL = "https://raw.githubusercontent.com/loot/fallout4/v0.26/masterlist.yaml";
+const MASTERLIST_BASE = "https://raw.githubusercontent.com/loot";
 
 export type GroupDef = { name: string; after: string[] };
 
@@ -216,14 +217,18 @@ export function kindRank(name: string): number {
  * Put the plugins in masterlist order.
  * Groups come first, then the `after` and `req` rules, then the old order.
  */
-export function sortWithMasterlist(plugins: OrderEntry[], master: Masterlist): OrderEntry[] {
+export function sortWithMasterlist(
+  plugins: OrderEntry[],
+  master: Masterlist,
+  game: GameDef = gameById("fallout4"),
+): OrderEntry[] {
   if (plugins.length < 2) return plugins;
 
   // Every official file comes first, in the order the game loads them. Then the
   // mod masters, then the mod plugins that are not masters.
-  const official = plugins.filter((entry) => isOfficial(entry.name));
+  const official = plugins.filter((entry) => isOfficial(entry.name, game));
   const byName = new Map(official.map((entry) => [entry.name, entry]));
-  const gameFiles = sortOfficial(official.map((entry) => entry.name))
+  const gameFiles = sortOfficial(official.map((entry) => entry.name), game)
     .map((name) => byName.get(name))
     .filter((entry): entry is OrderEntry => Boolean(entry));
   const modPlugins = plugins.filter((entry) => !byName.has(entry.name));
@@ -291,8 +296,9 @@ export function sortWithMasterlist(plugins: OrderEntry[], master: Masterlist): O
   return [...gameFiles, ...schedule(masters), ...schedule(others)];
 }
 
-export function masterlistFile(root: string): string {
-  return join(root, "data", "loot", "masterlist.yaml");
+export function masterlistFile(root: string, game: GameDef = gameById("fallout4")): string {
+  const name = game.id === "fallout4" ? "masterlist.yaml" : `masterlist-${game.id}.yaml`;
+  return join(root, "data", "loot", name);
 }
 
 async function download(url: string): Promise<string> {
@@ -304,12 +310,15 @@ async function download(url: string): Promise<string> {
 }
 
 /** Fetch the masterlist now, so every sort uses the newest copy. A saved copy is the fallback. */
-export async function loadMasterlist(root: string): Promise<{ text: string; fresh: boolean }> {
-  const file = masterlistFile(root);
+export async function loadMasterlist(
+  root: string,
+  game: GameDef = gameById("fallout4"),
+): Promise<{ text: string; fresh: boolean }> {
+  const file = masterlistFile(root, game);
   const saved = existsSync(file);
 
   try {
-    const text = await download(MASTERLIST_URL);
+    const text = await download(`${MASTERLIST_BASE}/${game.loot}/${game.lootBranch}/masterlist.yaml`);
     mkdirSync(join(root, "data", "loot"), { recursive: true });
     writeFileSync(file, text, "utf8");
     return { text, fresh: true };
@@ -320,10 +329,14 @@ export async function loadMasterlist(root: string): Promise<{ text: string; fres
 }
 
 /** Sort the load order with the masterlist. Throws when there is no masterlist at all. */
-export async function sortWithRules(root: string, plugins: OrderEntry[]): Promise<{ order: OrderEntry[]; note: string }> {
-  const { text, fresh } = await loadMasterlist(root);
+export async function sortWithRules(
+  root: string,
+  plugins: OrderEntry[],
+  game: GameDef = gameById("fallout4"),
+): Promise<{ order: OrderEntry[]; note: string }> {
+  const { text } = await loadMasterlist(root, game);
   const master = parseMasterlist(text);
   if (!master.rules.length) throw new Error("The masterlist file is empty.");
-  const order = sortWithMasterlist(plugins, master);
+  const order = sortWithMasterlist(plugins, master, game);
   return { order, note: `Sorted ${order.length} Plugins.` };
 }

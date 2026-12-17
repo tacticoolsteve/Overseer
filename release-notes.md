@@ -1,3 +1,39 @@
+# 0.25.0
+
+## Overseer
+- The mod manager is called Overseer. The window title, the start window, the installer, the shortcut and the update files use the new name.
+- The title bar keeps only the logo at the left.
+- The start window shows the Overseer name and the tagline Complete Control Over Your Game.
+- The start window follows the picked theme in Light or Dark mode, including Custom colours.
+
+## First Time Setup
+- The first start opens a clean setup window in the style of the start window.
+- Pick one of seven games: Fallout 4, Fallout 3, Fallout: New Vegas, Skyrim Special Edition, Oblivion, Oblivion Remastered or Starfield.
+- Overseer finds the game folder, the game files and the Data folder for the picked game. Change Folder sets another folder.
+- The window repaints in the theme of the picked game as soon as the game is picked.
+- Open Overseer starts the app. The installer starts Overseer when it finishes. The update archive opens Overseer from its own exe.
+
+## Games
+- The Settings page has a Game list. A new game finds its folder and picks its theme.
+- Script Extender loaders start the game when the loader is in the game folder or in a mod. Fallout 4 still downloads F4SE when it is missing.
+- The Nexus Mods tab, the mod links, the update check, the Sort button and the conflict check use the picked game.
+
+## Themes
+- Vault-Tec has Vault-Tec blue and yellow Light mode and Pip-Boy green Dark mode. The logo follows both.
+- Nordic has frosted silver Light mode and charcoal steel Dark mode with icy blue accents, thin metallic borders and geometric dividers.
+- Imperial has royal parchment Light mode and charcoal-brown Dark mode, with crimson navigation and table headers, antique gold actions and ornamental dividers.
+- Constellation has warm paper Light mode and deep slate Dark mode. Red marks errors and conflicts, orange marks updates and download progress, gold marks primary actions and blue marks selections and table headers. The title bar has a four-colour stripe.
+- Constellation logo layers are gold on top, orange in the middle and blue at the bottom.
+- Custom starts from the Vault-Tec palette.
+- The Overseer theme is gone. An old Overseer pick moves to the theme of the chosen game.
+- Vault-Tec follows Fallout 4, Fallout 3 and Fallout: New Vegas. Nordic follows Skyrim Special Edition and Anniversary Edition. Imperial follows Oblivion and Oblivion Remastered. Constellation follows Starfield.
+
+## Lists
+- The Theme list has a new arrow with room at the right edge, so it no longer touches the border.
+- The Game list uses the same arrow. The Downloads sort list keeps its plain look.
+
+## Update
+- The update check reads the Overseer release page. The release files are Overseer Setup and Overseer zip files.
 # 0.24.0
 
 ## Mods

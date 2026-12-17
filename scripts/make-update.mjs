@@ -1,7 +1,7 @@
 // Build the update file: a zip of the app, plus latest.json for the update check.
 // Run after `bun run dist`:
 //   bun run manifest
-//   bun run manifest -- --url="https://.../Vault Manager 0.8.0.zip"
+//   bun run manifest -- --url="https://.../Overseer-0.25.0.zip"
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -14,7 +14,7 @@ const TAR = "C:\\Windows\\System32\\tar.exe";
 const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 const version = String(pkg.version);
 // The app file is the one .exe in the pack that is not a helper.
-const helpers = ["VaultUpdater.exe", "VaultVfsHost.exe"];
+const helpers = ["VaultUpdater.exe", "VaultVfsHost.exe", "VaultVfsHost32.exe"];
 const exe =
   existsSync(PACK)
     ? (readdirSync(PACK).find((one) => one.toLowerCase().endsWith(".exe") && !helpers.includes(one)) ?? "")
@@ -36,7 +36,7 @@ for (const name of ["mods", "downloads", "profiles", "data", "logs", "overwrite"
 
 mkdirSync(OUT, { recursive: true });
 // No spaces: a release keeps this name as it is.
-const fileName = `Vault-Tec-Manager-${version}.zip`;
+const fileName = `Overseer-${version}.zip`;
 const zip = join(OUT, fileName);
 rmSync(zip, { force: true });
 
@@ -57,7 +57,7 @@ const notes = existsSync(notesFile) ? readFileSync(notesFile, "utf8").trim() : "
 const arg = process.argv.find((one) => one.startsWith("--url="));
 const url = arg
   ? arg.slice("--url=".length).trim()
-  : `https://github.com/tacticoolsteve/vault-tec-manager/releases/download/v${version}/${fileName}`;
+  : `https://github.com/tacticoolsteve/Overseer/releases/download/v${version}/${fileName}`;
 
 const manifest = {
   version,

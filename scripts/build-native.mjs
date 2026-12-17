@@ -16,12 +16,12 @@ if (!existsSync(CSC)) {
 
 mkdirSync(BIN, { recursive: true });
 
-function compile(name, source, target, extra) {
+function compile(name, source, target, extra, platform = "x64") {
   const out = join(BIN, name);
   if (existsSync(out)) rmSync(out, { force: true });
   const result = spawnSync(
     CSC,
-    ["/nologo", `/target:${target}`, "/platform:x64", "/optimize+", `/out:${out}`, ...extra, join(ROOT, "native", source)],
+    ["/nologo", `/target:${target}`, `/platform:${platform}`, "/optimize+", `/out:${out}`, ...extra, join(ROOT, "native", source)],
     { stdio: "inherit", cwd: ROOT },
   );
   if (result.status !== 0) {
@@ -32,6 +32,7 @@ function compile(name, source, target, extra) {
 }
 
 compile("VaultVfsHost.exe", "VaultVfsHost.cs", "exe", []);
+compile("VaultVfsHost32.exe", "VaultVfsHost.cs", "exe", ["/define:X86"], "x86");
 compile("VaultUpdater.exe", "VaultUpdater.cs", "winexe", [
   `/r:${join(FRAMEWORK, "System.IO.Compression.dll")}`,
   `/r:${join(FRAMEWORK, "System.IO.Compression.FileSystem.dll")}`,

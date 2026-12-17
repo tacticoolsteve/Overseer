@@ -17,6 +17,7 @@ import { installScriptExtender, ROOT_DIR, type ModInfo } from "./mods";
 import { folders, type Settings } from "./instance";
 import { writeMeta } from "./downloadmeta";
 import { resourcePath } from "./resources";
+import { gameById, gameExeFor, type GameDef } from "./games";
 
 const API = "https://api.nexusmods.com/v1";
 const NEXUS_GAME = "fallout4";
@@ -48,8 +49,8 @@ export type F4seResult = {
 };
 
 /** The game version, for example "1.11.240". The Script Extender needs an exact match. */
-export function gameRuntime(gameDir: string): string {
-  const exe = join(gameDir, "Fallout4.exe");
+export function gameRuntime(gameDir: string, exeName = "Fallout4.exe"): string {
+  const exe = join(gameDir, exeName);
   if (!existsSync(exe)) return "";
   const script = `(Get-Item -LiteralPath '${exe.replace(/'/g, "''")}').VersionInfo.FileVersion`;
   const run = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
@@ -61,11 +62,11 @@ export function gameRuntime(gameDir: string): string {
   return match ? match[1] : "";
 }
 
-function modWithLoader(mods: ModInfo[]): ModInfo | undefined {
+function modWithLoader(mods: ModInfo[], game: GameDef): ModInfo | undefined {
   return mods.find(
     (mod) =>
-      existsSync(join(mod.path, "f4se_loader.exe")) ||
-      existsSync(join(mod.path, ROOT_DIR, "f4se_loader.exe")),
+      existsSync(join(mod.path, game.loader)) ||
+      existsSync(join(mod.path, ROOT_DIR, game.loader)),
   );
 }
 
@@ -84,13 +85,18 @@ function sameFile(left: string, right: string): boolean {
   }
 }
 
-function placeLoader(modPath: string, gameDir: string): { loader: string; added: string[] } {
+function placeLoader(
+  modPath: string,
+  gameDir: string,
+  game: GameDef,
+): { loader: string; added: string[] } {
   const added: string[] = [];
+  const pattern = new RegExp(`^${game.loaderStem}.*\\.(exe|dll)$`, "i");
   // The loader sits at the top of the mod, or in its game root folder.
   for (const dir of [modPath, join(modPath, ROOT_DIR)]) {
     if (!existsSync(dir)) continue;
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (!entry.isFile() || !/^f4se.*\.(exe|dll)$/i.test(entry.name)) continue;
+      if (!entry.isFile() || !pattern.test(entry.name)) continue;
       const dest = join(gameDir, entry.name);
       const from = join(dir, entry.name);
       const there = existsSync(dest);
@@ -101,8 +107,8 @@ function placeLoader(modPath: string, gameDir: string): { loader: string; added:
       added.push(dest);
     }
   }
-  const loader = join(gameDir, "f4se_loader.exe");
-  if (!existsSync(loader)) throw new Error("The Script Extender has no f4se_loader.exe.");
+  const loader = join(gameDir, game.loader);
+  if (!existsSync(loader)) throw new Error(`The Script Extender has no ${game.loader}.`);
   return { loader, added };
 }
 
@@ -238,15 +244,17 @@ export async function ensureScriptExtender(options: {
   mods: ModInfo[];
   apiKey: string;
   gameDir?: string;
+  gameId?: string;
   onStatus?: (text: string) => void;
 }): Promise<F4seResult> {
   const { root, mods } = options;
+  const game = gameById(options.gameId || options.settings.gameId || "fallout4");
   const gameDir = options.gameDir || options.settings.gameDir;
   if (!gameDir) throw new Error("Set the game folder in Setup first.");
 
-  const own = modWithLoader(mods);
+  const own = modWithLoader(mods, game);
   if (own) {
-    const placed = placeLoader(own.path, gameDir);
+    const placed = placeLoader(own.path, gameDir, game);
     return {
       loader: placed.loader,
       added: placed.added,
@@ -257,9 +265,22 @@ export async function ensureScriptExtender(options: {
     };
   }
 
-  const manual = join(gameDir, "f4se_loader.exe");
+  const manual = join(gameDir, game.loader);
   if (existsSync(manual)) {
     return { loader: manual, added: [], installed: "", version: "", archive: "", runtime: "" };
+  }
+
+  // Only Fallout 4 can fetch its Script Extender from Nexus on its own. Other
+  // games start with their own program, or with a Script Extender mod.
+  if (game.id !== "fallout4") {
+    return {
+      loader: existsSync(gameExeFor(game, gameDir, existsSync)) ? gameExeFor(game, gameDir, existsSync) : "",
+      added: [],
+      installed: "",
+      version: "",
+      archive: "",
+      runtime: "",
+    };
   }
 
   const key = options.apiKey.trim();
@@ -269,7 +290,7 @@ export async function ensureScriptExtender(options: {
     );
   }
 
-  const runtime = gameRuntime(gameDir);
+  const runtime = gameRuntime(gameDir, game.exe);
   options.onStatus?.("Looking for the Script Extender…");
 
   const list = await apiGet<{ files: NexusFile[] }>(
@@ -299,7 +320,7 @@ export async function ensureScriptExtender(options: {
       source: "nexus",
     });
 
-    const placed = placeLoader(join(folders(root).mods, info.mod), gameDir);
+    const placed = placeLoader(join(folders(root).mods, info.mod), gameDir, game);
     return {
       loader: placed.loader,
       added: placed.added,

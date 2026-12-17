@@ -1,9 +1,9 @@
 {
-  "name": "vault-manager",
-  "version": "0.24.0",
+  "name": "overseer",
+  "version": "0.25.0",
   "private": true,
-  "description": "Fallout 4 mod manager with a virtual file system",
-  "author": "Vault-Tec Manager",
+  "description": "Mod manager for Fallout, Skyrim, Oblivion and Starfield with a virtual file system",
+  "author": "Overseer",
   "main": "build/main.js",
   "scripts": {
     "build": "bun run scripts/build-main.mjs",
@@ -23,9 +23,9 @@
   },
   "build": {
     "appId": "com.vaultmanager.app",
-    "productName": "Vault-Tec Manager",
-    "executableName": "Vault Manager",
-    "copyright": "Vault-Tec Manager",
+    "productName": "Overseer",
+    "executableName": "Overseer",
+    "copyright": "Overseer",
     "directories": {
       "output": "dist",
       "buildResources": "build-resources"
@@ -55,7 +55,7 @@
           ]
         }
       ],
-      "artifactName": "Vault-Tec-Manager-${version}-Setup.${ext}"
+      "artifactName": "Overseer-${version}-Setup.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -64,21 +64,22 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Vault-Tec Manager",
-      "uninstallDisplayName": "Vault-Tec Manager",
+      "runAfterFinish": true,
+      "shortcutName": "Overseer",
+      "uninstallDisplayName": "Overseer",
       "installerIcon": "build-resources/icon.ico",
       "uninstallerIcon": "build-resources/icon.ico",
       "installerHeader": "build-resources/installerHeader.bmp",
       "installerSidebar": "build-resources/installerSidebar.bmp",
       "uninstallerSidebar": "build-resources/installerSidebar.bmp",
       "include": "build-resources/installer.nsh",
-      "artifactName": "Vault-Tec-Manager-${version}-Setup.${ext}"
+      "artifactName": "Overseer-${version}-Setup.${ext}"
     },
     "publish": [
       {
         "provider": "github",
         "owner": "tacticoolsteve",
-        "repo": "vault-tec-manager"
+        "repo": "Overseer"
       }
     ]
   }

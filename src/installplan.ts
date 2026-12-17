@@ -28,13 +28,22 @@ export type Move = { from: string; to: string; root: boolean };
 export type DirPick = { to: string; root: boolean };
 export type PlacedFile = { from: string; to: string; root: boolean };
 
-/** The folders Fallout 4 reads inside Data. */
+/** The folders the games read inside Data. */
 const GAME_FOLDERS: Record<string, string> = {
   f4se: "F4SE",
+  fose: "FOSE",
+  skse: "SKSE",
+  nvse: "NVSE",
+  obse: "OBSE",
+  obse64: "OBSE",
+  sfse: "SFSE",
+  facegen: "FaceGen",
+  grass: "Grass",
   interface: "Interface",
   lodsettings: "Lod Settings",
   materials: "Materials",
   mcm: "MCM",
+  menus: "Menus",
   meshes: "Meshes",
   music: "Music",
   scripts: "Scripts",
@@ -58,8 +67,8 @@ export function gameFolder(name: string): string {
 
 function fileKind(name: string): string {
   if (/\.(esp|esm|esl)$/i.test(name)) return "Plugin";
-  if (/\.ba2$/i.test(name)) return "Archive";
-  if (/^f4se_.*\.(exe|dll)$/i.test(name)) return "Script Extender";
+  if (/\.(ba2|bsa)$/i.test(name)) return "Archive";
+  if (/^(f4se|fose|skse64|nvse|obse64|obse|sfse)_.*\.(exe|dll)$/i.test(name)) return "Script Extender";
   return "";
 }
 

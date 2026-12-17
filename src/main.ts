@@ -23,18 +23,23 @@ import {
 import {
   appRoot,
   checkSettings,
+  detectGame,
   ensureFolders,
   ensureSettings,
   folders,
+  layoutFor,
   listDownloads,
   loadSettings,
-  OVERSEER_DARK,
-  OVERSEER_LIGHT,
   saveSettings,
   setRoot,
+  VAULT_TEC_DARK,
+  VAULT_TEC_LIGHT,
   type Check,
+  type Detection,
   type Palette,
+  type Settings,
 } from "./instance";
+import { GAMES, gameById, isGameId, themeForGame, type GameDef } from "./games";
 import {
   conflicts,
   contentRoot,
@@ -67,7 +72,7 @@ import {
 import { startVfs, writePluginsTxt } from "./vfs";
 import { sortByMasters } from "./sort";
 import { sortWithRules } from "./loot";
-import { hasTool, toolPath, usvfsDll } from "./resources";
+import { hasTool, toolPath, usvfsDll, vfsHost } from "./resources";
 import { isOfficial, orderPlugins } from "./gamefiles";
 import { spawn } from "node:child_process";
 import {
@@ -85,6 +90,7 @@ import { folderName, readMeta } from "./downloadmeta";
 import { loadTags, resolveTags, resolveVersions, saveTags, setTag } from "./nexustags";
 
 let win: BrowserWindow | null = null;
+let setupWin: BrowserWindow | null = null;
 let running: { pid: number } | null = null;
 let pendingUpdate: { path: string; version: string } | null = null;
 
@@ -211,11 +217,13 @@ async function handleNxm(link: string): Promise<void> {
     win.focus();
   }
 
-  if (parsed.game !== "fallout4") {
+  const selected = gameById(loadSettings(appRoot()).gameId || "fallout4");
+  const linkGame = parsed.game === "falloutnewvegas" ? "newvegas" : parsed.game;
+  if (linkGame !== selected.nexus) {
     await dialog.showMessageBox({
       type: "warning",
       title: "Nexus link",
-      message: "This link is for another game. Vault-Tec Manager handles Fallout 4 only.",
+      message: `This link is for another game. Overseer is set to ${selected.name}.`,
     });
     return;
   }
@@ -473,16 +481,16 @@ function repairShortcuts(): void {
         const link = shell.readShortcutLink(file);
         const target = String(link.target ?? "");
         if (!target || !target.toLowerCase().startsWith(lowFolder)) continue;
-        if (name.toLowerCase() === "vault-tec manager.lnk" && target.toLowerCase() === lowExe) continue;
-        const next = join(menu, "Vault-Tec Manager.lnk");
+        if (name.toLowerCase() === "overseer.lnk" && target.toLowerCase() === lowExe) continue;
+        const next = join(menu, "Overseer.lnk");
         shell.writeShortcutLink(next, "create", {
           target: exe,
           cwd: folder,
           icon: exe,
           iconIndex: 0,
-          description: "Vault-Tec Manager",
+          description: "Overseer",
         });
-        if (name.toLowerCase() !== "vault-tec manager.lnk") rmSync(file, { force: true });
+        if (name.toLowerCase() !== "overseer.lnk") rmSync(file, { force: true });
       } catch {
         /* A link the app cannot read stays as it is. */
       }
@@ -508,7 +516,11 @@ function updateFeed(root: string): string {
 
 function readTools() {
   return {
-    vfs: hasTool(usvfsDll()) && hasTool(toolPath("VaultVfsHost.exe")),
+    vfs:
+      hasTool(usvfsDll("x64")) &&
+      hasTool(vfsHost("x64")) &&
+      hasTool(usvfsDll("x86")) &&
+      hasTool(vfsHost("x86")),
     sevenZip: hasTool(toolPath("7z.exe")) || hasTool(toolPath("7zr.exe")),
   };
 }
@@ -518,6 +530,7 @@ function pluginFiles(
   settings: ReturnType<typeof loadSettings>,
   mods: ModInfo[],
   known?: DataScan,
+  game: GameDef = gameById(settings.gameId || "fallout4"),
 ) {
   const scan = known ?? scanDataDir(settings.dataDir);
   const files = new Map<string, PluginFile>();
@@ -529,7 +542,7 @@ function pluginFiles(
       const key = plugin.toLowerCase();
       const existing = files.get(key);
       const path = join(content.root, plugin.replace(/\//g, "\\"));
-      if (existing && !isOfficial(plugin)) continue;
+      if (existing && !isOfficial(plugin, game)) continue;
       try {
         const stat = statSync(path);
         const header = readPluginHeader(path, { mtimeMs: stat.mtimeMs, sizeBytes: stat.size });
@@ -621,12 +634,16 @@ function loadRootProfile(fresh = false): {
 } {
   const root = appRoot();
   const settings = loadSettings(root);
+  const game = gameById(settings.gameId || "fallout4");
   const mods = scanMods(folders(root).mods, fresh);
   const scan = scanDataDir(settings.dataDir);
   const gameNames = scan.plugins
-    .filter((plugin) => isOfficial(plugin.name) || !mods.some((mod) => mod.plugins.includes(plugin.name)))
+    .filter(
+      (plugin) =>
+        isOfficial(plugin.name, game) || !mods.some((mod) => mod.plugins.includes(plugin.name)),
+    )
     .map((plugin) => plugin.name);
-  const base = orderPlugins(gameNames);
+  const base = orderPlugins(gameNames, game);
 
   const name = activeProfile(root);
   const profile = name ? loadProfile(root, name) : ensureProfile(root, base);
@@ -640,7 +657,8 @@ function buildState(fresh = false) {
   backfillTags(root);
   const { profile, mods, settings, scan } = loadRootProfile(fresh);
   const checks = checkSettings(settings);
-  const { files } = pluginFiles(settings, mods, scan);
+  const game = gameById(settings.gameId || "fallout4");
+  const { files } = pluginFiles(settings, mods, scan, game);
 
   const byName = new Map(mods.map((mod) => [mod.name, mod]));
   const owners = pluginOwners(mods);
@@ -660,7 +678,7 @@ function buildState(fresh = false) {
     usesDataFolder: false,
   };
   const conflictInfo = conflicts(overwriteFiles.length ? [...enabledMods, overwriteMod] : enabledMods);
-  const report = analyzeOrder(profile.plugins, files, scan.archives, { virtual: true });
+  const report = analyzeOrder(profile.plugins, files, scan.archives, { virtual: true, game });
 
   const downloadsDir = folders(root).downloads;
   const installs = loadInstalls(root);
@@ -676,7 +694,7 @@ function buildState(fresh = false) {
     return {
       name: entry.name,
       active: entry.active,
-      official: isOfficial(entry.name) || (!owner && Boolean(file)),
+      official: isOfficial(entry.name, game) || (!owner && Boolean(file)),
       locked: !owner,
       mod: owner,
       type: file?.type ?? pluginType(entry.name),
@@ -789,6 +807,17 @@ function buildState(fresh = false) {
     root,
     settings,
     checks,
+    game: {
+      id: game.id,
+      name: game.name,
+      theme: game.theme,
+      nexus: game.nexus,
+      exe: game.exe,
+      mainPlugin: game.mainPlugin,
+      loader: game.loader,
+      hasLight: game.hasLight,
+    },
+    games: GAMES.map((one) => ({ id: one.id, name: one.name, theme: one.theme })),
     tools: readTools(),
     profiles: listProfiles(root),
     profile: {
@@ -1198,15 +1227,33 @@ function registerHandlers(): void {
   handle("settings", (data) => {
     const root = appRoot();
     const current = loadSettings(root);
-    const gameDir = STR(data.gameDir).trim() || current.gameDir;
-    const sameGame = gameDir === current.gameDir;
+    const wantsGame = data.gameId === undefined ? current.gameId : STR(data.gameId).trim().toLowerCase();
+    const nextGame = isGameId(wantsGame) ? wantsGame : current.gameId;
+    const game = gameById(nextGame || "fallout4");
+    const gameChanged = nextGame !== current.gameId;
+    const typedDir = data.gameDir === undefined ? undefined : STR(data.gameDir).trim();
+    const gameDir = typedDir === undefined ? (gameChanged ? "" : current.gameDir) : typedDir;
+    let layout: Detection;
+    if (gameDir) {
+      layout = layoutFor(game, gameDir);
+    } else if (gameChanged || !current.gameDir) {
+      layout = detectGame(game.id);
+    } else {
+      layout = {
+        gameDir: current.gameDir,
+        dataDir: current.dataDir,
+        pluginsTxtDir: current.pluginsTxtDir,
+        myGamesDir: current.myGamesDir,
+        source: "",
+      };
+    }
     saveSettings(root, {
-      gameDir,
-      dataDir: sameGame ? current.dataDir : "",
-      pluginsTxtDir: current.pluginsTxtDir,
-      myGamesDir: current.myGamesDir,
-      updateFeed: current.updateFeed,
-      nexusApiKey: current.nexusApiKey,
+      gameId: nextGame,
+      gameDir: layout.gameDir,
+      dataDir: layout.dataDir,
+      pluginsTxtDir: layout.pluginsTxtDir,
+      myGamesDir: layout.myGamesDir,
+      themePreset: gameChanged && nextGame ? game.theme : current.themePreset,
       fomodAutoPick:
         data.fomodAutoPick === undefined ? current.fomodAutoPick : Boolean(data.fomodAutoPick),
     });
@@ -1226,14 +1273,14 @@ function registerHandlers(): void {
     const current = loadSettings(root);
     const next = saveSettings(
       root,
-      data.reset
-        ? {
-            scale: 100,
-            rowSize: "normal",
-            themePreset: "overseer",
-            customLight: { ...OVERSEER_LIGHT },
-            customDark: { ...OVERSEER_DARK },
-          }
+                data.reset
+            ? {
+                scale: 100,
+                rowSize: "normal",
+                themePreset: themeForGame(current.gameId),
+                customLight: { ...VAULT_TEC_LIGHT },
+                customDark: { ...VAULT_TEC_DARK },
+              }
         : {
             scale: data.scale === undefined ? current.scale : Number(data.scale),
             rowSize: data.rowSize === undefined ? current.rowSize : STR(data.rowSize),
@@ -1244,6 +1291,110 @@ function registerHandlers(): void {
     );
     win?.webContents.setZoomFactor(zoomFactor(next.scale));
     return buildState();
+  });
+
+  // First start: choose a game and check its folder before the app opens.
+  const setupPayload = () => {
+    const root = appRoot();
+    const settings = loadSettings(root);
+    const game = gameById(settings.gameId || "fallout4");
+    const checks = checkSettings(settings);
+    return {
+      settings: {
+        gameId: settings.gameId,
+        theme: settings.theme,
+        themePreset: settings.themePreset,
+      },
+      games: GAMES.map((one) => ({
+        id: one.id,
+        name: one.name,
+        theme: one.theme,
+        found: Boolean(settings.gameId === one.id ? settings.gameDir : detectGame(one.id).gameDir),
+      })),
+      game: {
+        id: game.id,
+        name: game.name,
+        theme: game.theme,
+        exe: game.exe,
+        mainPlugin: game.mainPlugin,
+      },
+      folder: {
+        gameDir: settings.gameDir,
+        dataDir: settings.dataDir,
+        pluginsTxtDir: settings.pluginsTxtDir,
+      },
+      checks,
+      ready: Boolean(settings.gameId) && checks.ok,
+    };
+  };
+
+  handle("setup:state", () => setupPayload());
+
+  handle("setup:pick", (data) => {
+    const root = appRoot();
+    const current = loadSettings(root);
+    const gameId = STR(data.gameId).trim().toLowerCase();
+    if (!isGameId(gameId)) throw new Error("Pick a game first.");
+    const game = gameById(gameId);
+    const found = detectGame(game.id);
+    saveSettings(root, {
+      gameId: game.id,
+      themePreset: game.theme,
+      gameDir: found.gameDir,
+      dataDir: found.dataDir,
+      pluginsTxtDir: found.pluginsTxtDir,
+      myGamesDir: found.myGamesDir,
+      theme:
+        data.theme === undefined
+          ? current.theme
+          : STR(data.theme) === "dark"
+            ? "dark"
+            : "light",
+    });
+    return setupPayload();
+  });
+
+  handle("setup:mode", (data) => {
+    saveSettings(appRoot(), { theme: STR(data.mode) === "dark" ? "dark" : "light" });
+    return setupPayload();
+  });
+
+  handle("setup:folder", (data) => {
+    const root = appRoot();
+    const current = loadSettings(root);
+    const game = gameById(current.gameId || "fallout4");
+    const picked = STR(data.gameDir).trim();
+    if (!picked) throw new Error("Pick the game folder first.");
+    if (!existsSync(picked)) throw new Error("That folder is not there.");
+    saveSettings(root, layoutFor(game, picked));
+    return setupPayload();
+  });
+
+  handle("setup:finish", () => {
+    const root = appRoot();
+    const current = loadSettings(root);
+    const checks = checkSettings(current);
+    if (!current.gameId) throw new Error("Pick a game first.");
+    if (!checks.ok) throw new Error(checks.game.ok ? checks.data.message : checks.game.message);
+    saveSettings(root, { setupDone: true });
+    if (setupWin && !setupWin.isDestroyed()) {
+      const closing = setupWin;
+      setupWin = null;
+      if (!win) {
+        openSplash();
+        createWindow();
+      }
+      closing.close();
+    } else if (!win) {
+      openSplash();
+      createWindow();
+    }
+    return { ok: true };
+  });
+
+  handle("setup:close", () => {
+    setTimeout(() => setupWin?.close(), 60);
+    return { ok: true };
   });
 
   handle("nexus:check", async (data) => {
@@ -1341,7 +1492,12 @@ function registerHandlers(): void {
     setTag(root, name, off ? { noUpdate: true } : { noUpdate: false });
     if (!off) {
       // Turning the check back on asks Nexus straight away, so the tag gets its colour.
-      await resolveVersions(root, loadSettings(root).nexusApiKey, { force: true, names: [name] });
+      await resolveVersions(
+        root,
+        loadSettings(root).nexusApiKey,
+        gameById(loadSettings(root).gameId || "fallout4").nexus,
+        { force: true, names: [name] },
+      );
     }
     return buildState();
   });
@@ -1489,9 +1645,11 @@ function registerHandlers(): void {
   handle("tags:refresh", async () => {
     const root = appRoot();
     backfillTags(root);
-    const key = loadSettings(root).nexusApiKey;
-    await resolveTags(root, key);
-    await resolveVersions(root, key, { force: true });
+    const settings = loadSettings(root);
+    const domain = gameById(settings.gameId || "fallout4").nexus;
+    const key = settings.nexusApiKey;
+    await resolveTags(root, key, domain);
+    await resolveVersions(root, key, domain, { force: true });
     return buildState();
   });
 
@@ -1684,12 +1842,13 @@ function registerHandlers(): void {
   handle("plugins:move", (data) => {
     const name = STR(data.name);
     const delta = Number(data.delta ?? 0);
-    return saveAndBuild((profile) => {
+    return saveAndBuild((profile, mods, root) => {
+      const game = gameById(loadSettings(root).gameId || "fallout4");
       const index = profile.plugins.findIndex((entry) => entry.name === name);
       const next = index + delta;
       if (index < 0 || next < 0 || next >= profile.plugins.length) return;
-      if (isOfficial(name) || isOfficial(profile.plugins[next].name)) {
-        if (isOfficial(name) !== isOfficial(profile.plugins[next].name)) return;
+      if (isOfficial(name, game) || isOfficial(profile.plugins[next].name, game)) {
+        if (isOfficial(name, game) !== isOfficial(profile.plugins[next].name, game)) return;
       }
       const [entry] = profile.plugins.splice(index, 1);
       profile.plugins.splice(next, 0, entry);
@@ -1715,12 +1874,13 @@ function registerHandlers(): void {
   handle("plugins:loot", async () => {
     const root = appRoot();
     const { profile, mods, settings, scan } = loadRootProfile();
+    const activeGame = gameById(settings.gameId || "fallout4");
     const before = profile.plugins.map((entry) => entry.name).join("\n");
 
     let order: OrderEntry[] | null = null;
     let note = "";
     try {
-      const result = await sortWithRules(root, profile.plugins);
+      const result = await sortWithRules(root, profile.plugins, activeGame);
       order = result.order;
       note = result.note;
     } catch (error) {
@@ -1729,9 +1889,9 @@ function registerHandlers(): void {
 
     // No masterlist: keep the order valid by putting the masters first.
     if (!order) {
-      const { files } = pluginFiles(settings, mods, scan);
-      const game = profile.plugins.filter((entry) => isOfficial(entry.name));
-      const rest = profile.plugins.filter((entry) => !isOfficial(entry.name));
+      const { files } = pluginFiles(settings, mods, scan, activeGame);
+      const game = profile.plugins.filter((entry) => isOfficial(entry.name, activeGame));
+      const rest = profile.plugins.filter((entry) => !isOfficial(entry.name, activeGame));
       order = [...sortByMasters(game, files), ...sortByMasters(rest, files)];
       note = `${note} The Built-In Sort Ran Instead.`.trim();
     }
@@ -1774,6 +1934,7 @@ function registerHandlers(): void {
       settings,
       mods,
       apiKey: settings.nexusApiKey,
+      gameId: settings.gameId,
       onStatus: (text) => win?.webContents.send("launch:status", { text }),
     });
 
@@ -1797,7 +1958,7 @@ function registerHandlers(): void {
       .map((entry) => mods.find((mod) => mod.name === entry.name))
       .filter((mod): mod is ModInfo => Boolean(mod));
 
-    // Files that belong beside Fallout4.exe go in for this run and come out again.
+    // Files that belong beside the game program go in for this run and come out again.
     const rootCopies = placeRootFiles(enabledMods, settings.gameDir);
 
     const { child, result } = startVfs({
@@ -1805,6 +1966,7 @@ function registerHandlers(): void {
       settings,
       plugins: profile.plugins,
       enabledMods,
+      game: gameById(settings.gameId || "fallout4"),
       executable: f4se.loader,
     });
     running = { pid: result.pid };
@@ -1863,11 +2025,15 @@ function registerHandlers(): void {
 
   handle("dialog:pickFolder", async (data) => {
     const current = STR(data.current);
-    const result = await dialog.showOpenDialog(win ?? undefined!, {
+    const options: Electron.OpenDialogOptions = {
       title: STR(data.title) || "Pick a folder",
       properties: ["openDirectory", "createDirectory"],
       defaultPath: current && existsSync(current) ? current : undefined,
-    });
+    };
+    const parent = win ?? setupWin;
+    const result = parent
+      ? await dialog.showOpenDialog(parent, options)
+      : await dialog.showOpenDialog(options);
     return result.canceled ? "" : (result.filePaths[0] ?? "");
   });
 
@@ -1939,17 +2105,56 @@ function registerHandlers(): void {
   });
 }
 
+const THEME_BACKGROUNDS: Record<string, { light: string; dark: string }> = {
+  "vault-tec": { light: "#e8eff6", dark: "#080f08" },
+  nordic: { light: "#edf0f3", dark: "#11151a" },
+  imperial: { light: "#f2e8d4", dark: "#1c1712" },
+  constellation: { light: "#f0eee7", dark: "#151d23" },
+  custom: { light: "#e8eff6", dark: "#080f08" },
+};
+
+/** The window colour behind the page, so a resize never shows a white flash. */
+function backgroundFor(settings: Settings): string {
+  const dark = settings.theme === "dark";
+  if (settings.themePreset === "custom") {
+    const p = dark ? settings.customDark : settings.customLight;
+    const hex = String(p?.background ?? "");
+    return /^#[0-9a-f]{6}$/i.test(hex) ? hex : dark ? "#080f08" : "#e8eff6";
+  }
+  const table = THEME_BACKGROUNDS[settings.themePreset];
+  return table ? (dark ? table.dark : table.light) : dark ? "#080f08" : "#e8eff6";
+}
+
+/** The saved look as URL values for the start window. */
+function splashSearch(): string {
+  const settings = loadSettings(appRoot());
+  const valid = ["vault-tec", "nordic", "imperial", "constellation", "custom"];
+  const themePreset = valid.includes(settings.themePreset)
+    ? settings.themePreset
+    : themeForGame(settings.gameId || "fallout4");
+  const mode = settings.theme === "dark" ? "dark" : "light";
+  const params = new URLSearchParams({ theme: themePreset, mode });
+  if (themePreset === "custom") {
+    const p = mode === "dark" ? settings.customDark : settings.customLight;
+    params.set(
+      "c",
+      [p.background, p.surface, p.elevated, p.accent, p.text, p.mutedText, p.border].join(","),
+    );
+  }
+  return params.toString();
+}
+
 function createWindow(show = true): BrowserWindow {
   const start = startBounds();
   win = new BrowserWindow({
     ...start.place,
     minWidth: 980,
     minHeight: 620,
-    backgroundColor: loadSettings(appRoot()).theme === "dark" ? "#101512" : "#f1f5f2",
+    backgroundColor: backgroundFor(loadSettings(appRoot())),
     autoHideMenuBar: true,
     frame: false,
     show: false,
-    title: "Vault-Tec Manager",
+    title: "Overseer",
     webPreferences: {
       preload: join(app.getAppPath(), "build", "preload.js"),
       contextIsolation: true,
@@ -2023,9 +2228,9 @@ function openSplash(): void {
     fullscreenable: false,
     center: true,
     alwaysOnTop: true,
-    backgroundColor: "#101512",
+    backgroundColor: backgroundFor(loadSettings(appRoot())),
     show: false,
-    title: "Vault-Tec Manager",
+    title: "Overseer",
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -2041,11 +2246,47 @@ function openSplash(): void {
   startSplash.on("closed", () => {
     if (splash === startSplash) splash = null;
   });
-  void startSplash.loadFile(join(app.getAppPath(), "public", "splash.html"));
+  void startSplash.loadFile(join(app.getAppPath(), "public", "splash.html"), {
+    search: splashSearch(),
+  });
   // A page that never loads must not keep the splash on the screen.
   setTimeout(() => {
     if (splash === startSplash && !startSplash.isDestroyed()) startSplash.close();
   }, 15000);
+}
+
+// The first start: a clean window like the splash that picks the game and theme.
+function openSetup(): void {
+  if (setupWin && !setupWin.isDestroyed()) {
+    setupWin.focus();
+    return;
+  }
+  setupWin = new BrowserWindow({
+    width: 780,
+    height: 660,
+    frame: false,
+    resizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    center: true,
+    backgroundColor: backgroundFor(loadSettings(appRoot())),
+    show: false,
+    title: "Overseer Setup",
+    webPreferences: {
+      preload: join(app.getAppPath(), "build", "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  });
+  const current = setupWin;
+  current.once("ready-to-show", () => {
+    if (setupWin === current && !current.isDestroyed()) current.show();
+  });
+  current.on("closed", () => {
+    if (setupWin === current) setupWin = null;
+  });
+  void current.loadFile(join(app.getAppPath(), "public", "setup.html"));
 }
 
 // The API key page belongs in the user own browser, where the login already is.
@@ -2127,6 +2368,9 @@ app.whenReady().then(async () => {
           version: state.version,
           root: state.root,
           game: state.settings.gameDir,
+          gameId: state.game.id,
+          theme: state.settings.themePreset,
+          setupDone: state.settings.setupDone,
           profile: state.profile.name,
           mods: state.profile.mods.length,
           plugins: state.profile.plugins.length,
@@ -2492,6 +2736,7 @@ app.whenReady().then(async () => {
       console.log("drop probe failed:", (error as Error).message);
     }
 
+
     try {
       saveWindowState();
       console.log("window state =>", readFileSync(windowStateFile(), "utf8"));
@@ -2504,15 +2749,20 @@ app.whenReady().then(async () => {
   }
 
   registerHandlers();
-  openSplash();
-  createWindow();
   if (!smoke) registerProtocol();
+  if (loadSettings(appRoot()).setupDone) {
+    openSplash();
+    createWindow();
+  } else {
+    openSetup();
+  }
 
   // Ask Nexus which mods have a newer version. The list updates when the answer is in.
   if (!smoke) {
     setTimeout(() => {
       const root = appRoot();
-      void resolveVersions(root, loadSettings(root).nexusApiKey)
+      const settings = loadSettings(root);
+      void resolveVersions(root, settings.nexusApiKey, gameById(settings.gameId || "fallout4").nexus)
         .then((result) => {
           if (result.changed) win?.webContents.send("state:changed", {});
         })

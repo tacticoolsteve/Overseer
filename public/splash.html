@@ -2,28 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Vault-Tec Manager</title>
+    <title>Overseer</title>
+    <link rel="stylesheet" href="style.css" />
     <style>
-      :root {
-        --background: #101512;
-        --surface: #19221d;
-        --elevated: #243129;
-        --accent: #82dba0;
-        --text: #e4eae6;
-        --muted: #a0b0a5;
-        --border: #304239;
-      }
-
-      * {
-        box-sizing: border-box;
-      }
-
       html,
       body {
         height: 100%;
         margin: 0;
         overflow: hidden;
-        background: var(--background);
+        background: var(--bg);
         font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
         color: var(--text);
         user-select: none;
@@ -39,58 +26,87 @@
         height: 100%;
         gap: 0;
         padding-bottom: 18px;
-        border: 1px solid var(--border);
+        border: 1px solid var(--line);
         background:
-          radial-gradient(120% 85% at 50% 0%, #1a2820 0%, var(--background) 56%, #0a0f0c 100%);
+          radial-gradient(110% 80% at 50% 0%, var(--tint-12) 0%, transparent 62%),
+          linear-gradient(160deg, var(--bg), var(--bg-deep));
         overflow: hidden;
       }
 
-      /* A thin accent line along the top edge, like the title bar line. */
+      /* A thin stripe in the colours of the logo along the top edge. */
       .splash::before {
         content: "";
         position: absolute;
         left: 0;
         right: 0;
         top: 0;
-        height: 2px;
-        background: linear-gradient(90deg, transparent, var(--accent) 30%, var(--accent) 70%, transparent);
-        opacity: 0.85;
+        height: 3px;
+        background: linear-gradient(90deg, var(--logo-top), var(--logo-mid) 50%, var(--logo-bot));
+        opacity: 0.95;
+      }
+
+      html[data-theme="constellation"] .splash::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 4px;
+        background: linear-gradient(
+          90deg,
+          #ac413b 0 25%,
+          #d9793d 25% 50%,
+          #d9b55d 50% 75%,
+          #497d9d 75% 100%
+        );
       }
 
       .glow {
         position: absolute;
         left: 50%;
         top: 42%;
-        width: 300px;
-        height: 220px;
-        margin: -110px 0 0 -150px;
-        background: radial-gradient(closest-side, rgba(130, 219, 160, 0.16), transparent);
+        width: 320px;
+        height: 230px;
+        margin: -115px 0 0 -160px;
+        background: radial-gradient(closest-side, var(--logo-glow), transparent);
         pointer-events: none;
       }
 
       .logo {
         position: relative;
-        width: 82px;
-        height: 82px;
+        width: 84px;
+        height: 84px;
         margin-bottom: 16px;
-        color: var(--accent);
-        fill: currentColor;
+        fill: none;
         stroke: none;
-        filter: drop-shadow(0 0 18px rgba(130, 219, 160, 0.38));
+        filter: drop-shadow(0 0 18px var(--logo-glow));
         animation: mark-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
       }
 
       .logo path {
-        fill: currentColor;
         stroke: none;
+      }
+
+      .logo .brand-top {
+        fill: var(--logo-top);
+      }
+
+      .logo .brand-mid {
+        fill: var(--logo-mid);
+      }
+
+      .logo .brand-bot {
+        fill: var(--logo-bot);
       }
 
       .name {
         position: relative;
+        flex: 0 0 auto;
         margin: 0;
-        font-size: 17px;
+        overflow: visible;
+        font-size: 20px;
         font-weight: 800;
-        letter-spacing: 4.2px;
+        letter-spacing: 5px;
         text-transform: uppercase;
         color: var(--text);
         animation: rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.12s both;
@@ -98,10 +114,10 @@
 
       .line {
         position: relative;
-        width: 132px;
+        width: 150px;
         height: 1px;
-        margin: 10px 0 9px;
-        background: linear-gradient(90deg, transparent, var(--border), transparent);
+        margin: 11px 0 10px;
+        background: linear-gradient(90deg, transparent, var(--line), transparent);
         animation: rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
       }
 
@@ -139,7 +155,8 @@
       .track {
         height: 4px;
         border-radius: 999px;
-        background: var(--elevated);
+        background: var(--panel-3);
+        border: 1px solid var(--line);
         overflow: hidden;
       }
 
@@ -148,8 +165,8 @@
         width: 0;
         height: 100%;
         border-radius: 999px;
-        background: linear-gradient(90deg, #4fae76, var(--accent));
-        box-shadow: 0 0 10px rgba(130, 219, 160, 0.55);
+        background: linear-gradient(90deg, var(--primary-line), var(--primary-bg));
+        box-shadow: 0 0 10px var(--primary-glow);
         transition: width 0.14s linear;
       }
 
@@ -194,12 +211,13 @@
     <div class="splash">
       <div class="glow"></div>
       <svg class="logo" viewBox="0 0 100 100" aria-hidden="true">
-        <path d="M50 6 93 31 50 56 7 31Z M50 19 29 31 50 43 71 31Z" fill-rule="evenodd" />
-        <path d="M7 43 50 68 93 43V56L50 81 7 56ZM7 64 50 89 93 64V77L50 102 7 77Z" transform="translate(0 -3) scale(1 .95)" />
+        <path class="brand-top" d="M50 6 93 31 50 56 7 31Z M50 19 29 31 50 43 71 31Z" fill-rule="evenodd" />
+        <path class="brand-mid" d="M7 43 50 68 93 43V56L50 81 7 56Z" transform="translate(0 -3) scale(1 .95)" />
+        <path class="brand-bot" d="M7 64 50 89 93 64V77L50 102 7 77Z" transform="translate(0 -3) scale(1 .95)" />
       </svg>
-      <h1 class="name">Vault-Tec Manager</h1>
+      <h1 class="name">Overseer</h1>
       <div class="line"></div>
-      <div class="tagline">Prepared For The Future</div>
+      <div class="tagline">Complete Control Over Your Game</div>
       <div class="load">
         <div class="load-label">
           <span>Loading</span>
@@ -208,6 +226,28 @@
         <div class="track"><i id="fill"></i></div>
       </div>
     </div>
+    <script src="look.js"></script>
+    <script>
+      const Look = window.OverseerLook;
+      const params = new URLSearchParams(location.search);
+      const wanted = params.get("theme") || "";
+      const preset = Look.PRESETS.includes(wanted) ? wanted : "vault-tec";
+      const mode = params.get("mode") === "dark" ? "dark" : "light";
+      let customLight;
+      let customDark;
+      if (preset === "custom") {
+        const parts = String(params.get("c") || "")
+          .split(",")
+          .map((one) => one.trim().toLowerCase());
+        const palette = {};
+        Look.PALETTE_KEYS.forEach((one, at) => {
+          if (Look.isHex(parts[at])) palette[one.key] = parts[at];
+        });
+        if (mode === "dark") customDark = palette;
+        else customLight = palette;
+      }
+      Look.paint({ preset, mode, customLight, customDark });
+    </script>
     <script>
       const fill = document.getElementById("fill");
       const pct = document.getElementById("pct");

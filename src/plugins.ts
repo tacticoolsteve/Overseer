@@ -8,6 +8,8 @@ import {
   statSync,
 } from "node:fs";
 import { join } from "node:path";
+import { gameById, type GameDef } from "./games";
+import { isOfficial } from "./gamefiles";
 
 const TAG_TES4 = 0x34534554; // "TES4"
 const TAG_MAST = 0x5453414d; // "MAST"
@@ -274,22 +276,14 @@ export function scanDataDir(dir: string): DataScan {
   return { dir, exists: true, plugins, archives: { main, textures } };
 }
 
-function isOfficial(name: string): boolean {
-  const lower = name.toLowerCase();
-  return (
-    lower === "fallout4.esm" ||
-    /^dlc[a-z0-9_]*\.es[ml]$/.test(lower) ||
-    /^cc[a-z0-9_-]*\.es[mlp]$/.test(lower)
-  );
-}
-
 /** Check the order and the Data folder, and report problems. */
 export function analyzeOrder(
   order: OrderEntry[],
   files: Map<string, PluginFile>,
   archives: { main: string[]; textures: string[] },
-  options: { virtual?: boolean } = {},
+  options: { virtual?: boolean; game?: GameDef } = {},
 ): Report {
+  const game = options.game ?? gameById("fallout4");
   const problems: Problem[] = [];
   const position = new Map<string, number>();
   order.forEach((entry, index) => position.set(entry.name.toLowerCase(), index));
@@ -311,25 +305,25 @@ export function analyzeOrder(
     }
   }
 
-  const fallout = "fallout4.esm";
-  const falloutEntry = order[position.get(fallout) ?? -1];
-  if (!falloutEntry) {
-    problems.push({ level: "error", message: "Fallout4.esm is not in your plugin list." });
-  } else if (!falloutEntry.active) {
-    problems.push({ level: "error", message: "Fallout4.esm is not active.", plugin: falloutEntry.name });
-  } else if ((position.get(fallout) ?? 0) > 0) {
+  const mainKey = game.mainPlugin.toLowerCase();
+  const mainEntry = order[position.get(mainKey) ?? -1];
+  if (!mainEntry) {
+    problems.push({ level: "error", message: `${game.mainPlugin} is not in your plugin list.` });
+  } else if (!mainEntry.active) {
+    problems.push({ level: "error", message: `${game.mainPlugin} is not active.`, plugin: mainEntry.name });
+  } else if ((position.get(mainKey) ?? 0) > 0) {
     problems.push({
       level: "error",
-      message: "Fallout4.esm must load first, before every other plugin.",
-      plugin: falloutEntry.name,
+      message: `${game.mainPlugin} must load first, before every other plugin.`,
+      plugin: mainEntry.name,
     });
   }
 
   // Non-official plugins above the first official plugin.
-  const firstOfficial = order.findIndex((entry) => isOfficial(entry.name));
+  const firstOfficial = order.findIndex((entry) => isOfficial(entry.name, game));
   if (firstOfficial > 0) {
     for (const entry of order.slice(0, firstOfficial)) {
-      if (!isOfficial(entry.name)) {
+      if (!isOfficial(entry.name, game)) {
         problems.push({
           level: "error",
           message: `${entry.name} loads before the official game files. Move it below them.`,
@@ -385,25 +379,25 @@ export function analyzeOrder(
   }).length;
   const activeLight = active.filter((entry) => fileOf(entry.name)?.light).length;
 
-  if (activeFull > FULL_LIMIT) {
+  if (activeFull > game.fullLimit) {
     problems.push({
       level: "error",
-      message: `${activeFull} full plugins active. The game loads at most ${FULL_LIMIT}.`,
+      message: `${activeFull} full plugins active. The game loads at most ${game.fullLimit}.`,
     });
   }
-  if (activeLight > LIGHT_LIMIT) {
+  if (game.hasLight && activeLight > game.lightLimit) {
     problems.push({
       level: "error",
-      message: `${activeLight} light plugins active. The game loads at most ${LIGHT_LIMIT}.`,
+      message: `${activeLight} light plugins active. The game loads at most ${game.lightLimit}.`,
     });
   }
-  if (archives.main.length > ARCHIVE_MAIN_LIMIT) {
+  if (game.hasLight && archives.main.length > ARCHIVE_MAIN_LIMIT) {
     problems.push({
       level: "warn",
       message: `${archives.main.length} main BA2 archives. Older builds load at most ${ARCHIVE_MAIN_LIMIT}; newer builds allow more.`,
     });
   }
-  if (archives.textures.length > ARCHIVE_TEXTURE_LIMIT) {
+  if (game.hasLight && archives.textures.length > ARCHIVE_TEXTURE_LIMIT) {
     problems.push({
       level: "warn",
       message: `${archives.textures.length} texture BA2 archives. Older builds load at most ${ARCHIVE_TEXTURE_LIMIT}.`,
@@ -420,8 +414,8 @@ export function analyzeOrder(
     activeFull,
     activeLight,
     dataPlugins: files.size,
-    fullLimit: FULL_LIMIT,
-    lightLimit: LIGHT_LIMIT,
+    fullLimit: game.fullLimit,
+    lightLimit: game.lightLimit,
     archiveMain: archives.main.length,
     archiveTextures: archives.textures.length,
     archiveMainLimit: ARCHIVE_MAIN_LIMIT,

@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { execSync } from "node:child_process";
 
 const ROOT = resolve(import.meta.dir, "..");
-const REPO = "tacticoolsteve/vault-tec-manager";
+const REPO = "tacticoolsteve/Overseer";
 const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 const version = String(pkg.version);
 
@@ -23,9 +23,9 @@ if (!token) {
   process.exit(1);
 }
 
-const zip = join(ROOT, "dist", "update", `Vault-Tec-Manager-${version}.zip`);
+const zip = join(ROOT, "dist", "update", `Overseer-${version}.zip`);
 const manifest = join(ROOT, "dist", "update", "latest.json");
-const setup = join(ROOT, "dist", `Vault-Tec-Manager-${version}-Setup.exe`);
+const setup = join(ROOT, "dist", `Overseer-${version}-Setup.exe`);
 
 const missing = [zip, manifest, setup].filter((one) => !existsSync(one));
 if (missing.length) {
@@ -51,7 +51,7 @@ const created = await fetch(`https://api.github.com/repos/${REPO}/releases`, {
   headers: { ...headers, "Content-Type": "application/json" },
   body: JSON.stringify({
     tag_name: `v${version}`,
-    name: `Vault-Tec Manager ${version}`,
+    name: `Overseer ${version}`,
     body: section,
     draft: false,
     prerelease: false,

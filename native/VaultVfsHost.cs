@@ -1,13 +1,15 @@
-// Vault Manager VFS host.
-// Loads usvfs_x64.dll, builds the virtual Data folder for one profile and starts
-// a program inside it. The host stays alive while the program runs.
+// Overseer VFS host.
+// Loads usvfs_x64.dll or usvfs_x86.dll, builds the virtual Data folder for one
+// profile and starts a program inside it. The host stays alive while the
+// program runs.
 //
 // Config file (one setting per line):
-//   instance=VaultManager
+//   instance=Overseer
 //   dll=C:\path\usvfs_x64.dll
 //   executable=C:\path\game.exe
 //   arguments=-something
 //   cwd=C:\path
+//   process=Fallout4
 //   log=C:\path\host.log
 //   map=<source folder>|<Data folder>|1     (1 = writes go to the source folder)
 using System;
@@ -120,13 +122,14 @@ internal static class VaultVfsHost
         }
     }
 
-    /** Fallback: wait for a Fallout 4 process that started with this launch. */
-    private static void WaitForGameByName(DateTime startedAt)
+    /** Fallback: wait for a game process that started with this launch. */
+    private static void WaitForGameByName(string name, DateTime startedAt)
     {
+        if (string.IsNullOrEmpty(name)) return;
         while (true)
         {
             bool alive = false;
-            foreach (Process game in Process.GetProcessesByName("Fallout4"))
+            foreach (Process game in Process.GetProcessesByName(name))
             {
                 try
                 {
@@ -146,31 +149,37 @@ internal static class VaultVfsHost
         }
     }
 
-    [DllImport("usvfs_x64.dll", CharSet = CharSet.Ansi, CallingConvention = CallingConvention.Winapi)]
+#if X86
+    private const string Usvfs = "usvfs_x86.dll";
+#else
+    private const string Usvfs = "usvfs_x64.dll";
+#endif
+
+    [DllImport(Usvfs, CharSet = CharSet.Ansi, CallingConvention = CallingConvention.Winapi)]
     private static extern IntPtr usvfsCreateParameters();
 
-    [DllImport("usvfs_x64.dll", CharSet = CharSet.Ansi, CallingConvention = CallingConvention.Winapi)]
+    [DllImport(Usvfs, CharSet = CharSet.Ansi, CallingConvention = CallingConvention.Winapi)]
     private static extern void usvfsSetInstanceName(IntPtr parameters, string name);
 
-    [DllImport("usvfs_x64.dll", CallingConvention = CallingConvention.Winapi)]
+    [DllImport(Usvfs, CallingConvention = CallingConvention.Winapi)]
     private static extern bool usvfsCreateVFS(IntPtr parameters);
 
-    [DllImport("usvfs_x64.dll", CallingConvention = CallingConvention.Winapi)]
+    [DllImport(Usvfs, CallingConvention = CallingConvention.Winapi)]
     private static extern void usvfsFreeParameters(IntPtr parameters);
 
-    [DllImport("usvfs_x64.dll", CallingConvention = CallingConvention.Winapi)]
+    [DllImport(Usvfs, CallingConvention = CallingConvention.Winapi)]
     private static extern void usvfsClearVirtualMappings();
 
-    [DllImport("usvfs_x64.dll", CallingConvention = CallingConvention.Winapi)]
+    [DllImport(Usvfs, CallingConvention = CallingConvention.Winapi)]
     private static extern void usvfsDisconnectVFS();
 
-    [DllImport("usvfs_x64.dll", CharSet = CharSet.Unicode, CallingConvention = CallingConvention.Winapi)]
+    [DllImport(Usvfs, CharSet = CharSet.Unicode, CallingConvention = CallingConvention.Winapi)]
     private static extern bool usvfsVirtualLinkDirectoryStatic(string source, string destination, uint flags);
 
-    [DllImport("usvfs_x64.dll", CharSet = CharSet.Unicode, CallingConvention = CallingConvention.Winapi)]
+    [DllImport(Usvfs, CharSet = CharSet.Unicode, CallingConvention = CallingConvention.Winapi)]
     private static extern bool usvfsVirtualLinkFile(string source, string destination, uint flags);
 
-    [DllImport("usvfs_x64.dll", CharSet = CharSet.Unicode, CallingConvention = CallingConvention.Winapi, SetLastError = true)]
+    [DllImport(Usvfs, CharSet = CharSet.Unicode, CallingConvention = CallingConvention.Winapi, SetLastError = true)]
     private static extern bool usvfsCreateProcessHooked(
         string applicationName,
         StringBuilder commandLine,
@@ -256,7 +265,8 @@ internal static class VaultVfsHost
             return 5;
         }
 
-        var instance = config.ContainsKey("instance") ? config["instance"] : "VaultManager";
+        var instance = config.ContainsKey("instance") ? config["instance"] : "Overseer";
+        var processName = config.ContainsKey("process") ? config["process"] : "";
         var arguments = config.ContainsKey("arguments") ? config["arguments"] : "";
         var workingDirectory = config.ContainsKey("cwd") && Directory.Exists(config["cwd"])
             ? config["cwd"]
@@ -341,7 +351,7 @@ internal static class VaultVfsHost
                 return 7;
             }
 
-            // A loader such as f4se_loader.exe starts Fallout4.exe and then exits.
+            // A loader such as f4se_loader.exe starts the game and then exits.
             // The job keeps the whole process tree, so the host stays alive until
             // the game itself ends and the VFS stays up for the whole session.
             IntPtr job = CreateJobObject(IntPtr.Zero, null);
@@ -374,7 +384,7 @@ internal static class VaultVfsHost
             }
             else
             {
-                WaitForGameByName(launchedAt);
+                WaitForGameByName(processName, launchedAt);
                 Log("fallback game wait done");
             }
 

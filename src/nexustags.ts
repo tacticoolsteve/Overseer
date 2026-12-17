@@ -3,9 +3,18 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { folders } from "./instance";
 
-const API = "https://api.nexusmods.com/v1/games/fallout4";
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 const VERSION_AGE = 6 * 60 * 60 * 1000;
+
+function apiBase(game: string): string {
+  return `https://api.nexusmods.com/v1/games/${encodeURIComponent(game || "fallout4")}`;
+}
+
+/** Cache names stay the same for Fallout 4, so old caches still count. */
+function cacheFileFor(root: string, base: string, game: string): string {
+  const name = game === "fallout4" ? `${base}.json` : `${base}-${game}.json`;
+  return dataFile(root, name);
+}
 
 export type ModTag = {
   /** The Nexus Mods page number, for example 4598. */
@@ -101,15 +110,15 @@ async function apiJson<T>(url: string, key: string): Promise<T> {
 }
 
 /** Category id → name. Cached for a week, because the list changes seldom. */
-async function categoryNames(root: string, key: string): Promise<Record<string, string>> {
-  const file = dataFile(root, "nexus-categories.json");
+async function categoryNames(root: string, key: string, game: string): Promise<Record<string, string>> {
+  const file = cacheFileFor(root, "nexus-categories", game);
   const cache = readJson<{ at: number; names: Record<string, string> }>(file, { at: 0, names: {} });
   if (cache.at && Date.now() - cache.at < WEEK && Object.keys(cache.names ?? {}).length) {
     return cache.names;
   }
 
   const body = await apiJson<{ categories?: { category_id?: number; name?: string }[] }>(
-    `${API}.json`,
+    `${apiBase(game)}.json`,
     key,
   );
   const names: Record<string, string> = {};
@@ -129,10 +138,12 @@ async function categoryNames(root: string, key: string): Promise<Record<string, 
 export async function resolveTags(
   root: string,
   apiKey: string,
+  game = "fallout4",
   limit = 40,
 ): Promise<{ changed: boolean; error?: string }> {
   const key = String(apiKey ?? "").trim();
   if (!key) return { changed: false };
+  const domain = String(game || "fallout4").toLowerCase();
 
   const tags = loadTags(root);
   const pending = Object.entries(tags)
@@ -140,7 +151,7 @@ export async function resolveTags(
     .slice(0, limit);
   if (!pending.length) return { changed: false };
 
-  const cacheFile = dataFile(root, "nexus-mods.json");
+  const cacheFile = cacheFileFor(root, "nexus-mods", domain);
   const cache = readJson<Record<string, { category: string; version: string; at: number }>>(
     cacheFile,
     {},
@@ -148,7 +159,7 @@ export async function resolveTags(
 
   let names: Record<string, string>;
   try {
-    names = await categoryNames(root, key);
+    names = await categoryNames(root, key, domain);
   } catch (error) {
     return { changed: false, error: (error as Error).message };
   }
@@ -160,7 +171,7 @@ export async function resolveTags(
     let category = String(cache[id]?.category ?? "").trim();
     if (!category) {
       try {
-        const info = await apiJson<{ category_id?: number }>(`${API}/mods/${id}.json`, key);
+        const info = await apiJson<{ category_id?: number }>(`${apiBase(domain)}/mods/${id}.json`, key);
         category = names[String(info.category_id ?? "")] ?? "";
       } catch (error) {
         const message = (error as Error).message;
@@ -196,10 +207,12 @@ export async function resolveTags(
 export async function resolveVersions(
   root: string,
   apiKey: string,
+  game = "fallout4",
   options: { force?: boolean; limit?: number; names?: string[] } = {},
 ): Promise<{ changed: boolean; error?: string }> {
   const key = String(apiKey ?? "").trim();
   if (!key) return { changed: false };
+  const domain = String(game || "fallout4").toLowerCase();
 
   const only = options.names ? new Set(options.names.map((name) => String(name))) : null;
   const tags = loadTags(root);
@@ -208,7 +221,7 @@ export async function resolveVersions(
     .slice(0, options.limit ?? 80);
   if (!pending.length) return { changed: false };
 
-  const cacheFile = dataFile(root, "nexus-mods.json");
+  const cacheFile = cacheFileFor(root, "nexus-mods", domain);
   const cache = readJson<Record<string, { category?: string; version?: string; at?: number }>>(
     cacheFile,
     {},
@@ -225,7 +238,7 @@ export async function resolveVersions(
 
     if (!version || !fresh) {
       try {
-        const info = await apiJson<{ version?: string }>(`${API}/mods/${id}.json`, key);
+        const info = await apiJson<{ version?: string }>(`${apiBase(domain)}/mods/${id}.json`, key);
         version = String(info.version ?? "").trim();
       } catch (error) {
         const message = (error as Error).message;
