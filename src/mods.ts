@@ -48,7 +48,7 @@ function walkInto(dir: string, withSizes: boolean): { files: string[]; sizeBytes
       const rel = base ? `${base}/${entry.name}` : entry.name;
       const full = join(current, entry.name);
       // The game root folder of a mod holds files for the game folder alone.
-      if (!base && entry.isDirectory() && entry.name === ROOT_DIR) continue;
+      if (!base && entry.isDirectory() && entry.name.toLowerCase() === ROOT_DIR) continue;
       if (entry.isDirectory()) {
         visit(full, rel);
       } else if (entry.isFile()) {
@@ -343,19 +343,8 @@ export function installScriptExtender(
   rmSync(target, { recursive: true, force: true });
   mkdirSync(target, { recursive: true });
 
-  // The archive keeps its game files in Data and the loader beside it. The mod
-  // folder holds one flat set, so the app counts every file and the VFS maps it
-  // into Data. The loader and its dlls also go to the game folder at launch.
-  const data = join(root, "Data");
-  if (existsSync(data)) {
-    for (const entry of readdirSync(data, { withFileTypes: true })) {
-      const dest = join(target, entry.name);
-      if (existsSync(dest)) continue;
-      renameSync(join(data, entry.name), dest);
-    }
-    rmSync(data, { recursive: true, force: true });
-  }
-
+  // Keep Data separate so the VFS never maps loader binaries into Data.
+  if (!existsSync(join(root, "Data"))) mkdirSync(join(target, "Data"));
   for (const entry of readdirSync(root, { withFileTypes: true })) {
     // The source code is large and the game does not need it.
     if (entry.isDirectory() && /^src$/i.test(entry.name)) continue;

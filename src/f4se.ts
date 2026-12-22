@@ -2,7 +2,7 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
-  readFileSync,
+  constants,
   readdirSync,
   rmSync,
   statSync,
@@ -63,26 +63,19 @@ export function gameRuntime(gameDir: string, exeName = "Fallout4.exe"): string {
 }
 
 function modWithLoader(mods: ModInfo[], game: GameDef): ModInfo | undefined {
-  return mods.find(
+  return mods.findLast(
     (mod) =>
       existsSync(join(mod.path, game.loader)) ||
       existsSync(join(mod.path, ROOT_DIR, game.loader)),
   );
 }
 
-/**
- * The game starts the loader, so it must sit beside Fallout4.exe for the run.
- * The mod keeps the only real copy: the files go in before the launch and come
- * out when the game ends, and an own copy in the game folder always wins.
- */
-/** Two files with the same bytes. Used to spot a copy an earlier run left. */
-function sameFile(left: string, right: string): boolean {
-  try {
-    if (statSync(left).size !== statSync(right).size) return false;
-    return readFileSync(left).equals(readFileSync(right));
-  } catch {
-    return false;
-  }
+// Only files created by this run may be removed, even if an existing file is identical.
+function copyTemporary(from: string, dest: string, added: string[]): void {
+  if (existsSync(dest)) return;
+  mkdirSync(dirname(dest), { recursive: true });
+  copyFileSync(from, dest, constants.COPYFILE_EXCL);
+  added.push(dest);
 }
 
 function placeLoader(
@@ -92,30 +85,27 @@ function placeLoader(
 ): { loader: string; added: string[] } {
   const added: string[] = [];
   const pattern = new RegExp(`^${game.loaderStem}.*\\.(exe|dll)$`, "i");
-  // The loader sits at the top of the mod, or in its game root folder.
-  for (const dir of [modPath, join(modPath, ROOT_DIR)]) {
-    if (!existsSync(dir)) continue;
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (!entry.isFile() || !pattern.test(entry.name)) continue;
-      const dest = join(gameDir, entry.name);
-      const from = join(dir, entry.name);
-      const there = existsSync(dest);
-      // A copy with the same bytes is a leftover from an earlier run, and it goes
-      // with this one. A copy with other bytes is the user's, so it stays.
-      if (there && !sameFile(from, dest)) continue;
-      if (!there) copyFileSync(from, dest);
-      added.push(dest);
-    }
-  }
   const loader = join(gameDir, game.loader);
-  if (!existsSync(loader)) throw new Error(`The Script Extender has no ${game.loader}.`);
-  return { loader, added };
+  try {
+    for (const dir of [join(modPath, ROOT_DIR), modPath]) {
+      if (!existsSync(dir)) continue;
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (!entry.isFile() || !pattern.test(entry.name)) continue;
+        copyTemporary(join(dir, entry.name), join(gameDir, entry.name), added);
+      }
+    }
+    if (!existsSync(loader)) throw new Error(`The Script Extender has no ${game.loader}.`);
+    return { loader, added };
+  } catch (error) {
+    clearLoader(added);
+    throw error;
+  }
 }
 
 /**
  * Copy the game root files of the enabled mods beside Fallout4.exe for a run.
  * The mods come top to bottom, so the bottom mod wins a shared file, like a
- * Data file. A file that is already there with other bytes is the user's, so
+ * Data file. A file that is already there is the user's, so
  * it stays. The copies come out again when the game stops.
  */
 export function placeRootFiles(mods: ModInfo[], gameDir: string): string[] {
@@ -125,25 +115,17 @@ export function placeRootFiles(mods: ModInfo[], gameDir: string): string[] {
       const clean = rel.replace(/\\/g, "/");
       const from = join(mod.path, ROOT_DIR, clean.replace(/\//g, "\\"));
       const dest = join(gameDir, clean.replace(/\//g, "\\"));
-      if (!existsSync(from)) continue;
       winners.set(dest.toLowerCase(), { from, dest });
     }
   }
   const added: string[] = [];
-  for (const { from, dest } of winners.values()) {
-    const there = existsSync(dest);
-    if (there && !sameFile(from, dest)) continue;
-    try {
-      if (!there) {
-        mkdirSync(dirname(dest), { recursive: true });
-        copyFileSync(from, dest);
-      }
-      added.push(dest);
-    } catch {
-      /* a file the game holds right now stays for the next run */
-    }
+  try {
+    for (const { from, dest } of winners.values()) copyTemporary(from, dest, added);
+    return added;
+  } catch (error) {
+    clearLoader(added);
+    throw error;
   }
-  return added;
 }
 
 /** Take the loader files out again, so the game folder keeps no extra copy. */
@@ -201,7 +183,8 @@ async function downloadFile(file: NexusFile, dir: string, key: string): Promise<
   const name = basename(String(file.file_name ?? "").replace(/[\\/:*?"<>|]/g, "-"));
   if (!name) throw new Error("The file has no name.");
   mkdirSync(dir, { recursive: true });
-  const path = join(dir, name);
+  let path = join(dir, name);
+  for (let i = 1; existsSync(path); i++) path = join(dir, `${i}-${name}`);
 
   let response: Response;
   try {
@@ -235,13 +218,14 @@ function matchesRuntime(archive: string, runtime: string): boolean {
 }
 
 /**
- * Find the Script Extender, or get it from Nexus and add it as the first mod.
+ * Stage an enabled extender, or install a missing F4SE without starting it.
  * A copy that the user put in the game folder is used as it is.
  */
 export async function ensureScriptExtender(options: {
   root: string;
   settings: Settings;
   mods: ModInfo[];
+  enabledMods?: ModInfo[];
   apiKey: string;
   gameDir?: string;
   gameId?: string;
@@ -252,7 +236,7 @@ export async function ensureScriptExtender(options: {
   const gameDir = options.gameDir || options.settings.gameDir;
   if (!gameDir) throw new Error("Set the game folder in Setup first.");
 
-  const own = modWithLoader(mods, game);
+  const own = modWithLoader(options.enabledMods ?? mods, game);
   if (own) {
     const placed = placeLoader(own.path, gameDir, game);
     return {
@@ -282,6 +266,9 @@ export async function ensureScriptExtender(options: {
       runtime: "",
     };
   }
+
+  const disabled = modWithLoader(mods, game);
+  if (disabled) throw new Error(`Enable ${disabled.name} in this profile before launching.`);
 
   const key = options.apiKey.trim();
   if (!key) {
@@ -320,10 +307,10 @@ export async function ensureScriptExtender(options: {
       source: "nexus",
     });
 
-    const placed = placeLoader(join(folders(root).mods, info.mod), gameDir, game);
+    // Installation ends here. Stage binaries only on the next explicit launch.
     return {
-      loader: placed.loader,
-      added: placed.added,
+      loader: info.loader,
+      added: [],
       installed: info.mod,
       version: file.mod_version,
       archive: basename(archive),

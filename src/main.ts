@@ -54,7 +54,6 @@ import {
 import { GAMES, gameById, isGameId, themeForGame, type GameDef } from "./games";
 import {
   conflicts,
-  contentRoot,
   folderFiles,
   folderStats,
   installFiles,
@@ -104,6 +103,7 @@ import { linkDownloadArchive } from "./mcpManager";
 
 let win: BrowserWindow | null = null;
 let setupWin: BrowserWindow | null = null;
+let preparingLaunch = false;
 let running: { pid: number } | null = null;
 let pendingUpdate: { path: string; version: string } | null = null;
 
@@ -555,23 +555,30 @@ function readTools() {
 }
 
 /** Every plugin file the game can see: the real Data folder plus the mod folders. */
+function profileMods(profile: Profile, mods: ModInfo[]): ModInfo[] {
+  const byName = new Map(mods.map((mod) => [mod.name, mod]));
+  return profile.mods
+    .filter((entry) => !entry.separator && entry.enabled)
+    .map((entry) => byName.get(entry.name))
+    .filter((mod): mod is ModInfo => Boolean(mod));
+}
+
 function pluginFiles(
   settings: ReturnType<typeof loadSettings>,
   mods: ModInfo[],
   known?: DataScan,
-  game: GameDef = gameById(settings.gameId || "fallout4"),
 ) {
   const scan = known ?? scanDataDir(settings.dataDir);
   const files = new Map<string, PluginFile>();
   for (const file of scan.plugins) files.set(file.name.toLowerCase(), file);
 
+  // Resolve the same winner as the VFS before reading any plugin headers.
+  const owners = pluginOwners(mods);
   for (const mod of mods) {
-    const content = contentRoot(mod.path);
     for (const plugin of mod.plugins) {
       const key = plugin.toLowerCase();
-      const existing = files.get(key);
-      const path = join(content.root, plugin.replace(/\//g, "\\"));
-      if (existing && !isOfficial(plugin, game)) continue;
+      if (owners.get(key) !== mod.name) continue;
+      const path = join(mod.path, mod.usesDataFolder ? "Data" : "", plugin);
       try {
         const stat = statSync(path);
         const header = readPluginHeader(path, { mtimeMs: stat.mtimeMs, sizeBytes: stat.size });
@@ -589,7 +596,7 @@ function pluginFiles(
       }
     }
   }
-  return { scan, files };
+  return { scan, files, owners };
 }
 
 /** plugin name (lowercase) → the mod that has it. Built once, not once per row. */
@@ -598,7 +605,7 @@ function pluginOwners(mods: ModInfo[]): Map<string, string> {
   for (const mod of mods) {
     for (const plugin of mod.plugins) {
       const key = plugin.toLowerCase();
-      if (!owners.has(key)) owners.set(key, mod.name);
+      owners.set(key, mod.name);
     }
   }
   return owners;
@@ -666,10 +673,11 @@ function loadRootProfile(fresh = false): {
   const game = gameById(settings.gameId || "fallout4");
   const mods = scanMods(folders(root).mods, fresh);
   const scan = scanDataDir(settings.dataDir);
+  const modPlugins = pluginOwners(mods);
   const gameNames = scan.plugins
     .filter(
       (plugin) =>
-        isOfficial(plugin.name, game) || !mods.some((mod) => mod.plugins.includes(plugin.name)),
+        isOfficial(plugin.name, game) || !modPlugins.has(plugin.name.toLowerCase()),
     )
     .map((plugin) => plugin.name);
   const base = orderPlugins(gameNames, game);
@@ -687,15 +695,9 @@ function buildState(fresh = false) {
   const { profile, mods, settings, scan } = loadRootProfile(fresh);
   const checks = checkSettings(settings);
   const game = gameById(settings.gameId || "fallout4");
-  const { files } = pluginFiles(settings, mods, scan, game);
-
+  const enabledMods = profileMods(profile, mods);
+  const { files, owners } = pluginFiles(settings, enabledMods, scan);
   const byName = new Map(mods.map((mod) => [mod.name, mod]));
-  const owners = pluginOwners(mods);
-  const enabled = profile.mods.filter((entry) => !entry.separator && entry.enabled);
-  // The list runs top to bottom and the bottom mod loads last, so it wins a shared file.
-  const enabledMods = enabled
-    .map((entry) => byName.get(entry.name))
-    .filter((mod): mod is ModInfo => Boolean(mod));
   // The overwrite folder wins every file it shares with a mod.
   const overwriteDir = folders(root).overwrite;
   const overwriteFiles = folderFiles(overwriteDir);
@@ -705,6 +707,7 @@ function buildState(fresh = false) {
     files: overwriteFiles,
     plugins: [],
     usesDataFolder: false,
+    rootFiles: [],
   };
   const conflictInfo = conflicts(overwriteFiles.length ? [...enabledMods, overwriteMod] : enabledMods);
   const report = analyzeOrder(profile.plugins, files, scan.archives, { virtual: true, game });
@@ -744,6 +747,7 @@ function buildState(fresh = false) {
     loses: conflictInfo.loses[name] ?? [],
   });
 
+  const listedMods = new Set(profile.mods.map((entry) => entry.name));
   let priority = 0;
   const modRows = [
     ...profile.mods.map((entry) => {
@@ -780,7 +784,7 @@ function buildState(fresh = false) {
       };
     }),
     ...mods
-      .filter((mod) => !profile.mods.some((entry) => entry.name === mod.name))
+      .filter((mod) => !listedMods.has(mod.name))
       .map((mod) => ({
         name: mod.name,
         enabled: false,
@@ -1568,7 +1572,7 @@ function registerHandlers(): void {
   });
 
   const switchGame = (gameId: string) => {
-    if (running) throw new Error("Close The Running Game First.");
+    if (preparingLaunch || running) throw new Error("Wait for the launch or game to finish first.");
     if (hasActiveDownloads()) throw new Error("Wait For Downloads To Finish.");
     if (!isGameId(gameId)) throw new Error("Pick A Game First.");
     const root = installRoot();
@@ -1715,11 +1719,7 @@ function registerHandlers(): void {
       usesDataFolder: false,
       rootFiles: [],
     };
-    const enabledEntries = profile.mods.filter((entry) => !entry.separator && entry.enabled);
-    // Top to bottom: the bottom mod is last in the list and wins a shared file.
-    const enabledMods = enabledEntries
-      .map((entry) => mods.find((mod) => mod.name === entry.name))
-      .filter((mod): mod is ModInfo => Boolean(mod));
+    const enabledMods = profileMods(profile, mods);
 
     if (name === OVERWRITE_NAME) {
       if (!overwriteFiles.length) {
@@ -1732,7 +1732,7 @@ function registerHandlers(): void {
     if (!target) throw new Error("This Mod Is Not On Disk.");
     // The overwrite folder sits on top of every mod, so it joins the list when it has files.
     const list = overwriteFiles.length ? [...enabledMods, overwriteMod] : enabledMods;
-    const on = enabledEntries.some((entry) => entry.name === name);
+    const on = enabledMods.some((entry) => entry.name === name);
     return modConflicts(target, list, on);
   });
 
@@ -2133,7 +2133,7 @@ function registerHandlers(): void {
 
     // No masterlist: keep the order valid by putting the masters first.
     if (!order) {
-      const { files } = pluginFiles(settings, mods, scan, activeGame);
+      const { files } = pluginFiles(settings, profileMods(profile, mods), scan);
       const game = profile.plugins.filter((entry) => isOfficial(entry.name, activeGame));
       const rest = profile.plugins.filter((entry) => !isOfficial(entry.name, activeGame));
       order = [...sortByMasters(game, files), ...sortByMasters(rest, files)];
@@ -2166,17 +2166,28 @@ function registerHandlers(): void {
   });
 
   handle("launch", async () => {
+    if (preparingLaunch || running) throw new Error("A launch is already in progress.");
+    preparingLaunch = true;
+    try {
+      return await launchGame();
+    } finally {
+      preparingLaunch = false;
+    }
+  });
+
+  async function launchGame() {
     const root = appRoot();
-    let { profile, mods, settings } = loadRootProfile();
+    const { profile, mods, settings } = loadRootProfile();
     const checks = checkSettings(settings);
     if (!checks.ok) throw new Error(checks.game.ok ? checks.data.message : checks.game.message);
-    if (running) throw new Error("The game is already running.");
+    const enabledMods = profileMods(profile, mods);
 
     // The game starts through the Script Extender. Get it when it is missing.
     const f4se = await ensureScriptExtender({
       root,
       settings,
       mods,
+      enabledMods,
       apiKey: settings.nexusApiKey,
       gameId: settings.gameId,
       onStatus: (text) => win?.webContents.send("launch:status", { text }),
@@ -2190,56 +2201,46 @@ function registerHandlers(): void {
         const meta = readMeta(folders(root).downloads, basename(f4se.archive));
         if (meta.nexusId) setTag(root, f4se.installed, { nexusId: meta.nexusId });
       }
-      saveAndBuild((current) => {
-        current.mods = current.mods.filter((entry) => entry.name !== f4se.installed);
-        current.mods.push({ name: f4se.installed, enabled: true });
-      });
-      ({ profile, mods } = loadRootProfile());
+      const current = loadProfile(root, profile.name);
+      current.mods = current.mods.filter((entry) => entry.name !== f4se.installed);
+      current.mods.push({ name: f4se.installed, enabled: true });
+      saveProfile(root, current);
+      return { installed: true, message: "Script Extender installed. Click Launch Game when you're ready." };
     }
 
-    const enabledMods = profile.mods
-      .filter((entry) => entry.enabled)
-      .map((entry) => mods.find((mod) => mod.name === entry.name))
-      .filter((mod): mod is ModInfo => Boolean(mod));
-
-    // Files that belong beside the game program go in for this run and come out again.
-    const rootCopies = placeRootFiles(enabledMods, settings.gameDir);
-
-    const { child, result } = startVfs({
-      root,
-      settings,
-      plugins: profile.plugins,
-      enabledMods,
-      game: gameById(settings.gameId || "fallout4"),
-      executable: f4se.loader,
-    });
-    running = { pid: result.pid };
-    // The loader files leave the game folder when the game stops.
-    child.on("exit", (code) => {
-      running = null;
-      clearLoader([...f4se.added, ...rootCopies]);
-      win?.webContents.send("launch:ended", { code });
-    });
-    child.on("error", () => {
-      running = null;
-      clearLoader([...f4se.added, ...rootCopies]);
-      win?.webContents.send("launch:ended", { code: -1 });
-    });
-    return {
-      ...result,
-      mods: enabledMods.length,
-      scriptExtender: f4se.installed || f4se.version || "ready",
-    };
-  });
+    const added = f4se.added;
+    try {
+      added.push(...placeRootFiles(enabledMods, settings.gameDir));
+      const { child, result } = startVfs({
+        root,
+        settings,
+        plugins: profile.plugins,
+        enabledMods,
+        game: gameById(settings.gameId || "fallout4"),
+        executable: f4se.loader,
+      });
+      running = { pid: result.pid };
+      // close follows either a spawn error or process exit, exactly once.
+      child.once("error", () => { /* close reports the failure */ });
+      child.once("close", (code) => {
+        clearLoader(added);
+        running = null;
+        win?.webContents.send("launch:ended", { code: code ?? -1 });
+      });
+      return { ...result, mods: enabledMods.length, scriptExtender: f4se.version || "ready" };
+    } catch (error) {
+      clearLoader(added);
+      throw error;
+    }
+  }
 
   handle("launch:stop", () => {
-    if (!running) return { ok: true, stopped: false };
+    if (!running?.pid) return { ok: true, stopped: false };
     try {
       spawn("taskkill", ["/PID", String(running.pid), "/T", "/F"], { windowsHide: true });
     } catch {
       /* ignore */
     }
-    running = null;
     return { ok: true, stopped: true };
   });
 
@@ -2975,6 +2976,7 @@ app.whenReady().then(async () => {
           apiKey: current.nexusApiKey,
           gameDir,
         });
+        clearLoader(result.added);
         console.log("f4se probe =>", JSON.stringify(result));
       } catch (error) {
         console.log("f4se probe failed:", (error as Error).message);

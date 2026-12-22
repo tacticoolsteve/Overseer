@@ -170,6 +170,9 @@ internal static class VaultVfsHost
     [DllImport(Usvfs, CallingConvention = CallingConvention.Winapi)]
     private static extern void usvfsClearVirtualMappings();
 
+    [DllImport(Usvfs, CharSet = CharSet.Unicode, CallingConvention = CallingConvention.Winapi)]
+    private static extern void usvfsAddSkipDirectory(string directory);
+
     [DllImport(Usvfs, CallingConvention = CallingConvention.Winapi)]
     private static extern void usvfsDisconnectVFS();
 
@@ -208,10 +211,10 @@ internal static class VaultVfsHost
         }
     }
 
-    private static Dictionary<string, string> ReadConfig(string path)
+    private static Dictionary<string, string> ReadConfig(string[] lines)
     {
         var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var raw in File.ReadAllLines(path, Encoding.UTF8))
+        foreach (var raw in lines)
         {
             var line = raw.Trim();
             if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal)) continue;
@@ -231,10 +234,12 @@ internal static class VaultVfsHost
             return 2;
         }
 
+        string[] lines;
         Dictionary<string, string> config;
         try
         {
-            config = ReadConfig(configPath);
+            lines = File.ReadAllLines(configPath, Encoding.UTF8);
+            config = ReadConfig(lines);
         }
         catch (Exception error)
         {
@@ -287,15 +292,16 @@ internal static class VaultVfsHost
             Log("vfs created: " + instance);
 
             usvfsClearVirtualMappings();
+            usvfsAddSkipDirectory(".root");
 
             int mapped = 0;
             int failed = 0;
-            foreach (var raw in File.ReadAllLines(configPath, Encoding.UTF8))
+            foreach (var raw in lines)
             {
                 var line = raw.Trim();
                 if (!line.StartsWith("map=", StringComparison.OrdinalIgnoreCase)) continue;
                 var parts = line.Substring(4).Split('|');
-                if (parts.Length < 2) continue;
+                if (parts.Length < 2) { failed++; continue; }
                 var source = parts[0];
                 var destination = parts[1];
                 var createTarget = parts.Length > 2 && parts[2].Trim() == "1";
@@ -325,6 +331,13 @@ internal static class VaultVfsHost
                 }
             }
             Log("mappings: " + mapped + " ok, " + failed + " failed");
+
+            if (failed != 0 || mapped == 0)
+            {
+                Log("Launch cancelled because the virtual file system is incomplete.");
+                usvfsDisconnectVFS();
+                return 9;
+            }
 
             var startup = new STARTUPINFO();
             startup.cb = Marshal.SizeOf(typeof(STARTUPINFO));

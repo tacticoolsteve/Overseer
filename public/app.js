@@ -1512,6 +1512,11 @@ function showInstall(setup) {
   const fomodPicks = setup.fomodPicks ?? [];
   const fomodAutoPick = Boolean(state.data?.settings?.fomodAutoPick);
   const roots = (setup.entries ?? []).map((entry) => installTreeNode(entry, 0, null));
+  if (!setup.layout && roots.some((node) => node.kind === "Plugin")) {
+    for (const node of roots) {
+      if (node.folder ? /^docs$/i.test(node.name) : /\.modgroups$/i.test(node.name)) node.keep = false;
+    }
+  }
   const all = new Map();
   let creating = false;
   let dragging = null;
@@ -2288,8 +2293,10 @@ window.vault.onStateChanged(() => {
     .catch(() => {});
 });
 
-window.vault.onLaunchEnded(() => {
-  toast("The Game Has Stopped.");
+window.vault.onLaunchEnded(({ code }) => {
+  if (code === 9) toast("A VFS mapping failed. Check the latest VFS log and refresh your mods.", true);
+  else if (code) toast(`VFS host stopped (code ${code}). Check the latest VFS log.`, true);
+  else toast("The Game Has Stopped.");
   api("state")
     .then((data) => {
       state.data = data;

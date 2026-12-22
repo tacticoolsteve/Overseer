@@ -3,13 +3,12 @@ import { basename, extname, join } from "node:path";
 import { spawn, type ChildProcess } from "node:child_process";
 import type { OrderEntry } from "./plugins";
 import type { ModInfo } from "./mods";
-import { contentRoot } from "./mods";
 import type { Settings } from "./instance";
 import { folders } from "./instance";
 import { exeArch, vfsHost, usvfsDll, type VfsArch } from "./resources";
 import { gameById, gameExeFor, type GameDef } from "./games";
 
-const VFS_INSTANCE = "Overseer";
+const VFS_INSTANCE = `Overseer-${process.pid}`;
 
 export type LaunchOptions = {
   root: string;
@@ -37,26 +36,21 @@ function backupFile(file: string, backupsDir: string, label: string): string {
   return out;
 }
 
-/** The real file for a plugin: the top enabled mod copy first, then the game Data folder. */
-function pluginFile(name: string, settings: Settings, enabledMods: ModInfo[]): string {
-  for (let index = enabledMods.length - 1; index >= 0; index -= 1) {
-    const file = join(contentRoot(enabledMods[index].path).root, name);
-    if (existsSync(file)) return file;
-  }
-  const own = join(settings.dataDir, name);
-  return existsSync(own) ? own : "";
-}
-
 /** Older games order plugins by file time, so stamp the active plugins in order. */
 function stampPluginOrder(
   settings: Settings,
   active: OrderEntry[],
   enabledMods: ModInfo[],
 ): void {
+  const winners = new Map<string, string>();
+  for (const mod of enabledMods) {
+    for (const plugin of mod.plugins) {
+      winners.set(plugin.toLowerCase(), join(mod.path, mod.usesDataFolder ? "Data" : "", plugin));
+    }
+  }
   const base = Date.UTC(2020, 0, 1) / 1000;
   active.forEach((entry, index) => {
-    const file = pluginFile(entry.name, settings, enabledMods);
-    if (!file) return;
+    const file = winners.get(entry.name.toLowerCase()) ?? join(settings.dataDir, entry.name);
     try {
       utimesSync(file, base + index * 2, base + index * 2);
     } catch {
@@ -118,7 +112,7 @@ export function buildVfsConfig(options: LaunchOptions): string {
   const { start, gameExe, game } = startTarget(options);
   const arch: VfsArch = exeArch(start);
   const dll = usvfsDll(arch);
-  if (!existsSync(dll)) throw new Error("The virtual file system file is missing (usvfs_x64.dll).");
+  if (!existsSync(dll)) throw new Error(`The virtual file system file is missing (usvfs_${arch}.dll).`);
 
   const lines: string[] = [
     `instance=${VFS_INSTANCE}`,
@@ -133,8 +127,8 @@ export function buildVfsConfig(options: LaunchOptions): string {
   lines.push(`game=${game.id}`);
 
   for (const mod of enabledMods) {
-    const content = contentRoot(mod.path);
-    lines.push(`map=${content.root}|${settings.dataDir}|0`);
+    const source = mod.usesDataFolder ? join(mod.path, "Data") : mod.path;
+    lines.push(`map=${source}|${settings.dataDir}|0`);
   }
 
   const overwrite = folders(root).overwrite;

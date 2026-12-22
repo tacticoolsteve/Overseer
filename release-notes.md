@@ -1,3 +1,16 @@
+# 0.29.0
+
+## Launch and installation
+- Refresh stays still when you hover over it.
+- When Launch Game downloads Fallout 4 Script Extender, Overseer installs it and enables it in the profile. Click Launch Game again when you're ready to play. Automatic downloads still require Nexus access.
+- Plugin archives start with Docs and .modgroups unchecked. You can select them, and reinstalling respects your saved choices. For the Unofficial Fallout 4 Patch, the ESP and both BA2 files stay selected.
+
+## Virtual file system and performance
+- The VFS keeps .root out of Data and cancels launch if a mapping fails. The latest VFS log identifies the failed mapping.
+- Existing game files stay in place, even when they match a mod file. Temporary loader and root files are cleaned up if launch preparation fails.
+- New F4SE installations keep scripts in Data and loader binaries separate. Launch follows the enabled profile and uses the highest-priority enabled extender.
+- Plugin details and dependency sorting use the winning enabled mod. Refresh skips reading disabled plugin headers, and older games resolve file timestamps without repeatedly searching every mod.
+
 # 0.28.0
 
 ## Assistant and sorting

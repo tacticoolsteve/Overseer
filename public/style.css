@@ -2797,11 +2797,6 @@ body.menu-open .titlebar {
 
 #btn-refresh svg {
   stroke-width: 2;
-  transition: transform 0.25s ease;
-}
-
-#btn-refresh:hover svg {
-  transform: rotate(90deg);
 }
 
 .theme-toggle:hover,
